@@ -309,6 +309,7 @@ extern float C2_HOOK_FASTCALL BashModel(tSmashable_item_spec* pSpec, tPhysics_ob
 extern int C2_HOOK_FASTCALL CalcCollObjIDFromCarSpec(tCar_spec* pCar);
 
 extern int C2_HOOK_FASTCALL CalcCollObjID(tPhysics_object* pObject);
+extern void C2_HOOK_FASTCALL SendAllSmashes(tNet_game_player_info* pPlayer);
 
 extern tCar_spec* C2_HOOK_FASTCALL GetCarSpecFromCollObjID(int pID);
 
