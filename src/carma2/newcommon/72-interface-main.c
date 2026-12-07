@@ -23,7 +23,7 @@ tFrontend_spec gFrontend_MAIN = {
     26,
     MainMenuInfunc,
     MainMenuOutfunc,
-    NULL /* FIXME: FRONTEND_MainMenuHandler */,
+    FRONTEND_MainMenuHandler,
     &gFrontend_OPTIONS,
     0,
     0,

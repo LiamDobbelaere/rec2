@@ -21,7 +21,7 @@ tFrontend_spec gFrontend_NEWGAME = {
     6,
     NewGameInfunc,
     NewGameOutfunc,
-    NULL /* FIXME: FRONTEND_NewGameMenuHandler */,
+    FRONTEND_NewGameMenuHandler,
     &gFrontend_MAIN,
     0,
     0,

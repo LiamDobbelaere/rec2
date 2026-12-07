@@ -21,7 +21,7 @@ tFrontend_spec gFrontend_NETSYNC = {
     28,
     NetSync_Infunc,
     NULL,
-    NULL /* FIXME: NetSync_MenuHandler */,
+    NetSync_MenuHandler,
     &gFrontend_MAIN,
     0,
     0,
