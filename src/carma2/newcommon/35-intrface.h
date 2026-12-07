@@ -13,6 +13,7 @@
 #include "rec2_types.h"
 
 extern int gMouse_in_use;
+extern int gTyping_slot;
 
 extern int gTyping_slot;
 
