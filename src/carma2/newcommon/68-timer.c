@@ -37,6 +37,7 @@ int gTimers_frame_count;
 
 // GLOBAL: CARMA2_HW 0x006aaa50
 // GLOBAL: CARMA2_SW 0x006a44a0
+// GLOBAL: CARMA2_CHEAT 0x006b25c8
 tU32 gTimers_frame_end_time;
 
 // GLOBAL: CARMA2_HW 0x006aaa54
@@ -46,6 +47,7 @@ int gTimers_draw_y;
 
 // GLOBAL: CARMA2_HW 0x006aaa58
 // GLOBAL: CARMA2_SW 0x006a44a8
+// GLOBAL: CARMA2_CHEAT 0x006b25d0
 tU32 gTimers_frame_start_time;
 
 // GLOBAL: CARMA2_HW 0x006aaa5c
@@ -73,12 +75,12 @@ int gTimers_stack[8] = { 0 };
 // GLOBAL: CARMA2_HW 0x006b7600
 // GLOBAL: CARMA2_SW 0x006ae2e0
 // GLOBAL: CARMA2_CHEAT 0x006beca0
-tTimer gTimers[19];
+tTimer gTimers[19] = { 0 };
 
 // GLOBAL: CARMA2_HW 0x006b7814
 // GLOBAL: CARMA2_SW 0x006ae4f4
 // GLOBAL: CARMA2_CHEAT 0x006beeb4
-int gTimers_max_index;
+int gTimers_max_index = 0;
 
 // GLOBAL: CARMA2_HW 0x006b7818
 // GLOBAL: CARMA2_SW 0x006ae4f8
@@ -188,8 +190,8 @@ void C2_HOOK_FASTCALL Timers_EndFrame(void) {
         for (j = 0; j < (int)REC2_ASIZE(gTimers[i].durations); j++) {
             gTimers[i].total_duration += gTimers[i].durations[j];
         }
-        gTimers[i].index = 0;
         total_duration += gTimers[i].total_duration;
+        gTimers[i].index = 0;
         if (gTimers_enough_samples && gTimers[i].total_duration > gTimers[i].longest_duration) {
             gTimers[i].longest_duration = gTimers[i].total_duration;
         }
