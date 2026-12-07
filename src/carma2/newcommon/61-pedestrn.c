@@ -643,6 +643,9 @@ int gPed_movements_count;
 tPed_movement_spec* gPed_movements;
 
 
+// FUNCTION: CARMA2_HW 0x00403eb0
+// FUNCTION: CARMA2_SW 0x00403eb0
+// FUNCTION: CARMA2_CHEAT 0x00403eb0
 inline void C2_HOOK_FASTCALL ClearOutMorphs(void) {
     int i;
 
@@ -3591,6 +3594,14 @@ int C2_HOOK_FASTCALL DismemberCharacter(tPed_character_instance* pCharacter, int
         }
     }
     return 0;
+}
+
+// FUNCTION: CARMA2_HW 0x0040bac0
+// FUNCTION: CARMA2_SW 0x0040bab0
+// FUNCTION: CARMA2_CHEAT 0x0040bb60
+int C2_HOOK_FASTCALL FUN_0040bac0(tPed_character_instance* pCharacter) {
+
+    return pCharacter->personality->form->moves[pCharacter->field_0x7].id + 1;
 }
 
 #ifdef REC2_MATCHING
