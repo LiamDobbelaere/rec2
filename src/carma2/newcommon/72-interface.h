@@ -267,13 +267,13 @@ extern int C2_HOOK_FASTCALL FRONTEND_DestroyMenu(tFrontend_spec* pFrontend);
 
 extern void C2_HOOK_FASTCALL FRONTEND_PingPongFlash(void);
 
-// FRONTEND_DrawMenu
+extern void C2_HOOK_FASTCALL FRONTEND_DrawMenu(tFrontend_spec* pFrontend);
 
 extern void C2_HOOK_FASTCALL FRONTEND_Setup2D(void);
 
 extern void C2_HOOK_FASTCALL FRONTEND_Setup(tFrontendMenuType pType);
 
-// FRONTEND_Redraw
+extern int C2_HOOK_FASTCALL FRONTEND_Redraw(void);
 
 extern void C2_HOOK_FASTCALL MaybeDoMouseCursor(void);
 
@@ -393,9 +393,9 @@ extern int C2_HOOK_FASTCALL ScrollSet_TranslateItemToIndex(tConnected_items* pCo
 
 // Generic_FindPrevActiveItem
 
-// Generic_MungeActiveItems
+extern void C2_HOOK_FASTCALL Generic_MungeActiveItems(tFrontend_spec* pFrontend);
 
-// Generic_UnMungeActiveItems
+extern void C2_HOOK_FASTCALL Generic_UnMungeActiveItems(tFrontend_spec* pFrontend);
 
 extern int C2_HOOK_FASTCALL Generic_MenuHandler(tFrontend_spec* pFrontend);
 
@@ -415,7 +415,7 @@ extern void C2_HOOK_FASTCALL ChengeKeyMapIndex(int pIndex);
 
 extern void C2_HOOK_FASTCALL RefreshScrollSet(tFrontend_spec* pFrontend);
 
-// DetermineKeyArrayIndex
+extern int C2_HOOK_FASTCALL DetermineKeyArrayIndex(void);
 
 extern void C2_HOOK_FASTCALL Joystick_BackupSettings(void);
 

@@ -9,6 +9,7 @@
 #include "72-interface-options.h"
 
 #include "72-interface.h"
+#include "72-interface-loadgame.h"
 #include "72-interface-main.h"
 #include "72-interface-quit.h"
 
@@ -34,7 +35,7 @@ tFrontend_spec gFrontend_OPTIONS = {
         { 0x15,  Options_AbortGame,  NULL,                       0, 17, 18, 0, 0, 0, 0, 1, 1, },
         { 0x16,  temp,               NULL /* FIXME: &gFrontend_CONTROLS */,  0, 17, 18, 0, 0, 0, 0, 1, 1, },
         { 0xed,  temp,               &gFrontend_GRAPHICS,   0, 17, 18, 0, 0, 0, 0, 1, 1, },
-        { 0x18,  temp,               NULL /* FIXME: &gFrontend_LOAD_GAME */, 0, 17, 18, 0, 0, 0, 0, 1, 1, },
+        { 0x18,  temp,               &gFrontend_LOAD_GAME,  0, 17, 18, 0, 0, 0, 0, 1, 1, },
         { 0x19,  temp,               NULL,                       0, 0,  0,  0, 0, 0, 0, 0, 1, },
 #ifdef REC2_SW
         { 0x402, temp,               NULL,                       0, 0,  0,  0, 0, 0, 0, 0, 0, },
