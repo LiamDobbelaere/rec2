@@ -143,6 +143,7 @@ int gMouseLButtonDown;
 int gMouseRButtonDown;
 
 // GLOBAL: CARMA2_HW 0x006ad490
+// GLOBAL: CARMA2_SW 0x006a6c20
 int gMouseCaptured;
 
 // GLOBAL: CARMA2_HW 0x006621d4
