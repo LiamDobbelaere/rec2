@@ -49,6 +49,7 @@ tFunk_temp_buffer* gFunk_temp_vertices;
 tU32 gPrevious_groove_times[2];
 
 // GLOBAL: CARMA2_HW 0x00688b30
+// GLOBAL: CARMA2_SW 0x00683090
 // GLOBAL: CARMA2_CHEAT 0x006903d8
 tGroove_funk_binding gGroove_funk_bindings[1440];
 
@@ -92,6 +93,7 @@ void C2_HOOK_STDCALL SetSightDistance(br_scalar pYon) {
 // AddFunkGrooveBinding
 
 // FUNCTION: CARMA2_HW 0x004748a0
+// FUNCTION: CARMA2_SW 0x00473e00
 // FUNCTION: CARMA2_CHEAT 0x00474c20
 void C2_HOOK_FASTCALL ControlBoundFunkGroove(int pSlot_number, float pValue) {
 
@@ -111,11 +113,23 @@ void C2_HOOK_FASTCALL ControlBoundFunkGroove(int pSlot_number, float pValue) {
     }
 }
 
-// STUB: CARMA2_HW 0x004748e0
-// STUB: CARMA2_SW 0x00473e40
-// STUB: CARMA2_CHEAT 0x00474c60
+// FUNCTION: CARMA2_HW 0x004748e0
+// FUNCTION: CARMA2_SW 0x00473e40
+// FUNCTION: CARMA2_CHEAT 0x00474c60
 float C2_HOOK_FASTCALL ControlBoundFunkGroovePlus(int pSlot_number, float pValue) {
-    NOT_IMPLEMENTED();
+
+    if (pSlot_number < 0) {
+        return 0.0f;
+    }
+    if (pSlot_number >= (int)REC2_ASIZE(gGroove_funk_bindings)) {
+        FatalError(kFatalError_UsedRefNumOfControlledGroovidelicFunkotronicIsOutOfRange);
+    }
+    if (!gGroove_funk_bindings[pSlot_number].field_0x4) {
+        *gGroove_funk_bindings[pSlot_number].v = (float)fmod(pValue + *gGroove_funk_bindings[pSlot_number].v, 1.0);
+        return *gGroove_funk_bindings[pSlot_number].v;
+    } else {
+        return *gGroove_funk_bindings[pSlot_number].v;
+    }
 }
 
 // ShiftBoundGrooveFunks
