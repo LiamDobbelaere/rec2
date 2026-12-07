@@ -38,6 +38,7 @@ This will be done in two stages:
   - MSVC does not ship with a *DirectX SDK*: this [time-period correct version on archive.org](https://archive.org/details/MicrosoftDirectX7SDK) works perfect.
 - [libtiff](https://libtiff.gitlab.io/libtiff/): this library is used to convert tiff images to BRender pixelmaps
 - [zlib](https://zlib.net/): there is limited support for compressed textures
+- SDL3 platform (`-DREC2_PLATFORM=SDL3`): [SDL3](https://libsdl.org/) and [SDL3_net](https://github.com/libsdl-org/SDL_net) 3.2.0 or newer
 
 ## Native Linux build
 

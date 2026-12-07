@@ -22,8 +22,46 @@ int gScan_code[SDL_SCANCODE_COUNT];
 int gJoystick_deadzone = 8000;
 int gINT_00595f9c = 1;
 
+/* The analog triggers are reported as two buttons after SDL's gamepad buttons */
+#define TRIGGER_BUTTON_LEFT SDL_GAMEPAD_BUTTON_COUNT
+#define TRIGGER_BUTTON_RIGHT (SDL_GAMEPAD_BUTTON_COUNT + 1)
+#define TRIGGER_THRESHOLD 16384
+SDL_COMPILE_TIME_ASSERT(trigger_buttons_fit, TRIGGER_BUTTON_RIGHT < 32);
+
 static int gLast_joystick_index = -1;
 static bool gJoysticks_enabled = true;
+static bool gJoystick_preferences_loaded;
+
+static bool SDL3HasButton(SDL_Gamepad* pGamepad, int pButton) {
+
+    if (pButton < SDL_GAMEPAD_BUTTON_COUNT) {
+        return SDL_GamepadHasButton(pGamepad, (SDL_GamepadButton)pButton);
+    } else if (pButton == TRIGGER_BUTTON_LEFT) {
+        return SDL_GamepadHasAxis(pGamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+    } else if (pButton == TRIGGER_BUTTON_RIGHT) {
+        return SDL_GamepadHasAxis(pGamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+    }
+    return false;
+}
+
+static void SDL3UpdateTriggerButtons(tJoystick_info* pInfo) {
+
+    pInfo->buttons &= ~(((Uint64)1 << TRIGGER_BUTTON_LEFT) | ((Uint64)1 << TRIGGER_BUTTON_RIGHT));
+    if (pInfo->axis_motions[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] > TRIGGER_THRESHOLD) {
+        pInfo->buttons |= (Uint64)1 << TRIGGER_BUTTON_LEFT;
+    }
+    if (pInfo->axis_motions[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] > TRIGGER_THRESHOLD) {
+        pInfo->buttons |= (Uint64)1 << TRIGGER_BUTTON_RIGHT;
+    }
+}
+
+static void SDL3LoadJoystickPreferences(void) {
+
+    if (!gJoystick_preferences_loaded && g_Count_Joystick_infos != 0) {
+        gJoystick_preferences_loaded = true;
+        LoadJoystickPreferences();
+    }
+}
 
 static void C2_HOOK_FASTCALL SDL3OpenGamepadHaptic(tJoystick_info* pInfo) {
     SDL_Joystick* joystick;
@@ -80,7 +118,7 @@ void C2_HOOK_FASTCALL SDL3AddGamepad(SDL_JoystickID which) {
     name = SDL_GetJoystickName(SDL_GetGamepadJoystick(gamepad));
     SDL_strlcpy(info->preferences.productName, name != NULL ? name : "SDL gamepad", sizeof(info->preferences.productName));
     for (i = 0; i < 32; i++) {
-        bool has_button = i < SDL_GAMEPAD_BUTTON_COUNT && SDL_GamepadHasButton(gamepad, (SDL_GamepadButton)i);
+        bool has_button = SDL3HasButton(gamepad, i);
 
         info->preferences.buttons[i] = has_button ? i : -1;
         if (has_button) {
@@ -134,6 +172,7 @@ bool C2_HOOK_FASTCALL SDL3HandleGamepadEvent(const SDL_Event* pEvent) {
     switch (pEvent->type) {
     case SDL_EVENT_GAMEPAD_ADDED:
         SDL3AddGamepad(pEvent->gdevice.which);
+        SDL3LoadJoystickPreferences();
         return true;
     case SDL_EVENT_GAMEPAD_REMOVED:
         SDL3RemoveGamepad(pEvent->gdevice.which);
@@ -153,6 +192,7 @@ bool C2_HOOK_FASTCALL SDL3HandleGamepadEvent(const SDL_Event* pEvent) {
             if (pEvent->type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
                 if (pEvent->gaxis.axis < SDL_GAMEPAD_AXIS_COUNT) {
                     g_Joystick_infos[index].axis_motions[pEvent->gaxis.axis] = pEvent->gaxis.value;
+                    SDL3UpdateTriggerButtons(&g_Joystick_infos[index]);
                 }
             } else if (pEvent->gbutton.button < SDL_GAMEPAD_BUTTON_COUNT) {
                 Uint64 mask = (Uint64)1 << pEvent->gbutton.button;
@@ -171,6 +211,7 @@ bool C2_HOOK_FASTCALL SDL3HandleGamepadEvent(const SDL_Event* pEvent) {
 
 void C2_HOOK_FASTCALL Win32InitInputDevice(void) {
     PDInitJoysticks();
+    SDL3LoadJoystickPreferences();
 }
 
 void KeyBegin(void) {
@@ -374,6 +415,16 @@ void C2_HOOK_FASTCALL CloseDirectInput(void) {
     gLast_joystick_index = -1;
 }
 
+/* The win32 version (as the original) only clears slot 0 here, so keys held when focus was lost
+ * stayed pressed until the delay ran out; clear every slot PDSetKeyArray sets. */
+static void ReleaseAllKeys(int *pKeys) {
+    int i;
+
+    for (i = 0; i < 151; i++) {
+        pKeys[i] = 0;
+    }
+}
+
 void C2_HOOK_FASTCALL PDSetKeyArray(int *pKeys, int pMark) {
     const bool *keyboard_state;
     int num_keys;
@@ -381,6 +432,17 @@ void C2_HOOK_FASTCALL PDSetKeyArray(int *pKeys, int pMark) {
 
     gKeys_pressed = 0;
     SDL3ServiceMessages();
+    if (gWindow_inactive) {
+        ReleaseAllKeys(pKeys);
+        return;
+    }
+    if (gTime_app_activated != 0) {
+        if (PDGetTotalTime() < gTime_app_activated + 1000) {
+            ReleaseAllKeys(pKeys);
+            return;
+        }
+    }
+    gTime_app_activated = 0;
     keyboard_state = SDL_GetKeyboardState(&num_keys);
     for (i = 0; i < 151; i++) {
         int scan_code;
@@ -444,6 +506,7 @@ void C2_HOOK_FASTCALL PDReadJoysticks(void) {
         for (j = 0; j < SDL_GAMEPAD_AXIS_COUNT; j++) {
             info->axis_motions[j] = SDL_GetGamepadAxis(info->gamepad, (SDL_GamepadAxis)j);
         }
+        SDL3UpdateTriggerButtons(info);
     }
 }
 
