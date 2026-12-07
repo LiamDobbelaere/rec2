@@ -40,7 +40,13 @@ static brp_vertex *heapVertexAdd(br_primitive_heap* heap, brp_vertex* src, br_bo
     C2_HOOK_BUG_ON(sizeof(brp_vertex) != 0x40);
 
     if (share) {
+#ifdef BRENDER_FIX_BUGS
+        /* Clipping and two-sided lighting can pass a stack vertex. */
+        if ((uintptr_t)src >= (uintptr_t)rend.temp_vertices
+                && (uintptr_t)src < (uintptr_t)(rend.temp_vertices + rend.nvertices)) {
+#else
         if (src >= rend.temp_vertices) {
+#endif
             n = src - rend.temp_vertices;
             if (n < rend.nvertices) {
                 if (rend.vertex_heap_pointers[n] == NULL) {

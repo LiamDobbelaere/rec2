@@ -292,6 +292,9 @@ foreach(edition ${REC2_EDITIONS})
             brender-static${edition}
             c2_hooks
     )
+    if(REC2_FIX_BUGS)
+        target_compile_definitions(brender_softrendr_float${edition} PRIVATE BRENDER_FIX_BUGS)
+    endif()
     target_compile_definitions(brender_softrendr_float${edition}
         PRIVATE
             BrDrv1Begin=BrDrv1SoftRendBegin
