@@ -81,7 +81,7 @@ extern int C2_HOOK_FASTCALL IsCarInTheSea(void);
 
 // ControlNetCars
 
-// ControlOurCar
+extern void C2_HOOK_FASTCALL ControlOurCar(tU32 pTime_difference);
 
 extern void C2_HOOK_FASTCALL CalcEngineForce(tCar_spec* pCar, br_scalar pDt);
 
@@ -123,7 +123,7 @@ extern int C2_HOOK_FASTCALL APTCPassiveActivated(tPhysics_object* pObject, tPhys
 
 extern void C2_HOOK_FASTCALL APTCChangedObjects(tPhysics_object* pObject, undefined4 pArg2);
 
-// ApplyPhysicsToCars
+extern void C2_HOOK_FASTCALL ApplyPhysicsToCars(tU32 pLast_tick_time, tU32 pFrame_period);
 
 extern void C2_HOOK_FASTCALL MoveAndCollideCar(tCar_spec* pCar, br_scalar pDt);
 

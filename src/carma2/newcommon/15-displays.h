@@ -76,6 +76,8 @@ extern void C2_HOOK_FASTCALL DimAFewBits(void);
 
 extern void C2_HOOK_FASTCALL KillOldestQueuedHeadup(void);
 
+extern void C2_HOOK_FASTCALL ClearQueuedHeadups(void);
+
 extern void C2_HOOK_FASTCALL DoTestPowerHeadup(int pLevel, const char* pAPO_str);
 
 extern void C2_HOOK_FASTCALL DoPSPowerupHeadups(void);

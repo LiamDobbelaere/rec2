@@ -533,6 +533,14 @@ void C2_HOOK_FASTCALL ClearQueuedHeadups(void) {
     }
 }
 
+// STUB: CARMA2_HW 0x004497b0
+// STUB: CARMA2_SW 0x00449900
+// STUB: CARMA2_CHEAT 0x00449cc0
+void C2_HOOK_FASTCALL ClearQueuedHeadups(void) {
+
+    NOT_IMPLEMENTED();
+}
+
 #ifdef REC2_MATCHING
 #pragma auto_inline(off)
 #endif

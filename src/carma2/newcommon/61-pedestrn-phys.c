@@ -2265,7 +2265,13 @@ int C2_HOOK_FASTCALL DoPedNapalm(tCar_spec* pCar) {
 
 // KillNapalmBolt
 
-// MungeNapalm
+// STUB: CARMA2_HW 0x004ce7d0
+// STUB: CARMA2_SW 0x004caed0
+// STUB: CARMA2_CHEAT 0x004d4360
+void C2_HOOK_FASTCALL MungeNapalm(void) {
+
+    NOT_IMPLEMENTED();
+}
 
 // PedHeadingTowardsCollisionObject
 

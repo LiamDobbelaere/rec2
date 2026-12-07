@@ -150,7 +150,7 @@ extern void C2_HOOK_FASTCALL RecoverCar(void);
 
 extern void C2_HOOK_FASTCALL ExplodeCar(tCar_spec* pCar);
 
-// CheckRecoveryOfCars
+extern void C2_HOOK_FASTCALL CheckRecoveryOfCars(tU32 pEndFrameTime);
 
 extern int C2_HOOK_FASTCALL TradeInAPO(int pCost);
 
