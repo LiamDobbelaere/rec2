@@ -212,6 +212,7 @@ int C2_HOOK_FASTCALL ActorRayPick2D(br_actor* pActor, br_vector3* pPosition, br_
 
 // STUB: CARMA2_HW 0x0045cf60
 // STUB: CARMA2_SW 0x0045c9a0
+// STUB: CARMA2_CHEAT 0x0045d3d0
 int C2_HOOK_FASTCALL DRModelPick2D_finteray(br_model* pModel, br_material* pMaterial, br_actor* pActor, br_vector3* pRay_pos, br_vector3* pRay_dir, br_scalar pT_near, br_scalar pT_far, dr_modelpick2d_cbfn* pCallback, void* pArg) {
     NOT_IMPLEMENTED();
 }
@@ -282,6 +283,7 @@ void C2_HOOK_FASTCALL DisablePlingMaterials(void) {
 
 // FUNCTION: CARMA2_HW 0x0045d860
 // FUNCTION: CARMA2_SW 0x0045d2a0
+// FUNCTION: CARMA2_CHEAT 0x0045dcd0
 void C2_HOOK_FASTCALL StationarySphereSphereCollide(const br_vector3* pPoint, const br_vector3* pSphere_center, br_scalar pRadius, br_vector3* pNormal, br_scalar* pCollision_t) {
     br_vector3 dp;
     br_scalar distance_squared;
@@ -963,6 +965,7 @@ int C2_HOOK_FASTCALL LineBoxColl(br_vector3* pStart, br_vector3* pEnd, br_bounds
 
 // FUNCTION: CARMA2_HW 0x00460da0
 // FUNCTION: CARMA2_SW 0x00460810
+// FUNCTION: CARMA2_CHEAT 0x00461210
 int C2_HOOK_FASTCALL SphereBoxIntersection(const br_bounds* pBounds, const br_vector3* pCenter, br_scalar pRadius_squared, br_vector3* pClosest) {
     int axis;
     br_scalar closest;
@@ -990,6 +993,7 @@ int C2_HOOK_FASTCALL SphereBoxIntersection(const br_bounds* pBounds, const br_ve
 // FUNCTION: CARMA2_HW 0x00460e10
 // FUNCTION: CARMA2_SW 0x00460880
 // FUNCTION: CARMA2_CHEAT 0x00461280
+// STUB: CARMA2_CHEAT 0x00461280
 int C2_HOOK_FASTCALL LineBoxCollWithSphere(br_vector3* pStart, br_vector3* pEnd, br_bounds* pBounds, br_vector3* pPoint, br_vector3* pNormal, br_scalar* pT) {
     int result;
     int axis;
@@ -1040,6 +1044,7 @@ int C2_HOOK_FASTCALL LineBoxCollWithSphere(br_vector3* pStart, br_vector3* pEnd,
 // FUNCTION: CARMA2_HW 0x00460f60
 // FUNCTION: CARMA2_SW 0x004609e0
 // FUNCTION: CARMA2_CHEAT 0x004613d0
+// STUB: CARMA2_CHEAT 0x004613d0
 int C2_HOOK_FASTCALL LineSphereColl(br_vector3* pStart, br_vector3* pEnd, tCollision_shape_sphere_data* pSphere, br_vector3* pPoint, br_vector3* pNormal, br_scalar* pT) {
     br_scalar dist_squared;
     br_vector3 dir;
@@ -1099,6 +1104,7 @@ int C2_HOOK_FASTCALL LineSphereColl(br_vector3* pStart, br_vector3* pEnd, tColli
 // FUNCTION: CARMA2_HW 0x004611b0
 // FUNCTION: CARMA2_SW 0x00460c40
 // FUNCTION: CARMA2_CHEAT 0x00461620
+// STUB: CARMA2_CHEAT 0x00461620
 int C2_HOOK_FASTCALL LineSphereCollWithSphere(br_vector3* pStart, br_vector3* pEnd, tCollision_shape_sphere_data* pSphere, br_vector3* pPoint, br_vector3* pNormal, br_scalar* pT) {
     int result;
     br_scalar dist_squared;
@@ -1226,6 +1232,7 @@ inline int C2_HOOK_FASTCALL SpherePolyIntersection(tCollision_shape_polyhedron_d
 // FUNCTION: CARMA2_HW 0x00461520
 // FUNCTION: CARMA2_SW 0x00460fc0
 // FUNCTION: CARMA2_CHEAT 0x00461990
+// STUB: CARMA2_CHEAT 0x00461990
 int C2_HOOK_FASTCALL LinePolyCollWithSphere(br_vector3* pStart, br_vector3* pEnd, tCollision_shape_polyhedron* pShape, br_vector3* pPoint, br_vector3* pNormal, br_scalar* pT) {
     int result;
     int plane_index;
@@ -1253,6 +1260,7 @@ int C2_HOOK_FASTCALL LinePolyCollWithSphere(br_vector3* pStart, br_vector3* pEnd
 
 // FUNCTION: CARMA2_HW 0x00461740
 // FUNCTION: CARMA2_SW 0x004611e0
+// FUNCTION: CARMA2_CHEAT 0x00461bb0
 int C2_HOOK_FASTCALL ShapeRayCast(br_vector3* pStart, br_vector3* pEnd, tPhysics_shape* pShape, br_vector3* pPoint, br_scalar* pT, br_vector3* pNormal) {
     int result;
     int axis;
@@ -1287,6 +1295,7 @@ int C2_HOOK_FASTCALL ShapeRayCast(br_vector3* pStart, br_vector3* pEnd, tPhysics
 
 // FUNCTION: CARMA2_HW 0x00461850
 // FUNCTION: CARMA2_SW 0x004612f0
+// FUNCTION: CARMA2_CHEAT 0x00461cc0
 int C2_HOOK_FASTCALL ShapeRayCastWithSphere(br_vector3* pStart, br_vector3* pEnd, tPhysics_shape* pShape, br_vector3* pPoint, br_vector3* pNormal, br_scalar* pT) {
     switch (pShape->common.type) {
     case kCollisionShapeType_Box:
