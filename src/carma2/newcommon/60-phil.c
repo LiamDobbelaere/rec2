@@ -801,6 +801,8 @@ float C2_HOOK_FASTCALL PHILGetObjectProperty(tPhysics_object* pObject, int pProp
 // ProcessDrag
 
 // FUNCTION: CARMA2_HW 0x004b6e90
+// FUNCTION: CARMA2_SW 0x004b35b0
+// FUNCTION: CARMA2_CHEAT 0x004bc9c0
 void C2_HOOK_FASTCALL MarkObjectAndChildrenAsPassive(tPhysics_object* pObject) {
     tPhysics_object* child;
 
