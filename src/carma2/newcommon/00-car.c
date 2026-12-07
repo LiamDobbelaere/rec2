@@ -126,6 +126,11 @@ tPhysics_callbacks gCar_physics_callbacks = {
 // GLOBAL: CARMA2_CHEAT 0x00751c94
 int gOver_shoot;
 
+// GLOBAL: CARMA2_HW 0x0079ef40
+// GLOBAL: CARMA2_SW 0x007954e0
+// GLOBAL: CARMA2_CHEAT 0x007a65e0
+tS8 gNon_car_spec_indices[100];
+
 // GLOBAL: CARMA2_HW 0x0067939c
 // GLOBAL: CARMA2_SW 0x00673b0c
 // GLOBAL: CARMA2_CHEAT 0x00680c4c

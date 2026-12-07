@@ -11,8 +11,10 @@
 #include "60-phil.h"
 #include "00-car.h"
 #include "01-network.h"
+#include "07-structur.h"
 #include "08-loading1.h"
 #include "09-funks.h"
+#include "15-displays.h"
 #include "16-graphics1.h"
 #include "17-world2.h"
 #include "20-skidmark.h"
@@ -23,10 +25,12 @@
 #include "32-spark.h"
 #include "33-depth.h"
 #include "34-finteray.h"
+#include "37-brucetrk.h"
 #include "39-oil.h"
 #include "41-utility.h"
 #include "49-physics.h"
 #include "52-errors.h"
+#include "54-runtime.h"
 #include "59-camera.h"
 #include "60-phil.h"
 #include "62-graphics3.h"
@@ -66,6 +70,16 @@ tQueued_net_smash gQueued_net_smashes[50] = { 0 };
 // GLOBAL: CARMA2_CHEAT 0x006abfa8
 tPowerup_queue_item gPowerup_queue[50] = { 0 };
 
+// GLOBAL: CARMA2_HW 0x006a3660
+// GLOBAL: CARMA2_SW 0x0069d6c0
+// GLOBAL: CARMA2_CHEAT 0x006ab1d8
+tSmashable_item_spec gUnknown_smashable_006a3660;
+
+// GLOBAL: CARMA2_HW 0x006a3330
+// GLOBAL: CARMA2_SW 0x0069d390
+// GLOBAL: CARMA2_CHEAT 0x006aaea8
+int gCapacity_track_smashable_environment_specs;
+
 // GLOBAL: CARMA2_HW 0x006a3334
 // GLOBAL: CARMA2_SW 0x0069d394
 // GLOBAL: CARMA2_CHEAT 0x006aaeac
@@ -75,6 +89,11 @@ int gINT_006a3334;
 // GLOBAL: CARMA2_SW 0x0069e6e8
 // GLOBAL: CARMA2_CHEAT 0x006ac200
 br_vector3 gVector3_006a4688;
+
+// GLOBAL: CARMA2_HW 0x006a52d0
+// GLOBAL: CARMA2_SW 0x0069f330
+// GLOBAL: CARMA2_CHEAT 0x006ace48
+tSmashable_item_spec gPowerup_pickup_smashable;
 
 // GLOBAL: CARMA2_HW 0x006b78a0
 // GLOBAL: CARMA2_SW 0x006ae580
@@ -197,6 +216,11 @@ tU32 gLast_munge_smash_edge_triggers;
 // GLOBAL: CARMA2_SW 0x006a22f4
 // GLOBAL: CARMA2_CHEAT 0x006afe0c
 int gDoing_net_smash = 0;
+
+// GLOBAL: CARMA2_HW 0x006a829c
+// GLOBAL: CARMA2_SW 0x006a22fc
+// GLOBAL: CARMA2_CHEAT 0x006afe14
+int gShrapnel_counter = 0;
 
 // GLOBAL: CARMA2_HW 0x006a4698
 // GLOBAL: CARMA2_SW 0x0069e6f8
@@ -830,7 +854,7 @@ br_scalar C2_HOOK_FASTCALL SetInitPosition(br_actor* pActor, tSmashable_initial_
 // STUB: CARMA2_HW 0x004eb8f0
 // STUB: CARMA2_SW 0x004e75c0
 // STUB: CARMA2_CHEAT 0x004f1590
-void C2_HOOK_FASTCALL DoShrapnel(int pArg1, tShrapnel_spec* pShrapnel, int pArg3, br_vector3* pArg4, br_vector3* pArg5, br_vector3* pArg6, undefined4 pArg7, tU32 pTime, uintptr_t pId, br_matrix34* pMat, br_bounds3* pBounds, br_vector3* pArg12, float pArg13, br_vector3* pArg14, int pArg15) {
+void C2_HOOK_FASTCALL DoShrapnel(tCar_crush_smashable_part* pSmashable, tShrapnel_spec* pShrapnel, int pArg3, br_vector3* pArg4, br_vector3* pArg5, br_vector3* pArg6, br_actor* pActor, tU32 pTime, uintptr_t pId, br_matrix34* pMat, br_bounds3* pBounds, br_vector3* pArg12, float pArg13, br_vector3* pArg14, int pArg15) {
     NOT_IMPLEMENTED();
 }
 
@@ -838,7 +862,37 @@ void C2_HOOK_FASTCALL DoShrapnel(int pArg1, tShrapnel_spec* pShrapnel, int pArg3
 #pragma auto_inline(on)
 #endif
 
-// DoAward
+inline void C2_HOOK_FASTCALL DoAward(tPhysics_object* pObject, tAward_info* pAward, float pForce_magnitude) {
+    tCar_spec* car;
+
+    if (pObject != NULL && pObject->owner != NULL && pObject->flags_0x238 == 1) {
+        car = pObject->owner;
+    } else {
+        car = NULL;
+    }
+    if ((car != NULL
+            && (pAward->frequency == kRepeatability_Repeated || (pAward->frequency == kRepeatability_SingleShot && !pAward->field_0x14))
+            && car->driver == eDriver_local_human)
+        || pAward->frequency == kRepeatability_DoItRegardless) {
+        pAward->field_0x14 = 1;
+        if (pAward->field_0x4 > 0.0f) {
+            EarnCredits((int)pAward->field_0x4);
+        } else {
+            EarnCredits100((int)MIN(-(pForce_magnitude * pAward->field_0x4), 20000.0f));
+        }
+        if (pAward->field_0x8 > 0.0f) {
+            AwardTime((tU32)pAward->field_0x8);
+        } else {
+            AwardTime5((tU32)MIN(-(pForce_magnitude * pAward->field_0x8), 60.0f));
+        }
+        if (pAward->field_0xc != 0) {
+            NewTextHeadupSlot2(4, 0, 3000, -4, GetMiscString(pAward->field_0xc), 0);
+        }
+        if (pAward->field_0x10 != 0) {
+            DoFancyHeadup(pAward->field_0x10);
+        }
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x004ecc40
 // FUNCTION: CARMA2_SW 0x004e8910
@@ -860,9 +914,44 @@ inline void C2_HOOK_FASTCALL DoSpecial(tSpecial_effects_spec* pSpecial, br_actor
     }
 }
 
-// GiveNonCarsAShove
+// FUNCTION: CARMA2_HW 0x004edb20
+// FUNCTION: CARMA2_SW 0x004e97f0
+// FUNCTION: CARMA2_CHEAT 0x004f37c0
+intptr_t C2_HOOK_CDECL GiveNonCarsAShove(br_actor* pActor, void* pContext) {
+    tNon_car_shove_context* context;
 
-// QueueDelayedSideEffect
+    context = pContext;
+    if (pActor->identifier != NULL && pActor->identifier[0] == '&') {
+        if (pActor->t.t.translate.t.v[0] >= context->bounds->min.v[0]
+            && pActor->t.t.translate.t.v[1] >= context->bounds->min.v[1]
+            && pActor->t.t.translate.t.v[2] >= context->bounds->min.v[2]
+            && pActor->t.t.translate.t.v[0] <= context->bounds->max.v[0]
+            && pActor->t.t.translate.t.v[1] <= context->bounds->max.v[1]
+            && pActor->t.t.translate.t.v[2] <= context->bounds->max.v[2]
+            && pActor->identifier[1] >= '0' && pActor->identifier[1] <= '9'
+            && (context->number < 0 || context->number == (pActor->identifier[1] - '0') * 10 + (pActor->identifier[2] - '0'))) {
+            if (context->count_actors >= (int)REC2_ASIZE(context->actors)) {
+                return -1;
+            }
+            context->actors[context->count_actors] = pActor;
+            context->count_actors++;
+        }
+    }
+    return 0;
+}
+
+inline void C2_HOOK_FASTCALL QueueDelayedSideEffect(int pType, void* pData, int pSize, tPhysics_object* pObject) {
+    int i;
+
+    for (i = 0; i < (int)REC2_ASIZE(gSmash_explosions); i++) {
+        if (gSmash_explosions[i].active == NULL) {
+            gSmash_explosions[i].type = pType;
+            gSmash_explosions[i].active = pObject;
+            memcpy(&gSmash_explosions[i].what, pData, pSize);
+            break;
+        }
+    }
+}
 
 inline void C2_HOOK_FASTCALL DoDelayedNonCar(tU32 pTime, tDelayed_non_car* pDelayed_non_car) {
     int i;
@@ -953,15 +1042,283 @@ void C2_HOOK_FASTCALL MungeDelayedSideEffects(void) {
     }
 }
 
-// ActivateNonCarSideEffects
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
 
-// ActivateSmashSideEffects
+// FUNCTION: CARMA2_HW 0x004ed860
+// FUNCTION: CARMA2_SW 0x004e9530
+// FUNCTION: CARMA2_CHEAT 0x004f3500
+void C2_HOOK_FASTCALL ActivateNonCarSideEffects(br_actor* pActor, tNon_car_cuboid_activations* pActivations, tPhysics_object* pObject) {
+    int i;
+    int j;
+    int x;
+    int z;
+    tU32 the_time;
+    br_matrix34* mat;
+    tNon_car_cuboid_activation* activation;
+    br_bounds3 bounds;
+    tNon_car_shove_context context;
+    tDelayed_non_car delayed;
+    tU8 x_min;
+    tU8 z_min;
+    tU8 x_max;
+    tU8 z_max;
+    br_scalar tmp;
 
-// DoSideEffects
+    the_time = GetTotalTime();
+    if (pActor != NULL && pActor->identifier != NULL && pActor->identifier[0] == '&') {
+        mat = &pActor->t.t.mat;
+    } else {
+        mat = &pObject->transform_matrix;
+    }
+    for (i = 0, activation = pActivations->activations; i < pActivations->count_activations; i++, activation++) {
+        context.count_actors = 0;
+        if (activation->field_0x4 == 1) {
+            bounds = activation->bounds;
+        } else {
+            BrMatrix34ApplyP(&bounds.min, &activation->bounds.min, mat);
+            BrMatrix34ApplyP(&bounds.max, &activation->bounds.max, mat);
+            for (j = 0; j < 3; j++) {
+                if (bounds.min.v[j] > bounds.max.v[j]) {
+                    tmp = bounds.min.v[j];
+                    bounds.min.v[j] = bounds.max.v[j];
+                    bounds.max.v[j] = tmp;
+                }
+            }
+        }
+        context.bounds = &bounds;
+        context.number = activation->field_0x8;
+        XZToColumnXZ(&x_min, &z_min, bounds.min.v[0], bounds.min.v[2], &gProgram_state.track_spec);
+        XZToColumnXZ(&x_max, &z_max, bounds.max.v[0], bounds.max.v[2], &gProgram_state.track_spec);
+        for (x = x_min; x <= x_max; x++) {
+            for (z = z_min; z <= z_max; z++) {
+                if (gProgram_state.track_spec.columns[z][x].actor_0x0 != NULL
+                    && DRActorEnumRecurse(gProgram_state.track_spec.columns[z][x].actor_0x0, GiveNonCarsAShove, &context) != 0) {
+                    break;
+                }
+            }
+        }
+        delayed.field_0x0 = pObject->v;
+        BrVector3Copy(&delayed.field_0xc, (br_vector3*)mat->m[3]);
+        delayed.field_0x18 = &activation->speed_info;
+        delayed.count_actions = context.count_actors;
+        for (j = 0; j < delayed.count_actions; j++) {
+            delayed.actor_time_actions[j].actor = context.actors[j];
+            delayed.actor_time_actions[j].time = the_time + IRandomBetween(activation->field_0x0, activation->field_0x2);
+        }
+        QueueDelayedSideEffect(0, &delayed, sizeof(delayed), pObject);
+    }
+}
 
-// DoVariableEffects
+// FUNCTION: CARMA2_HW 0x004edbe0
+// FUNCTION: CARMA2_SW 0x004e98b0
+// FUNCTION: CARMA2_CHEAT 0x004f3880
+void C2_HOOK_FASTCALL ActivateSmashSideEffects(int pArg1, tPhysics_object* pObject, tShrapnel_side_effects* pSide_effects, br_vector3* pForce, float pForce_magnitude) {
+    int i;
+    int j;
+    int k;
+    int count_faces;
+    int type;
+    tU32 the_time;
+    tSmash_side_effect* side_effect;
+    tFace_ref* face;
+    tSmashable_item_spec* spec;
+    char* identifier;
+    tSmash_explosion* explosion;
+    tBounds bounds;
+    tDelayed_smash smash;
+    br_vector3 direction;
+    br_vector3 position;
+    br_scalar tmp;
+    tFace_ref faces[400];
 
-// DoConnotations
+    the_time = GetTotalTime();
+    for (i = 0, side_effect = pSide_effects->side_effects; i < pSide_effects->count_side_effects; i++, side_effect++) {
+        if (side_effect->field_0x4 == 1) {
+            bounds.original_bounds = side_effect->bounds;
+        } else {
+            BrMatrix34ApplyP(&bounds.original_bounds.min, &side_effect->bounds.min, &pObject->transform_matrix);
+            BrMatrix34ApplyP(&bounds.original_bounds.max, &side_effect->bounds.max, &pObject->transform_matrix);
+            for (j = 0; j < 3; j++) {
+                if (bounds.original_bounds.min.v[j] > bounds.original_bounds.max.v[j]) {
+                    tmp = bounds.original_bounds.min.v[j];
+                    bounds.original_bounds.min.v[j] = bounds.original_bounds.max.v[j];
+                    bounds.original_bounds.max.v[j] = tmp;
+                }
+            }
+        }
+        bounds.mat = &gTrack_actor->t.t.mat;
+        count_faces = FindFacesInBox(&bounds, faces, REC2_ASIZE(faces), NULL);
+        if (side_effect->field_0x44 == 0) {
+#ifdef REC2_FIX_BUGS
+            BrVector3Copy(&direction, pForce);
+#endif
+            /* FIXME: BrVector3InvScale(&direction, &direction, pForce_magnitude) */
+            direction.v[0] = direction.v[0] / pForce_magnitude;
+            direction.v[1] = direction.v[1] / pForce_magnitude;
+            direction.v[2] = direction.v[2] / pForce_magnitude;
+        }
+        for (j = 0, face = faces; j < count_faces; j++, face++) {
+            type = -1;
+            spec = NULL;
+            if (face->material != NULL
+                && face->material->identifier != NULL
+                && strlen(face->material->identifier) == 11
+                && face->material->identifier[5] == '|') {
+                if (side_effect->field_0x28 != 0
+                    && side_effect->field_0x28 != 1
+                    && (side_effect->field_0x28 != 4 || strcmp(face->material->identifier, side_effect->field_0x8) != 0)) {
+                    continue;
+                }
+                position.v[0] = (face->v[0].v[0] + face->v[1].v[0] + face->v[2].v[0]) / 3.0f;
+                position.v[1] = (face->v[0].v[1] + face->v[1].v[1] + face->v[2].v[1]) / 3.0f;
+                position.v[2] = (face->v[0].v[2] + face->v[1].v[2] + face->v[2].v[2]) / 3.0f;
+                type = 0;
+                spec = &gTrack_smashable_environment_specs[(tU8)face->material->identifier[6] - 1];
+            } else if (face->a != NULL) {
+                identifier = face->a->identifier;
+                if ((identifier != NULL && ((strlen(identifier) == 11 && identifier[5] == '|') || identifier[1] == (char)0xa3))
+                    || (identifier != NULL && identifier[0] == '&' && gSmashable_track_indexable_triggers[(identifier[1] - '0') * 10 + (identifier[2] - '0')] != NULL)) {
+                    if (identifier[0] == '&' && identifier[1] >= '0' && identifier[1] <= '9') {
+                        if (identifier[3] == '!') {
+                            continue;
+                        }
+                        if (side_effect->field_0x28 != 0
+                            && side_effect->field_0x28 != 3
+                            && (side_effect->field_0x28 != 6 || identifier[1] != side_effect->field_0x8[1] || identifier[2] != side_effect->field_0x8[2])) {
+                            continue;
+                        }
+                    } else if (side_effect->field_0x28 != 0
+                        && side_effect->field_0x28 != 2
+                        && (side_effect->field_0x28 != 5 || strcmp(identifier, side_effect->field_0x8) != 0)) {
+                        continue;
+                    }
+                    type = 1;
+                    position = face->a->t.t.translate.t;
+                    spec = &gTrack_smashable_environment_specs[(tU8)identifier[6] - 1];
+                }
+            }
+            if (type == -1) {
+                continue;
+            }
+            for (k = 0, explosion = gSmash_explosions; k < (int)REC2_ASIZE(gSmash_explosions); k++, explosion++) {
+                if (explosion->active != NULL && explosion->type == 1) {
+                    if (type == 1 && explosion->what.smash.field_0x38.a == face->a) {
+                        spec = NULL;
+                        break;
+                    }
+                    if (type == 0
+                        && explosion->what.smash.field_0x38.a == face->a
+                        && explosion->what.smash.field_0x38.g == face->g
+                        && explosion->what.smash.field_0x38.f == face->f) {
+                        spec = NULL;
+                        break;
+                    }
+                }
+            }
+            if (spec == NULL || face->a == pObject->actor) {
+                continue;
+            }
+            smash.field_0x0 = pObject->v;
+            smash.field_0x18 = the_time + IRandomBetween(side_effect->field_0x0, side_effect->field_0x2);
+            smash.field_0x88 = type;
+            switch (side_effect->field_0x44) {
+            case 1:
+                BrVector3Sub(&direction, (br_vector3*)pObject->transform_matrix.m[3], &position);
+                BrVector3Normalise(&direction, &direction);
+                break;
+            case 2:
+                BrVector3Sub(&direction, &position, (br_vector3*)pObject->transform_matrix.m[3]);
+                BrVector3Normalise(&direction, &direction);
+                break;
+            }
+            if (side_effect->field_0x48 >= 0.0f) {
+                BrVector3Scale(&smash.field_0x1c, &direction, side_effect->field_0x48);
+                smash.field_0x8c = side_effect->field_0x48;
+            } else {
+                smash.field_0x8c = -(pForce_magnitude * side_effect->field_0x48);
+                BrVector3Scale(&smash.field_0x1c, &direction, smash.field_0x8c);
+            }
+            smash.field_0xc = position;
+            smash.field_0x38 = *face;
+            smash.field_0x34 = spec;
+            smash.field_0x90 = pObject;
+            QueueDelayedSideEffect(1, &smash, sizeof(smash), pObject);
+        }
+    }
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
+
+inline void C2_HOOK_FASTCALL DoSideEffects(br_actor* pActor, int pArg2, tPhysics_object* pObject, tSide_effects* pSide_effects, br_vector3* pPosition, float pForce_magnitude, br_vector3* pForce) {
+
+    if (pSide_effects->activations.count_activations != 0) {
+        ActivateNonCarSideEffects(pActor, &pSide_effects->activations, pObject);
+    }
+    if (pSide_effects->side_effects.count_side_effects != 0) {
+        ActivateSmashSideEffects(pArg2, pObject, &pSide_effects->side_effects, pForce, pForce_magnitude);
+    }
+    if (pSide_effects->room_turn_on_code != 0
+        && pObject != NULL
+        && pObject->owner != NULL
+        && pObject->flags_0x238 == 1
+        && ((tCar_spec*)pObject->owner)->driver == eDriver_local_human
+        && Vector3DistanceSquared(&pObject->actor->t.t.translate.t, pPosition) < 2.0) {
+        HitPowerup(pObject, pSide_effects->room_turn_on_code, 0);
+    }
+}
+
+inline void C2_HOOK_FASTCALL DoVariableEffects(tVariable_changes* pChanges) {
+    int i;
+    int delta;
+    tSmash_run_time_variable_change* change;
+
+    for (i = 0, change = pChanges->runtime_changes; i < pChanges->count; i++, change++) {
+        delta = change->field_0x0;
+        if (delta != 9999) {
+            AccumulateRuntimeVariable(change->field_0x2, delta);
+        } else {
+            ToggleRuntimeVariable(change->field_0x2);
+        }
+    }
+    if (gCurrent_race.race_spec->race_type >= kRaceType_Smash
+        && GetRuntimeVariable(gCurrent_race.race_spec->options.smash_and_peds.var_smash_number) >= gCurrent_race.race_spec->options.smash_and_peds.var_smash_target) {
+        RaceCompleted(eRace_over_3);
+    }
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
+/* FIXME: parameter types and names are guesses (from the call sites) */
+// FUNCTION: CARMA2_HW 0x004ed490
+// FUNCTION: CARMA2_SW 0x004e9160
+// FUNCTION: CARMA2_CHEAT 0x004f3130
+void C2_HOOK_FASTCALL DoConnotations(tPhysics_object* pObject, int pArg2, tCar_crush_smashable_part* pSmashable, tConnotations* pConnotations, int pSeed, br_vector3* pVelocity, br_vector3* pPosition, br_vector3* pSound_position, br_actor* pActor, tU32 pTime, uintptr_t pId, br_matrix34* pMat, br_bounds3* pBounds, br_vector3* pArg14, float pForce_magnitude, br_vector3* pForce, int pNo_side_effects) {
+    int i;
+
+    MakeSmashSound(pConnotations, pSound_position);
+    if (!pNo_side_effects) {
+        DoSideEffects(pActor, pArg2, pObject, &pConnotations->side_effects, pPosition, pForce_magnitude, pForce);
+    }
+    for (i = 0; i < pConnotations->count_shrapnel; i++) {
+        DoShrapnel(pSmashable, &pConnotations->shrapnel[i], pSeed, pVelocity, pPosition, pSound_position, pActor, pTime, pId, pMat, pBounds,
+            pArg14, pForce_magnitude, (br_vector3*)pObject->transform_matrix.m[3], pNo_side_effects);
+    }
+    if (!pNo_side_effects) {
+        DoAward(pObject, &pConnotations->award, pForce_magnitude);
+    }
+    DoSpecial(&pConnotations->special_effects, pActor, pBounds);
+    DoVariableEffects(&pConnotations->variable_changes);
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 // FUNCTION: CARMA2_HW 0x004ecea0
 // FUNCTION: CARMA2_SW 0x004e8b70
@@ -972,9 +1329,49 @@ void C2_HOOK_FASTCALL DoPowerupRespawnSmash(br_actor* pActor) {
     DoSpecial(&gPowerup_respawn_smashable.mode_data.shrapnel.connotations.special_effects, pActor, &pActor->model->bounds);
 }
 
-// DoConnotationsMultiLevel
+inline void C2_HOOK_FASTCALL DoConnotationsMultiLevel(tPhysics_object* pObject, int pArg2, tCar_crush_smashable_part* pSmashable, tConnotations* pConnotations, int pSeed, br_vector3* pVelocity, br_vector3* pPosition, br_vector3* pSound_position, br_actor* pActor, tU32 pTime, uintptr_t pId, br_matrix34* pMat, int pFrom_level, int pTo_level, br_vector3* pForce, int pNo_side_effects) {
+    int i;
+    tSmashable_level* level;
 
-// SmashItIntoVerySmallPiecesIndeed
+    for (i = pFrom_level + 1, level = &pSmashable->levels[pFrom_level + 1]; i <= pTo_level; i++, level++) {
+        if (!(level->flags & 0x1) || pTo_level - pFrom_level == 1) {
+            DoConnotations(pObject, pArg2, pSmashable, pConnotations, pSeed, pVelocity, pPosition, pSound_position, pActor, pTime, pId, pMat, NULL, NULL, BrVector3Length(pForce), pForce, pNo_side_effects);
+        }
+    }
+}
+
+inline void C2_HOOK_FASTCALL SmashItIntoVerySmallPiecesIndeed(tCar_spec* pCar, tPhysics_object* pObject, br_actor* pActor, int pArg4, tCar_crush_smashable_part* pSmashable, br_vector3* pVelocity, br_vector3* pPosition, int pLevel, br_vector3* pForce, int pNo_side_effects) {
+    tU32 the_time;
+    int old_level;
+    int seed;
+    br_matrix34 mat;
+
+    the_time = GetTotalTime();
+    old_level = pSmashable->field_0x4c;
+    if (old_level < pSmashable->count_smashable_levels - 1) {
+        if (pLevel >= pSmashable->count_smashable_levels) {
+            pLevel = pSmashable->count_smashable_levels - 1;
+        }
+        seed = (uintptr_t)pSmashable ^ the_time;
+        BrActorToActorMatrix34(&mat, pActor, gUniverse_actor);
+        ActuallySmashPart(pCar, pSmashable, pLevel);
+        DoConnotationsMultiLevel(pObject, pArg4, pSmashable, &pSmashable->levels[pLevel].connotations, seed,
+            pVelocity, pPosition, pPosition, pActor, the_time, gShrapnel_counter, &mat, old_level, pLevel, pForce, pNo_side_effects);
+        if (pSmashable->funk_material != NULL && pSmashable->funk_material->identifier != NULL) {
+            switch (pSmashable->levels[pSmashable->field_0x4c].collision_type) {
+            case kTextureLevelCollisionChange_Solid:
+                pSmashable->funk_material->identifier[0] = 'X';
+                break;
+            case kTextureLevelCollisionChange_PassThrough:
+                pSmashable->funk_material->identifier[0] = '>';
+                break;
+            case kTextureLevelCollisionChange_Edges:
+                pSmashable->funk_material->identifier[0] = '?';
+                break;
+            }
+        }
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x004ecfa0
 // FUNCTION: CARMA2_SW 0x004e8c70
@@ -983,17 +1380,59 @@ void C2_HOOK_FASTCALL InitSmashQueue(void) {
     gCount_queued_smashes = 0;
 }
 
-// FlushPowerupQueue
+inline void C2_HOOK_FASTCALL FlushPowerupQueue(void) {
+    int i;
+
+    for (i = 0; i < gSize_powerup_queue; i++) {
+        GotPowerup(gPowerup_queue[i].car, gPowerup_queue[i].powerup_index);
+        MayQueuePowerupRespawn(gPowerup_queue[i].powerup_index, gPowerup_queue[i].actor);
+    }
+    gSize_powerup_queue = 0;
+}
 
 #ifdef REC2_MATCHING
 #pragma auto_inline(off)
 #endif
 
-// STUB: CARMA2_HW 0x004ecfb0
-// STUB: CARMA2_SW 0x004e8c80
-// STUB: CARMA2_CHEAT 0x004f2c50
+// FUNCTION: CARMA2_HW 0x004ecfb0
+// FUNCTION: CARMA2_SW 0x004e8c80
+// FUNCTION: CARMA2_CHEAT 0x004f2c50
 void C2_HOOK_FASTCALL FlushSmashQueue(int pFlush_powerups) {
-    NOT_IMPLEMENTED();
+    int i;
+    int j;
+    tQueued_smash* queued_smash;
+    br_model* model;
+
+    for (i = 0; i < gCount_queued_smashes; i++) {
+        queued_smash = &gQueued_smashes[i];
+        if (queued_smash->actor->model != NULL) {
+            if (queued_smash->field_0x40 != 0) {
+                memcpy(gVector3_006b78a0, queued_smash->field_0x4c, sizeof(gVector3_006b78a0));
+                gINT_006a3334 = 1;
+                gVector3_006a4688 = queued_smash->field_0x7c;
+            } else {
+                gINT_006a3334 = 0;
+            }
+            SmashItIntoVerySmallPiecesIndeed(queued_smash->car, queued_smash->object, queued_smash->actor, queued_smash->field_0x48,
+                queued_smash->smashable, &queued_smash->velocity, &queued_smash->position, queued_smash->level,
+                &queued_smash->field_0x20, queued_smash->field_0x3c);
+        }
+    }
+    for (i = 0; i < gCount_queued_smashes; i++) {
+        if (gQueued_smashes[i].field_0x44 != 0) {
+            model = gQueued_smashes[i].actor->model;
+            DRModelUpdateAndKevificateMaterials(model, BR_MODU_ALL);
+            for (j = i + 1; j < gCount_queued_smashes; j++) {
+                if (model == gQueued_smashes[j].actor->model) {
+                    gQueued_smashes[i].field_0x44 = 0;
+                }
+            }
+        }
+    }
+    if (!pFlush_powerups) {
+        FlushPowerupQueue();
+    }
+    InitSmashQueue();
 }
 
 #ifdef REC2_MATCHING
@@ -1004,11 +1443,73 @@ void C2_HOOK_FASTCALL FlushSmashQueue(int pFlush_powerups) {
 #pragma auto_inline(off)
 #endif
 
-// STUB: CARMA2_HW 0x004ee290
-// STUB: CARMA2_SW 0x004e9f60
-// STUB: CARMA2_CHEAT 0x004f3f30
-int C2_HOOK_FASTCALL QueueSmashIfNecessary3(tCar_spec* pCar, tPhysics_object* pObject, br_vector3* pPosition, br_vector3* pNormal, br_actor* pActor, int pArg6, tCar_crush_smashable_part* pSmashable, float pMagnitude, int pArg9, int pArg10) {
-    NOT_IMPLEMENTED();
+// FUNCTION: CARMA2_HW 0x004ee290
+// FUNCTION: CARMA2_SW 0x004e9f60
+// FUNCTION: CARMA2_CHEAT 0x004f3f30
+tSmashable_level* C2_HOOK_FASTCALL QueueSmashIfNecessary3(tCar_spec* pCar, tPhysics_object* pObject, br_vector3* pPosition, br_vector3* pNormal, br_actor* pActor, int pArg6, tCar_crush_smashable_part* pSmashable, float pMagnitude, int pArg9, int pArg10) {
+    int i;
+    int level;
+    tSmashable_level* smash_level;
+    tSmashable_level* result;
+    tQueued_smash* queued_smash;
+
+    result = NULL;
+    level = pSmashable->count_smashable_levels - 1;
+    if (pSmashable->field_0x4c < level && gCount_queued_smashes < (int)REC2_ASIZE(gQueued_smashes) && pActor->model != NULL) {
+        for (smash_level = &pSmashable->levels[pSmashable->count_smashable_levels - 1]; level > pSmashable->field_0x4c; level--, smash_level--) {
+            if (pMagnitude >= smash_level->trigger_threshold) {
+                for (i = 0, queued_smash = gQueued_smashes; i < gCount_queued_smashes; i++, queued_smash++) {
+                    if (queued_smash->smashable == pSmashable) {
+                        if (level <= queued_smash->level) {
+                            return NULL;
+                        }
+                        queued_smash->level = level;
+                        result = &pSmashable->levels[queued_smash->level];
+                        break;
+                    }
+                }
+                if (result == NULL) {
+                    gQueued_smashes[gCount_queued_smashes].car = pCar;
+                    gQueued_smashes[gCount_queued_smashes].object = pObject;
+                    gQueued_smashes[gCount_queued_smashes].actor = pActor;
+                    gQueued_smashes[gCount_queued_smashes].smashable = pSmashable;
+                    gQueued_smashes[gCount_queued_smashes].field_0x48 = pArg6;
+                    gQueued_smashes[gCount_queued_smashes].level = level;
+                    gQueued_smashes[gCount_queued_smashes].position = *pPosition;
+                    gQueued_smashes[gCount_queued_smashes].field_0x3c = pArg10;
+                    if (gINT_006a3334) {
+                        gQueued_smashes[gCount_queued_smashes].field_0x40 = 1;
+                        memcpy(gQueued_smashes[gCount_queued_smashes].field_0x4c, gVector3_006b78a0, sizeof(gQueued_smashes[gCount_queued_smashes].field_0x4c));
+                        gQueued_smashes[gCount_queued_smashes].field_0x7c = gVector3_006a4688;
+                    } else {
+                        gQueued_smashes[gCount_queued_smashes].field_0x40 = 0;
+                    }
+                    if (pNormal != NULL) {
+                        gQueued_smashes[gCount_queued_smashes].field_0x20 = *pNormal;
+                    } else {
+                        gQueued_smashes[gCount_queued_smashes].field_0x20 = gZero_vector__smash;
+                    }
+                    gQueued_smashes[gCount_queued_smashes].field_0x44 = pArg9;
+                    if (pObject != NULL && pObject->owner != NULL && pObject->flags_0x238 == 1) {
+#if defined(_MSC_VER) && _MSC_VER >= 1400
+#pragma warning(push)
+#pragma warning(disable : 4244) // '=' : conversion from 'double ' to 'br_scalar ', possible loss of data
+#endif
+                        BrVector3Scale(&gQueued_smashes[gCount_queued_smashes].velocity, &pObject->field_0x1b4, WORLD_SCALE_D);
+#if defined(_MSC_VER) && _MSC_VER >= 1400
+#pragma warning(pop)
+#endif
+                    } else {
+                        BrVector3Set(&gQueued_smashes[gCount_queued_smashes].velocity, 0.0f, 0.0f, 0.0f);
+                    }
+                    gCount_queued_smashes++;
+                    result = &pSmashable->levels[level];
+                }
+                return result;
+            }
+        }
+    }
+    return NULL;
 }
 
 #ifdef REC2_MATCHING
@@ -1023,9 +1524,20 @@ inline void C2_HOOK_FASTCALL QueueSmashIfNecessary2(tCar_spec* pCar, tPhysics_ob
     QueueSmashIfNecessary3(pCar, pObject, pPosition, pNormal, pActor, pArg6, pSmashable, pMagnitude, pArg9, 0);
 }
 
-// AllocateSmashLevels
+inline void C2_HOOK_FASTCALL AllocateSmashLevels(tSmashable_level** pSmashable_levels, int pCount_smashable_levels) {
+    C2_HOOK_BUG_ON(sizeof(tSmashable_level) != 0x2c4);
 
-// ReadSmashSounds
+    *pSmashable_levels = BrMemAllocate(pCount_smashable_levels * sizeof(tSmashable_level), kMem_smash_levels);
+}
+
+void C2_HOOK_FASTCALL ReadSmashSounds(FILE* pF, tConnotations* pConnotations, tBrender_storage* pStorage) {
+    int i;
+
+    pConnotations->count_sounds = GetAnInt(pF);
+    for (i = 0; i < pConnotations->count_sounds; i++) {
+        pConnotations->sounds[i] = LoadSingleSound(pStorage, GetAnInt(pF));
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x004ee500
 // FUNCTION: CARMA2_SW 0x004ea1d0
@@ -1104,6 +1616,10 @@ br_actor* C2_HOOK_FASTCALL LoadActorFromRace(const char *pName) {
     return BrActorLoad(path);
 }
 
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
 // FUNCTION: CARMA2_HW 0x004ee5e0
 // FUNCTION: CARMA2_SW 0x004ea2b0
 // FUNCTION: CARMA2_CHEAT 0x004f4280
@@ -1150,6 +1666,10 @@ void C2_HOOK_FASTCALL ReadSpillData(FILE* pF, tSlick_spec* pSlick_spec) {
         pSlick_spec->material = NULL;
     }
 }
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 // FUNCTION: CARMA2_HW 0x004ee780
 // FUNCTION: CARMA2_SW 0x004ea420
@@ -1411,37 +1931,183 @@ void C2_HOOK_FASTCALL FUN_004ef830(tCar_spec* pCar_spec, tCar_crush_smashable_pa
 
 // FreeExplosion
 
-// ReadSpecialEffectsSpec
+void C2_HOOK_FASTCALL ReadSpecialEffectsSpec(FILE* pF, tSpecial_effects_spec* pSpecial_effects) {
+
+    ReadExplosion(pF, &pSpecial_effects->explosion_animation);
+    ReadSpillData(pF, &pSpecial_effects->slick);
+}
 
 // ReadBounds
 
-// ReadNoncarSideEffects
+// FUNCTION: CARMA2_HW 0x004efce0
+// FUNCTION: CARMA2_SW 0x004eb940
+// FUNCTION: CARMA2_CHEAT 0x004f5980
+inline void C2_HOOK_FASTCALL ReadNoncarSideEffects(FILE* pF, tNon_car_cuboid_activations* pNon_car_cuboid_activations) {
+    int i;
+    int time1;
+    int time2;
 
-// ReadSmashSideEffects
+    C2_HOOK_BUG_ON(sizeof(tNon_car_cuboid_activation) != 0x40);
+    C2_HOOK_STATIC_ASSERT_STRUCT_OFFSET(tNon_car_cuboid_activation, field_0x2, 0x2);
+    C2_HOOK_STATIC_ASSERT_STRUCT_OFFSET(tNon_car_cuboid_activation, field_0x4, 0x4);
+    C2_HOOK_STATIC_ASSERT_STRUCT_OFFSET(tNon_car_cuboid_activation, field_0x8, 0x8);
+    C2_HOOK_STATIC_ASSERT_STRUCT_OFFSET(tNon_car_cuboid_activation, bounds, 0xc);
+    C2_HOOK_STATIC_ASSERT_STRUCT_OFFSET(tNon_car_cuboid_activation, speed_info, 0x24);
+    C2_HOOK_STATIC_ASSERT_STRUCT_MEMBER_SIZE(tNon_car_cuboid_activation, speed_info, 0x1c);
+    C2_HOOK_BUG_ON(REC2_ASIZE(gPosition_type_names) != 2);
 
-// ReadSideEffects
-
-// ReadLightingInformation
-
-// ReadAward
-
-// ReadVariableChanges
-
-// ReadConnotations
+    pNon_car_cuboid_activations->count_activations = GetAnInt(pF);
+    if (pNon_car_cuboid_activations->count_activations != 0) {
+        pNon_car_cuboid_activations->activations = BrMemAllocate(pNon_car_cuboid_activations->count_activations * sizeof(tNon_car_cuboid_activation), kMem_smash_side_effects);
+        for (i = 0; i < pNon_car_cuboid_activations->count_activations; i++) {
+            GetPairOfInts(pF, &time1, &time2);
+            pNon_car_cuboid_activations->activations[i].field_0x0 = (tS16)(1000 * time1);
+            pNon_car_cuboid_activations->activations[i].field_0x2 = (tS16)(1000 * time2);
+            pNon_car_cuboid_activations->activations[i].field_0x4 = GetALineAndInterpretCommand(pF, gPosition_type_names, REC2_ASIZE(gPosition_type_names));
+            pNon_car_cuboid_activations->activations[i].field_0x8 = (tS8)GetAnInt(pF);
+            LoadMinMax(pF, &pNon_car_cuboid_activations->activations[i].bounds);
+            ReadShrapnelMovementSpec(pF, &pNon_car_cuboid_activations->activations[i].speed_info);
+        }
+    }
+}
 
 #ifdef REC2_MATCHING
 #pragma auto_inline(off)
 #endif
 
-// STUB: CARMA2_HW 0x004eea20
-// STUB: CARMA2_SW 0x004ea6c0
-void C2_HOOK_FASTCALL ReadSmashLevels(FILE* pF, tSmashable_level** pSmashable_levels, int* pCount_smashable_levels, int pIs_texture_change, tBrender_storage* pBrender_storage) {
-    NOT_IMPLEMENTED();
+// FUNCTION: CARMA2_HW 0x004ef550
+// FUNCTION: CARMA2_SW 0x004eb1b0
+// FUNCTION: CARMA2_CHEAT 0x004f51f0
+void C2_HOOK_FASTCALL ReadSmashSideEffects(FILE* pF, tShrapnel_side_effects* pShrapnel_side_effects) {
+    int i;
+    int i1;
+    int i2;
+    char s[256];
+
+    pShrapnel_side_effects->count_side_effects = GetAnInt(pF);
+    if (pShrapnel_side_effects->count_side_effects != 0) {
+        pShrapnel_side_effects->side_effects = BrMemAllocate(pShrapnel_side_effects->count_side_effects * sizeof(tSmash_side_effect), kMem_smash_side_effects);
+        for (i = 0; i < pShrapnel_side_effects->count_side_effects; i++) {
+            GetPairOfInts(pF, &i1, &i2);
+            pShrapnel_side_effects->side_effects[i].field_0x0 = 1000 * i1;
+            pShrapnel_side_effects->side_effects[i].field_0x2 = 1000 * i2;
+            GetAString(pF, s);
+            strcpy(pShrapnel_side_effects->side_effects[i].field_0x8, s);
+            if (strcmp(s, "*") == 0) {
+                pShrapnel_side_effects->side_effects[i].field_0x28 = 0;
+            } else if (s[0] == '*' && DRStricmp(s + strlen(s) - 4, ".MAT") == 0) {
+                pShrapnel_side_effects->side_effects[i].field_0x28 = 1;
+            } else if (s[0] == '*' && (DRStricmp(s + strlen(s) - 4, ".DAT") == 0 || DRStricmp(s + strlen(s) - 4, ".ACT") == 0)) {
+                pShrapnel_side_effects->side_effects[i].field_0x28 = 2;
+            } else if (DRStricmp(s, "&*") == 0) {
+                pShrapnel_side_effects->side_effects[i].field_0x28 = 3;
+            } else if (s[0] == '&' && s[1] >= '0' && s[1] <= '9') {
+                pShrapnel_side_effects->side_effects[i].field_0x28 = 6;
+            } else if (DRStricmp(s + strlen(s) - 4, ".MAT") == 0) {
+                pShrapnel_side_effects->side_effects[i].field_0x28 = 4;
+            } else if (DRStricmp(s + strlen(s) - 4, ".DAT") == 0 || DRStricmp(s + strlen(s) - 4, ".ACT") == 0) {
+                pShrapnel_side_effects->side_effects[i].field_0x28 = 5;
+            } else {
+                pShrapnel_side_effects->side_effects[i].field_0x28 = 0;
+            }
+            pShrapnel_side_effects->side_effects[i].field_0x4 = GetALineAndInterpretCommand(pF, gPosition_type_names, REC2_ASIZE(gPosition_type_names));
+            LoadMinMax(pF, &pShrapnel_side_effects->side_effects[i].bounds);
+            pShrapnel_side_effects->side_effects[i].field_0x44 = GetALineAndInterpretCommand(pF, gSmash_side_effect_direction_names, REC2_ASIZE(gSmash_side_effect_direction_names));
+            pShrapnel_side_effects->side_effects[i].field_0x48 = GetAScalar(pF);
+        }
+    }
 }
 
 #ifdef REC2_MATCHING
 #pragma auto_inline(on)
 #endif
+
+void C2_HOOK_FASTCALL ReadSideEffects(FILE* pF, tSide_effects* pSide_effects) {
+
+    ReadNoncarSideEffects(pF, &pSide_effects->activations);
+    ReadSmashSideEffects(pF, &pSide_effects->side_effects);
+    pSide_effects->extension_flags = GetAnInt(pF);
+    if (pSide_effects->extension_flags & 0x1) {
+        ReadLightingInformation(pF, &pSide_effects->extension_arg);
+    }
+    pSide_effects->room_turn_on_code = GetAnInt(pF);
+}
+
+inline void C2_HOOK_FASTCALL ReadLightingInformation(FILE* pF, int* pLighting_information) {
+    *pLighting_information = GetAnInt(pF);
+}
+
+void C2_HOOK_FASTCALL ReadAward(FILE* pF, tAward_info* pAward_info) {
+
+    pAward_info->frequency = GetALineAndInterpretCommand(pF, gRepeatability_names, REC2_ASIZE(gRepeatability_names));
+    if (pAward_info->frequency != kRepeatability_None) {
+        pAward_info->field_0x4 = GetAScalar(pF);
+        pAward_info->field_0x8 = GetAScalar(pF);
+        pAward_info->field_0xc = GetAnInt(pF);
+        pAward_info->field_0x10 = GetAnInt(pF);
+    }
+}
+
+void C2_HOOK_FASTCALL ReadVariableChanges(FILE* pF, tVariable_changes* pVariable_changes) {
+    int i;
+    int d2;
+    int d1;
+
+    pVariable_changes->count = GetAnInt(pF);
+    for (i = 0; i < pVariable_changes->count; i++) {
+        GetPairOfInts(pF, &d1, &d2);
+        pVariable_changes->runtime_changes[i].field_0x2 = d1;
+        pVariable_changes->runtime_changes[i].field_0x0 = d2;
+    }
+}
+
+void C2_HOOK_FASTCALL ReadConnotations(FILE* pF, tConnotations* pConnotations, tBrender_storage* pStorage) {
+
+    ReadSmashSounds(pF, pConnotations, pStorage);
+    ReadShrapnelSpec(pF, pConnotations->shrapnel, &pConnotations->count_shrapnel);
+    ReadSpecialEffectsSpec(pF, &pConnotations->special_effects);
+    ReadSideEffects(pF, &pConnotations->side_effects);
+    ReadAward(pF, &pConnotations->award);
+    ReadVariableChanges(pF, &pConnotations->variable_changes);
+}
+
+// FUNCTION: CARMA2_HW 0x004eea20
+// FUNCTION: CARMA2_SW 0x004ea6c0
+// FUNCTION: CARMA2_CHEAT 0x004f46c0
+void C2_HOOK_FASTCALL ReadSmashLevels(FILE* pF, tSmashable_level** pSmashable_levels, int* pCount_smashable_levels, int pIs_texture_change, tBrender_storage* pBrender_storage) {
+    char s[256];
+    int i;
+    int j;
+    tSmashable_level* level;
+
+    C2_HOOK_BUG_ON(REC2_ASIZE(gSmashable_collision_type_names) != 3);
+
+    GetAString(pF, s);
+    *pCount_smashable_levels = GetAnInt(pF) + 1;
+    AllocateSmashLevels(pSmashable_levels, *pCount_smashable_levels);
+    (*pSmashable_levels)[0].pixelmaps[0] = BrMapFind(s);
+    if ((*pSmashable_levels)[0].pixelmaps[0] == NULL) {
+        FatalError(kFatalError_CantLoadSmashPix_S, s);
+    }
+    (*pSmashable_levels)[0].connotations.count_shrapnel = 0;
+    (*pSmashable_levels)[0].trigger_threshold = 0.0f;
+    for (i = 0, level = *pSmashable_levels + 1; i < *pCount_smashable_levels - 1; i++, level++) {
+        level->trigger_threshold = GetAScalar(pF);
+        level->flags = GetAnInt(pF);
+        if (pIs_texture_change) {
+            level->collision_type = GetALineAndInterpretCommand(pF, gSmashable_collision_type_names, REC2_ASIZE(gSmashable_collision_type_names));
+        }
+        ReadConnotations(pF, &level->connotations, pBrender_storage);
+        level->count_pixelmaps = GetAnInt(pF);
+        for (j = 0; j < level->count_pixelmaps; j++) {
+            GetAString(pF, s);
+            level->pixelmaps[j] = BrMapFind(s);
+            if (level->pixelmaps[j] == NULL) {
+                FatalError(kFatalError_CantLoadSmashPix_S, s);
+            }
+        }
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x004ee990
 // FUNCTION: CARMA2_SW 0x004ea630
@@ -1602,11 +2268,24 @@ void C2_HOOK_FASTCALL RemoveAllDecals(void) {
     }
 }
 
-// STUB: CARMA2_HW 0x004efa00
-// STUB: CARMA2_SW 0x004eb660
-// STUB: CARMA2_CHEAT 0x004f56a0
+// FUNCTION: CARMA2_HW 0x004efa00
+// FUNCTION: CARMA2_SW 0x004eb660
+// FUNCTION: CARMA2_CHEAT 0x004f56a0
 void C2_HOOK_FASTCALL ReadPowerupSmash(FILE* pF) {
-    NOT_IMPLEMENTED();
+
+    memset(&gPowerup_pickup_smashable, 0, sizeof(gPowerup_pickup_smashable));
+    ReadConnotations(pF, &gPowerup_pickup_smashable.mode_data.shrapnel.connotations, &gTrack_storage_space);
+    gPowerup_pickup_smashable.trigger_type = kSmashableTrigger_Model | kSmashableTrigger_Number;
+    gPowerup_pickup_smashable.mode = kSmashableMode_Remove;
+
+    memset(&gPowerup_respawn_smashable, 0, sizeof(gPowerup_respawn_smashable));
+    ReadConnotations(pF, &gPowerup_respawn_smashable.mode_data.shrapnel.connotations, &gTrack_storage_space);
+    gPowerup_respawn_smashable.trigger_type = kSmashableTrigger_Model | kSmashableTrigger_Number;
+    gPowerup_respawn_smashable.mode = kSmashableMode_Remove;
+
+    memset(&gUnknown_smashable_006a3660, 0, sizeof(gUnknown_smashable_006a3660));
+    gUnknown_smashable_006a3660.trigger_type = kSmashableTrigger_Model | kSmashableTrigger_Number;
+    gUnknown_smashable_006a3660.mode = kSmashableMode_Remove;
 }
 
 // FUNCTION: CARMA2_HW 0x004efe00
@@ -1759,12 +2438,12 @@ void C2_HOOK_FASTCALL DisposeSmashData(tCar_crush_buffer_entry* pCrush_data) {
 // FUNCTION: CARMA2_HW 0x004f0380
 // FUNCTION: CARMA2_SW 0x004ebfe0
 // FUNCTION: CARMA2_CHEAT 0x004f6020
-void C2_HOOK_FASTCALL DoBackwardShrapnel(tU32 pTime_now, int pArg1, tShrapnel_spec* pShrapnel, int pArg3, br_vector3* pArg4, br_vector3* pArg5, br_vector3* pArg6, undefined4 pArg7, tU32 pTime, uintptr_t pId, br_matrix34* pMat, br_bounds3* pBounds, br_vector3* pArg12, float pArg13, br_vector3* pArg14) {
+void C2_HOOK_FASTCALL DoBackwardShrapnel(tU32 pTime_now, tCar_crush_smashable_part* pSmashable, tShrapnel_spec* pShrapnel, int pArg3, br_vector3* pArg4, br_vector3* pArg5, br_vector3* pArg6, br_actor* pActor, tU32 pTime, uintptr_t pId, br_matrix34* pMat, br_bounds3* pBounds, br_vector3* pArg12, float pArg13, br_vector3* pArg14) {
     int i;
     float dt;
     tSmash_vertex* fragment;
 
-    DoShrapnel(pArg1, pShrapnel, pArg3, pArg4, pArg5, pArg6, pArg7, pTime, pId, pMat, pBounds, pArg12, pArg13, pArg14, 0);
+    DoShrapnel(pSmashable, pShrapnel, pArg3, pArg4, pArg5, pArg6, pActor, pTime, pId, pMat, pBounds, pArg12, pArg13, pArg14, 0);
     dt = (float)(pTime_now - pTime);
     for (i = 0, fragment = gSmash_glass_fragments; i < (int)REC2_ASIZE(gSmash_glass_fragments); i++, fragment++) {
         if (fragment->end_time != 0 && fragment->field_0x18 == pId) {
@@ -1792,7 +2471,7 @@ void C2_HOOK_FASTCALL InitRepairAnimations(void) {
 // FUNCTION: CARMA2_HW 0x004f3560
 // FUNCTION: CARMA2_SW 0x004ef1c0
 // FUNCTION: CARMA2_CHEAT 0x004f9200
-void C2_HOOK_FASTCALL SplondificatalizeIdentifier(br_actor* pActor, char **pIdentifier, int pIndex) {
+void C2_HOOK_FASTCALL SplondificatalizeIdentifier(void* pOwner, char **pIdentifier, int pIndex) {
     char s[64];
     char s2[64];
     int len;
@@ -1811,17 +2490,117 @@ void C2_HOOK_FASTCALL SplondificatalizeIdentifier(br_actor* pActor, char **pIden
     s[11] = '\0';
     if (strlen(*pIdentifier) < 12) {
         BrResFree(*pIdentifier);
-        *pIdentifier = BrResStrDup(pActor, s);
+        *pIdentifier = BrResStrDup(pOwner, s);
     } else {
         strcpy(*pIdentifier, s);
     }
 }
 
-// ReadSmashReplace
+inline void C2_HOOK_FASTCALL ReadSmashReplace(tSmashReplace* pReplace, FILE* pF) {
+    char s[256];
 
-// ReadSmashTexture
+    GetAString(pF, s);
+    pReplace->model = BrModelFind(s);
+    if (pReplace->model == NULL) {
+        FatalError(kFatalError_CannotFindSmashActorModel_S, s);
+    }
+    ReadSmokeFireChance(pF, &pReplace->smoke_fire_chance);
+}
 
-// ReadSmashableEnvironment
+inline void C2_HOOK_FASTCALL ReadSmashTexture(tSmashable_item_spec* pSpec, tSmashable_item_spec_texture_change* pChange, FILE* pF) {
+    char s[256];
+
+    pChange->levels = NULL;
+#ifdef REC2_FIX_BUGS
+    s[0] = '\0';
+#endif
+    strcpy(pChange->name, s);
+    pChange->field_0x40 = -1;
+    pChange->trigger = pSpec->trigger_object;
+    pChange->field_0x4c = 0;
+    pChange->field_0x40 = -1;
+    pChange->field_0x6c = 0;
+    pChange->field_0x70 = NULL;
+    pChange->field_0x74 = 0;
+    pChange->field_0x78 = NULL;
+    pChange->field_0x54 = 0.0f;
+    pChange->field_0x58 = 0.0f;
+    pChange->field_0x5c = 0.0f;
+    pChange->field_0x60 = 1.0f;
+    pChange->field_0x64 = 0.0f;
+    pChange->field_0x68 = 0.0f;
+    ReadSmashLevels(pF, &pChange->levels, &pChange->count_levels, pSpec->mode == kSmashableMode_TextureChange, &gTrack_storage_space);
+}
+
+// FUNCTION: CARMA2_HW 0x004f0450
+// FUNCTION: CARMA2_SW 0x004ec0b0
+// FUNCTION: CARMA2_CHEAT 0x004f60f0
+void C2_HOOK_FASTCALL ReadSmashableEnvironment(FILE* pF, const char* pPath) {
+    int i;
+    tSmashable_item_spec* spec;
+    char s[256];
+
+    gCount_smashable_noncars = 0;
+    gCount_smashable_noncar_shrapnel_actors = 0;
+    gSmashable_noncars = BrMemAllocate(100 * sizeof(tSmashable_environment_name), kMem_smashable_env_info);
+    gCount_track_smashable_environment_specs = GetAnInt(pF);
+    gCount_track_smashable_environment_specs_2 = gCount_track_smashable_environment_specs;
+    gCapacity_track_smashable_environment_specs = 5 * (gCount_track_smashable_environment_specs + 30);
+    gTrack_smashable_environment_specs = BrMemAllocate(gCapacity_track_smashable_environment_specs * sizeof(tSmashable_item_spec), kMem_smashable_env_info);
+    gSmashable_track_environment_path = pPath;
+    memset(gSmashable_track_indexable_triggers, 0, sizeof(gSmashable_track_indexable_triggers));
+    for (i = 0, spec = gTrack_smashable_environment_specs; i < gCount_track_smashable_environment_specs; i++, spec++) {
+        spec->flags = GetAnInt(pF);
+        spec->field_0x10 = 0;
+        GetAString(pF, s);
+        if (s[0] == '&' && s[1] >= '0' && s[1] <= '9' && s[3] == '\0') {
+            spec->trigger_type = kSmashableTrigger_Number;
+        } else if (s[0] == '&' || strstr(s, ".DAT") != NULL || strstr(s, ".dat") != NULL || strstr(s, ".ACT") != NULL || strstr(s, ".act") != NULL) {
+            spec->trigger_type = kSmashableTrigger_Model;
+        } else {
+            spec->trigger_type = kSmashableTrigger_Material;
+        }
+        switch (spec->trigger_type) {
+        case kSmashableTrigger_Material:
+            spec->trigger_object.material = BrMaterialFind(s);
+            if (spec->trigger_object.material == NULL) {
+                FatalError(kFatalError_CannotFindSmashMaterial_S, s);
+            }
+            break;
+        case kSmashableTrigger_Model:
+            spec->trigger_object.model = BrModelFind(s);
+            if (spec->trigger_object.model == NULL) {
+                FatalError(kFatalError_CannotFindSmashModel_S, s);
+            }
+            break;
+        case kSmashableTrigger_Number:
+            spec->trigger_object.number.field_0x0 = (s[1] - '0') * 10 + (s[2] - '0');
+            spec->trigger_object.number.field_0x1 = GetAnInt(pF);
+            gSmashable_track_indexable_triggers[spec->trigger_object.number.field_0x0] = spec;
+            break;
+        }
+        spec->mode = GetALineAndInterpretCommand(pF, gSmashable_item_mode_names, REC2_ASIZE(gSmashable_item_mode_names));
+        if (spec->mode == kSmashableMode_Decal || spec->mode == kSmashableMode_TextureChange) {
+            ReadSmashTexture(spec, &spec->mode_data.texture_change, pF);
+        } else {
+            spec->mode_data.shrapnel.removal_threshold = GetAScalar(pF);
+            ReadConnotations(pF, &spec->mode_data.shrapnel.connotations, &gTrack_storage_space);
+        }
+        if (spec->mode != kSmashableMode_Remove && spec->mode == kSmashableMode_ReplaceModel) {
+            ReadSmashReplace(&spec->replace, pF);
+        }
+        GetAnInt(pF);
+        GetAnInt(pF);
+        GetAnInt(pF);
+        GetAnInt(pF);
+        spec->field_0x2d8 = 0;
+        spec->field_0x2d4 = 0;
+        spec->field_0x2dc = 0;
+    }
+    for (; i < gCapacity_track_smashable_environment_specs; i++, spec++) {
+        spec->trigger_type = -1;
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x004f0940
 // FUNCTION: CARMA2_SW 0x004ec5a0
@@ -1936,7 +2715,25 @@ void C2_HOOK_FASTCALL FreeConnotations(tConnotations* pConnotations, int pKeep_a
     }
 }
 
-// MungeSmashMaterialNames
+// FUNCTION: CARMA2_HW 0x004f0bc0
+// FUNCTION: CARMA2_SW 0x004ec820
+// FUNCTION: CARMA2_CHEAT 0x004f6860
+void C2_HOOK_FASTCALL MungeSmashMaterialNames(void) {
+    int i;
+    tSmashable_item_spec* spec;
+
+    i = 0;
+    if (i < gCount_track_smashable_environment_specs) {
+        spec = gTrack_smashable_environment_specs;
+        do {
+            if (spec->trigger_type == kSmashableTrigger_Material) {
+                SplondificatalizeIdentifier(spec->trigger_object.material, &spec->trigger_object.material->identifier, i);
+            }
+            i++;
+            spec++;
+        } while (i < gCount_track_smashable_environment_specs);
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x004f0d50
 // FUNCTION: CARMA2_SW 0x004ec9b0

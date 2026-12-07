@@ -28,6 +28,7 @@ extern int gTrack_depth_colour_green;
 extern int gTrack_depth_colour_blue;
 extern tSpecial_volume* gLast_camera_special_volume;
 extern tDepth_effect_type gSwap_depth_effect_type;
+extern br_pixelmap* gSwap_sky_texture;
 
 extern int C2_HOOK_CDECL Log2(int pNumber);
 
