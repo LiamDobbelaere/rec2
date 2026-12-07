@@ -43,6 +43,11 @@ tPhysics_object* gTest_object;
 // GLOBAL: CARMA2_CHEAT 0x0069a940
 int gINT_00692dc8;
 
+// GLOBAL: CARMA2_HW 0x006940b8
+// GLOBAL: CARMA2_SW 0x0068e110
+// GLOBAL: CARMA2_CHEAT 0x0069bc30
+undefined4 gDAT_006940b8;
+
 // GLOBAL: CARMA2_HW 0x006940c0
 // GLOBAL: CARMA2_SW 0x0068e118
 // GLOBAL: CARMA2_CHEAT 0x0069bc38
@@ -51,12 +56,12 @@ tPhysicsError_cbfn* gPhysics_error_cb;
 // GLOBAL: CARMA2_HW 0x00744818
 // GLOBAL: CARMA2_SW 0x0073b2d8
 // GLOBAL: CARMA2_CHEAT 0x0074beb8
-void* gPhysics_buffer1_ptr;
+br_scalar* gPhysics_buffer1_ptr;
 
 // GLOBAL: CARMA2_HW 0x00744814
 // GLOBAL: CARMA2_SW 0x0073b2d4
 // GLOBAL: CARMA2_CHEAT 0x0074beb4
-void* gPhysics_buffer2_ptr;
+br_scalar* gPhysics_buffer2_ptr;
 
 // GLOBAL: CARMA2_HW 0x0074480c
 // GLOBAL: CARMA2_SW 0x0073b2cc
@@ -2085,12 +2090,289 @@ int C2_HOOK_FASTCALL FUN_004c2d60(tPhysics_object* pObject, tWorld_callbacks* pC
 // CheckObjectsPostionInList
 
 // TestForWrongAnswer
+inline int C2_HOOK_FASTCALL TestForWrongAnswer(const br_scalar* pOriginal, const br_scalar* pRhs, const br_scalar* pResult, int pSize) {
+    br_scalar product[100];
+    int wrong;
+    int i;
+    int j;
+
+    wrong = 0;
+    for (i = 0; i < pSize; i++) {
+        product[i] = 0.0f;
+        for (j = 0; j < pSize; j++) {
+            product[i] += pOriginal[i * 100 + j] * pResult[j];
+        }
+        if ((pResult[i] != 0.0f && fabs(product[i] - pRhs[i]) > 0.01) || product[i] - pRhs[i] < -0.01) {
+            wrong = 1;
+        }
+    }
+    return wrong;
+}
 
 // RQIterativeImprovement
+inline void C2_HOOK_FASTCALL RQIterativeImprovement(br_scalar* pForces, const br_scalar* pMatrix, const br_scalar* pOrthogonal, const br_scalar* pRhs, const br_scalar* pOriginal, const tU8* pIndices, int pSize) {
+    br_scalar residual[100];
+    br_scalar correction[100];
+    br_scalar sum;
+    int i;
+    int j;
 
-// RQExpand
+    for (i = 0; i < pSize; i++) {
+        sum = -pRhs[i];
+        for (j = 0; j < pSize; j++) {
+            sum += pOriginal[pIndices[i] * 100 + pIndices[j]] * pForces[j];
+        }
+        residual[i] = sum;
+    }
+    correction[0] = residual[0] / pMatrix[0];
+    for (i = 1; i < pSize; i++) {
+        sum = 0.0f;
+        for (j = 0; j < i; j++) {
+            sum += correction[j] * pMatrix[i * 100 + j];
+        }
+        correction[i] = (residual[i] - sum) / pMatrix[i * 101];
+    }
+    for (i = 0; i < pSize; i++) {
+        for (j = 0; j < pSize; j++) {
+            pForces[i] += pOrthogonal[j * 100 + i] * correction[j];
+        }
+    }
+}
 
-// RQSingleExpand
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
+// FUNCTION: CARMA2_HW 0x004c4850
+// FUNCTION: CARMA2_SW 0x004c0f80
+// FUNCTION: CARMA2_CHEAT 0x004ca370
+void C2_HOOK_FASTCALL RQExpand(br_scalar* pMatrix, const br_scalar* pOriginal, int pOld_size, int pSize, br_scalar* pOrthogonal, const tU8* pIndices) {
+    br_scalar row[100];
+    br_scalar value;
+    br_scalar maximum;
+    br_scalar scale;
+    br_scalar diagonal;
+    br_scalar sum;
+    br_scalar length;
+    br_scalar head;
+    br_scalar denominator;
+    br_scalar coefficient;
+    const br_scalar* selected;
+    int i;
+    int j;
+    int k;
+
+    for (j = pOld_size; j < pSize; j++) {
+        selected = &pOriginal[100 * pIndices[j]];
+        for (i = 0; i < pOld_size; i++) {
+            row[i] = selected[pIndices[i]];
+            pMatrix[i * 100 + j] = row[i];
+        }
+        for (i = 0; i < pOld_size; i++) {
+            sum = 0.0f;
+            for (k = 0; k < pOld_size; k++) {
+                sum += row[k] * pOrthogonal[i * 100 + k];
+            }
+            pMatrix[j * 100 + i] = sum;
+        }
+    }
+
+    for (i = pOld_size; i < pSize; i++) {
+        selected = &pOriginal[100 * pIndices[i]];
+        for (j = pOld_size; j < pSize; j++) {
+            pMatrix[i * 100 + j] = selected[pIndices[j]];
+            pOrthogonal[i * 100 + j] = 0.0f;
+        }
+        for (j = 0; j < pOld_size; j++) {
+            pOrthogonal[i * 100 + j] = 0.0f;
+            pOrthogonal[j * 100 + i] = 0.0f;
+        }
+        pOrthogonal[i * 101] = 1.0f;
+    }
+
+    for (i = 0; i < pOld_size; i++) {
+        diagonal = pMatrix[i * 101];
+        maximum = 0.0f;
+        for (k = pOld_size; k < pSize; k++) {
+            value = (br_scalar)fabs(pMatrix[i * 100 + k]);
+            if (maximum <= value) {
+                maximum = value;
+            }
+        }
+        if (maximum == 0.0f) {
+            continue;
+        }
+        scale = (br_scalar)fabs(diagonal);
+        if (maximum > scale) {
+            scale = maximum;
+        }
+        for (k = pOld_size; k < pSize; k++) {
+            pMatrix[i * 100 + k] /= scale;
+        }
+        diagonal /= scale;
+        sum = 0.0f;
+        for (k = pOld_size; k < pSize; k++) {
+            sum += pMatrix[i * 100 + k] * pMatrix[i * 100 + k];
+        }
+        length = (br_scalar)fabs(sqrt(diagonal * diagonal + sum));
+        if (diagonal <= 0.0f) {
+            length = -length;
+        }
+        head = diagonal + length;
+        denominator = head * length;
+        for (j = 0; j < pSize; j++) {
+            sum = head * pOrthogonal[i * 100 + j];
+            for (k = pOld_size; k < pSize; k++) {
+                sum += pOrthogonal[k * 100 + j] * pMatrix[i * 100 + k];
+            }
+            coefficient = sum / denominator;
+            for (k = pOld_size; k < pSize; k++) {
+                pOrthogonal[k * 100 + j] -= coefficient * pMatrix[i * 100 + k];
+            }
+            pOrthogonal[i * 100 + j] -= head * coefficient;
+        }
+        for (j = i + 1; j < pSize; j++) {
+            sum = head * pMatrix[j * 100 + i];
+            for (k = pOld_size; k < pSize; k++) {
+                sum += pMatrix[j * 100 + k] * pMatrix[i * 100 + k];
+            }
+            coefficient = sum / denominator;
+            for (k = pOld_size; k < pSize; k++) {
+                pMatrix[j * 100 + k] -= coefficient * pMatrix[i * 100 + k];
+            }
+            pMatrix[j * 100 + i] -= head * coefficient;
+        }
+        pMatrix[i * 101] = -(length * scale);
+        for (k = pOld_size; k < pSize; k++) {
+            pMatrix[i * 100 + k] = 0.0f;
+        }
+    }
+
+    for (i = pOld_size; i < pSize; i++) {
+        maximum = 0.0f;
+        for (k = i; k < pSize; k++) {
+            value = (br_scalar)fabs(pMatrix[i * 100 + k]);
+            if (maximum <= value) {
+                maximum = value;
+            }
+        }
+        if (maximum == 0.0f) {
+            continue;
+        }
+        for (k = i; k < pSize; k++) {
+            pMatrix[i * 100 + k] /= maximum;
+        }
+        sum = 0.0f;
+        for (k = i; k < pSize; k++) {
+            sum += pMatrix[i * 100 + k] * pMatrix[i * 100 + k];
+        }
+        length = (br_scalar)fabs(sqrt(sum));
+        if (pMatrix[i * 101] <= 0.0f) {
+            length = -length;
+        }
+        head = length + pMatrix[i * 101];
+        denominator = length * head;
+        pMatrix[i * 101] = head;
+        for (j = 0; j < pSize; j++) {
+            sum = 0.0f;
+            for (k = i; k < pSize; k++) {
+                sum += pMatrix[i * 100 + k] * pOrthogonal[k * 100 + j];
+            }
+            coefficient = sum / denominator;
+            for (k = i; k < pSize; k++) {
+                pOrthogonal[k * 100 + j] -= coefficient * pMatrix[i * 100 + k];
+            }
+        }
+        for (j = i + 1; j < pSize; j++) {
+            sum = 0.0f;
+            for (k = i; k < pSize; k++) {
+                sum += pMatrix[j * 100 + k] * pMatrix[i * 100 + k];
+            }
+            coefficient = sum / denominator;
+            for (k = i; k < pSize; k++) {
+                pMatrix[j * 100 + k] -= coefficient * pMatrix[i * 100 + k];
+            }
+        }
+        pMatrix[i * 101] = -(length * maximum);
+        for (k = i + 1; k < pSize; k++) {
+            pMatrix[i * 100 + k] = 0.0f;
+        }
+    }
+}
+
+// FUNCTION: CARMA2_HW 0x004c4f40
+// FUNCTION: CARMA2_SW 0x004c1670
+// FUNCTION: CARMA2_CHEAT 0x004caa60
+void C2_HOOK_FASTCALL RQSingleExpand(br_scalar* pMatrix, const br_scalar* pOriginal, int pSize, br_scalar* pOrthogonal, const tU8* pIndices) {
+    int i;
+    int k;
+    br_scalar maximum;
+    br_scalar head;
+    br_scalar denominator;
+    br_scalar length;
+    br_scalar second_coefficient;
+    br_scalar row[100];
+    br_scalar diagonal;
+    br_scalar sum;
+    br_scalar magnitude;
+    int j;
+    br_scalar second;
+    br_scalar first_coefficient;
+
+    for (i = 0; i <= pSize; i++) {
+        row[i] = pOriginal[100 * pIndices[pSize] + pIndices[i]];
+    }
+    for (k = 0; k < pSize; k++) {
+        sum = 0.0f;
+        for (j = 0; j < pSize; j++) {
+            sum += pOrthogonal[j + k * 100] * row[j];
+        }
+        pMatrix[100 * pSize + k] = sum;
+    }
+    pOrthogonal[101 * pSize] = 1.0f;
+    for (i = 0; i < pSize; i++) {
+        pOrthogonal[i * 100 + pSize] = 0.0f;
+        pOrthogonal[100 * pSize + i] = 0.0f;
+    }
+    for (i = 0; i < pSize; i++) {
+        magnitude = (br_scalar)fabs(row[i]);
+        pMatrix[i * 100 + pSize] = 0.0f;
+        if (magnitude == 0.0f) {
+            continue;
+        }
+        maximum = (br_scalar)fabs(pMatrix[i * 101]);
+        if (magnitude > maximum) {
+            maximum = magnitude;
+        }
+        second = row[i] / maximum;
+        diagonal = pMatrix[i * 101] / maximum;
+        length = (br_scalar)fabs(sqrt((diagonal * diagonal) + second * second));
+        row[i] = second;
+        if (diagonal <= 0.0f) {
+            length = -length;
+        }
+        head = diagonal + length;
+        denominator = head * length;
+        second_coefficient = second / denominator;
+        first_coefficient = head / denominator;
+        for (j = 0; j <= pSize; j++) {
+            sum = (second * pOrthogonal[pSize * 100 + j]) + (pOrthogonal[i * 100 + j] * head);
+            pOrthogonal[pSize * 100 + j] -= second_coefficient * sum;
+            pOrthogonal[i * 100 + j] -= first_coefficient * sum;
+        }
+        for (j = i + 1; j <= pSize; j++) {
+            sum = (row[j] * second) + (pMatrix[100 * j + i] * head);
+            row[j] -= sum * second_coefficient;
+            pMatrix[i + j * 100] -= sum * first_coefficient;
+        }
+        pMatrix[i * 101] = -(length * maximum);
+    }
+    pMatrix[pSize * 101] = row[pSize];
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 // FUNCTION: CARMA2_HW 0x004c5830
 // FUNCTION: CARMA2_SW 0x004c1f60
@@ -2276,19 +2558,627 @@ inline int C2_HOOK_FASTCALL SparseRQDcmpV(br_scalar* pMatrix, int pDim, br_scala
     return singular;
 }
 
-// MakeMatrixFromIndices
+// FUNCTION: CARMA2_HW 0x004c5220
+// FUNCTION: CARMA2_SW 0x004c1950
+// FUNCTION: CARMA2_CHEAT 0x004cad40
+void C2_HOOK_FASTCALL MakeMatrixFromIndices(br_scalar* pMatrix, br_scalar* pOrthogonal, const br_scalar* pOriginal, br_scalar* pResult, const br_scalar* pRhs, const tU8* pIndices, int pSize, tForce_group** pGroups, int pCount_groups) {
+    int total;
+    int g;
+    int count;
+    int i;
+    int j;
+    int k;
+
+    total = 0;
+    for (g = 0; g < pCount_groups; g++) {
+        count = pGroups[g]->count;
+        for (i = 0; i < count; i++) {
+            for (j = 0; j < count; j++) {
+                pMatrix[(total + i) * 100 + total + j] = pGroups[g]->matrix[i * count + j];
+                pOrthogonal[(total + i) * 100 + total + j] = pGroups[g]->orthogonal[i * count + j];
+            }
+            for (k = 0; k < total; k++) {
+                pMatrix[k * 100 + total + i] = 0.0f;
+                pMatrix[(total + i) * 100 + k] = 0.0f;
+                pOrthogonal[k * 100 + total + i] = 0.0f;
+                pOrthogonal[(total + i) * 100 + k] = 0.0f;
+            }
+        }
+        total += count;
+    }
+    if (pSize - total == 1) {
+        RQSingleExpand(pMatrix, pOriginal, total, pOrthogonal, pIndices);
+    } else if (pSize > total) {
+        RQExpand(pMatrix, pOriginal, total, pSize, pOrthogonal, pIndices);
+    }
+    for (i = 0; i < pSize; i++) {
+        pResult[i] = pRhs[pIndices[i]];
+    }
+}
 
 // HasBeenDoneBefore
+inline int C2_HOOK_FASTCALL HasBeenDoneBefore(tU32 pHistory[][2], int pCount, int pToggle) {
+    tU32 mask[2];
+    int i;
+    int j;
+
+    mask[0] = pHistory[pCount][0];
+    mask[1] = pHistory[pCount][1];
+    if (pToggle >= 0) {
+        mask[pToggle >> 5] ^= 1 << (pToggle & 0x1f);
+    }
+    for (i = 0; i < pCount; i++) {
+        for (j = 0; j <= 1; j++) {
+            if (mask[j] != pHistory[i][j]) {
+                break;
+            }
+        }
+        if (j > 1) {
+            return 1;
+        }
+    }
+    return 0;
+}
 
 // RemoveRQSingularities
+inline int C2_HOOK_FASTCALL RemoveRQSingularities(int pLast, const br_scalar* pMatrix, const br_scalar* pOrthogonal, const br_scalar* pRhs, const br_scalar* pForward, int pFirst, tU32 pHistory[][2], int pCount, const tU8* pIndices) {
+    br_scalar biggest;
+    br_scalar value;
+    int chosen;
+    int i;
+
+    chosen = pLast;
+    biggest = 0.0f;
+    for (i = pFirst; i < pLast; i++) {
+        value = (br_scalar)fabs(pOrthogonal[pLast * 100 + i]);
+        if (value > biggest) {
+            biggest = value;
+            chosen = i;
+        }
+    }
+    if (chosen == pLast) {
+        return pFirst;
+    }
+    if (HasBeenDoneBefore(pHistory, pCount, pIndices[chosen] - pFirst) != 0) {
+        biggest = 0.0f;
+        for (i = pFirst; i < pLast; i++) {
+            value = (br_scalar)fabs(pOrthogonal[pLast * 100 + i]);
+            if (value > biggest) {
+                if (HasBeenDoneBefore(pHistory, pCount, pIndices[i] - pFirst) == 0) {
+                    biggest = value;
+                    chosen = i;
+                }
+            }
+        }
+        if (chosen == pLast) {
+            return pFirst;
+        }
+    }
+    return chosen;
+}
 
 // AddToMatrix
+inline void C2_HOOK_FASTCALL AddToMatrix(tU8 pIndex, br_scalar* pMatrix, const br_scalar* pOriginal, br_scalar* pResult, const br_scalar* pRhs, br_scalar* pOrthogonal, tU8* pIndices, int* pSize) {
+
+    pIndices[*pSize] = pIndex;
+    *pSize += 1;
+    if (gDAT_006940b8 == 0) {
+        RQSingleExpand(pMatrix, pOriginal, *pSize - 1, pOrthogonal, pIndices);
+    } else {
+        RQExpand(pMatrix, pOriginal, *pSize - 1, *pSize, pOrthogonal, pIndices);
+    }
+    pResult[*pSize - 1] = pRhs[pIndices[*pSize - 1]];
+}
 
 // RQRemovedOneTooManyForces
+inline int C2_HOOK_FASTCALL RQRemovedOneTooManyForces(int* pCount_excluded, tU8* pExcluded, int pSize, const br_scalar* pResult, const br_scalar* pRhs, const br_scalar* pOriginal, tU32 pHistory[][2], int pCount, int pFirst) {
+    br_scalar sum;
+    br_scalar scaled;
+    br_scalar lowest;
+    int repeated;
+    int chosen;
+    int i;
+    int j;
+    tU8 index;
+
+    repeated = HasBeenDoneBefore(pHistory, pCount, -1);
+    chosen = -1;
+    lowest = 0.0f;
+    for (i = 0; i < *pCount_excluded; i++) {
+        index = pExcluded[i];
+        sum = 0.0f;
+        for (j = 0; j < pSize; j++) {
+            sum += pOriginal[index * 100 + j] * pResult[j];
+        }
+        sum -= pRhs[index];
+        scaled = sum / pOriginal[index * 101];
+        if (sum < -0.001 && scaled < lowest) {
+            if (repeated != 0 && HasBeenDoneBefore(pHistory, pCount, index - pFirst) != 0) {
+                if (chosen == -1) {
+                    chosen = i;
+                }
+            } else {
+                lowest = scaled;
+                chosen = i;
+            }
+        }
+    }
+    if (chosen < 0) {
+        return 0;
+    }
+    index = pExcluded[chosen];
+    for (i = chosen + 1; i < *pCount_excluded; i++) {
+        pExcluded[i - 1] = pExcluded[i];
+    }
+    *pCount_excluded -= 1;
+    pExcluded[*pCount_excluded] = index;
+    return 1;
+}
 
 // GetInverseM
+inline void C2_HOOK_FASTCALL GetInverseM(const br_scalar* pMatrix, const br_scalar* pOrthogonal, br_scalar* pResult, int pSize, int pFirst) {
+    br_scalar column[100];
+    br_scalar sum;
+    int i;
+    int j;
+    int k;
 
-// RQMatrixSolveNoNegatives
+    for (i = pFirst; i < pSize; i++) {
+        for (j = pSize - 1; j >= i; j--) {
+            sum = 0.0f;
+            for (k = pSize - 1; k > j; k--) {
+                sum += column[k] * pMatrix[k * 100 + j];
+            }
+            column[j] = (pOrthogonal[j * 100 + i] - sum) / pMatrix[j * 101];
+        }
+        pResult[i] = column[i];
+    }
+}
+
+#define PYTHAGORAS(RESULT, A, B)                                                         \
+    do {                                                                                  \
+        abs_a = (br_scalar)fabs(A);                                                       \
+        abs_b = (br_scalar)fabs(B);                                                       \
+        if (abs_a > abs_b) {                                                              \
+            (RESULT) = (br_scalar)(abs_a * sqrt(1.0f + abs_b / abs_a * abs_b / abs_a));   \
+        } else if (abs_b == 0.0) {                                                        \
+            (RESULT) = (br_scalar)0.0;                                                    \
+        } else {                                                                          \
+            (RESULT) = (br_scalar)(abs_b * sqrt(1.0f + abs_a / abs_b * abs_a / abs_b));   \
+        }                                                                                 \
+    } while (0)
+
+// FUNCTION: CARMA2_HW 0x004c2db0
+// FUNCTION: CARMA2_SW 0x004bf4e0
+// FUNCTION: CARMA2_CHEAT 0x004c88d0
+int C2_HOOK_FASTCALL FUN_004c2db0(br_scalar** pA, int pCount_rows, int pCount_columns, br_scalar* pW, br_scalar** pV) {
+    br_scalar rv1[256];
+    br_scalar anorm;
+    br_scalar scale;
+    br_scalar abs_a;
+    br_scalar abs_b;
+    br_scalar c;
+    br_scalar f;
+    br_scalar g;
+    br_scalar h;
+    br_scalar s;
+    br_scalar x;
+    br_scalar y;
+    br_scalar z;
+    int flag;
+    int its;
+    int i;
+    int column;
+    int j;
+    int jj;
+    int k;
+    int l;
+    int nm;
+
+    /* Singular value decomposition A = U W V^T (Householder bidiagonalisation and QR iteration):
+     * pA (pCount_rows x pCount_columns, rows by pointer) is replaced by U, pW gets the singular values,
+     * pV (pCount_columns x pCount_columns) gets V. Returns -1 when an iteration does not converge. */
+    g = 0.0f;
+    scale = 0.0f;
+    anorm = 0.0f;
+    for (i = 0; i < pCount_columns; i++) {
+        l = i + 1;
+        rv1[i] = scale * g;
+        g = 0.0f;
+        s = 0.0f;
+        scale = 0.0f;
+        if (i <= pCount_rows) {
+            for (k = i; k < pCount_rows; k++) {
+                scale += (br_scalar)fabs(pA[k][i]);
+            }
+            if (scale != 0.0f) {
+                for (k = i; k < pCount_rows; k++) {
+                    pA[k][i] /= scale;
+                    s += pA[k][i] * pA[k][i];
+                }
+                f = pA[i][i];
+                g = -(br_scalar)(f > 0.0 ? fabs(sqrt(s)) : -fabs(sqrt(s)));
+                h = f * g - s;
+                pA[i][i] = f - g;
+                for (j = l; j < pCount_columns; j++) {
+                    s = 0.0f;
+                    for (k = i; k < pCount_rows; k++) {
+                        s += pA[k][i] * pA[k][j];
+                    }
+                    f = s / h;
+                    for (k = i; k < pCount_rows; k++) {
+                        pA[k][j] += f * pA[k][i];
+                    }
+                }
+                for (k = i; k < pCount_rows; k++) {
+                    pA[k][i] *= scale;
+                }
+            }
+        }
+        pW[i] = scale * g;
+        g = 0.0f;
+        s = 0.0f;
+        scale = 0.0f;
+        if (i < pCount_rows && i != pCount_columns - 1) {
+            for (k = l; k < pCount_columns; k++) {
+                scale += (br_scalar)fabs(pA[i][k]);
+            }
+            if (scale != 0.0f) {
+                for (k = l; k < pCount_columns; k++) {
+                    pA[i][k] /= scale;
+                    s += pA[i][k] * pA[i][k];
+                }
+                f = pA[i][l];
+                g = -(br_scalar)(f > 0.0 ? fabs(sqrt(s)) : -fabs(sqrt(s)));
+                h = f * g - s;
+                pA[i][l] = f - g;
+                for (k = l; k < pCount_columns; k++) {
+                    rv1[k] = pA[i][k] / h;
+                }
+                for (j = l; j < pCount_rows; j++) {
+                    s = 0.0f;
+                    for (k = l; k < pCount_columns; k++) {
+                        s += pA[j][k] * pA[i][k];
+                    }
+                    for (k = l; k < pCount_columns; k++) {
+                        pA[j][k] += s * rv1[k];
+                    }
+                }
+                for (k = l; k < pCount_columns; k++) {
+                    pA[i][k] *= scale;
+                }
+            }
+        }
+        anorm = (br_scalar)MAX(anorm, fabs(pW[i]) + fabs(rv1[i]));
+    }
+    for (column = pCount_columns - 1; column >= 0; column--) {
+        if (column < pCount_columns - 1) {
+            if (g != 0.0f) {
+                for (j = l; j < pCount_columns; j++) {
+                    pV[j][column] = pA[column][j] / pA[column][l] / g;
+                }
+                for (j = l; j < pCount_columns; j++) {
+                    s = 0.0f;
+                    for (k = l; k < pCount_columns; k++) {
+                        s += pA[column][k] * pV[k][j];
+                    }
+                    for (k = l; k < pCount_columns; k++) {
+                        pV[k][j] += s * pV[k][column];
+                    }
+                }
+            }
+            for (j = l; j < pCount_columns; j++) {
+                pV[j][column] = 0.0f;
+                pV[column][j] = 0.0f;
+            }
+        }
+        pV[column][column] = 1.0f;
+        g = rv1[column];
+        l = column;
+    }
+    for (i = MIN(pCount_rows, pCount_columns) - 1; i >= 0; i--) {
+        l = i + 1;
+        g = pW[i];
+        for (j = l; j < pCount_columns; j++) {
+            pA[i][j] = 0.0f;
+        }
+        if (g != 0.0f) {
+            g = (br_scalar)(1.0 / g);
+            for (j = l; j < pCount_columns; j++) {
+                s = 0.0f;
+                for (k = l; k < pCount_rows; k++) {
+                    s += pA[k][i] * pA[k][j];
+                }
+                f = s / pA[i][i] * g;
+                for (k = i; k < pCount_rows; k++) {
+                    pA[k][j] += f * pA[k][i];
+                }
+            }
+            for (j = i; j < pCount_rows; j++) {
+                pA[j][i] *= g;
+            }
+        } else {
+            for (j = i; j < pCount_rows; j++) {
+                pA[j][i] = 0.0f;
+            }
+        }
+        pA[i][i] += 1.0f;
+    }
+    for (k = pCount_columns - 1; k >= 0; k--) {
+        for (its = 1; its <= 30; its++) {
+            flag = 1;
+            for (l = k; l >= 0; l--) {
+                nm = l - 1;
+                if ((br_scalar)fabs(rv1[l]) + anorm == anorm) {
+                    flag = 0;
+                    break;
+                }
+                if ((br_scalar)fabs(pW[nm]) + anorm == anorm) {
+                    break;
+                }
+            }
+            if (flag != 0) {
+                c = 0.0f;
+                s = 1.0f;
+                for (i = l; i <= k; i++) {
+                    f = s * rv1[i];
+                    rv1[i] = c * rv1[i];
+                    if ((br_scalar)fabs(f) + anorm == anorm) {
+                        break;
+                    }
+                    g = pW[i];
+                    PYTHAGORAS(h, f, g);
+                    pW[i] = h;
+                    h = (br_scalar)(1.0 / h);
+                    c = g * h;
+                    s = -(f * h);
+                    for (j = 0; j < pCount_rows; j++) {
+                        y = pA[j][nm];
+                        z = pA[j][i];
+                        pA[j][nm] = y * c + z * s;
+                        pA[j][i] = z * c - y * s;
+                    }
+                }
+            }
+            z = pW[k];
+            if (l == k) {
+                if (z < 0.0) {
+                    pW[k] = -z;
+                    for (j = 0; j < pCount_columns; j++) {
+                        pV[j][k] = -pV[j][k];
+                    }
+                }
+                break;
+            }
+            if (its == 30) {
+                return -1;
+            }
+            x = pW[l];
+            nm = k - 1;
+            y = pW[nm];
+            g = rv1[nm];
+            h = rv1[k];
+            f = ((y - z) * (y + z) + (g - h) * (g + h)) / (2.0f * h * y);
+            PYTHAGORAS(g, f, 1.0);
+            f = (br_scalar)(((x - z) * (x + z) + h * (y / (f + (f > 0.0 ? fabs(g) : -fabs(g))) - h)) / x);
+            c = 1.0f;
+            s = 1.0f;
+            for (j = l; j <= nm; j++) {
+                i = j + 1;
+                g = rv1[i];
+                y = pW[i];
+                h = s * g;
+                g = c * g;
+                PYTHAGORAS(z, f, h);
+                rv1[j] = z;
+                c = f / z;
+                s = h / z;
+                f = x * c + g * s;
+                g = g * c - x * s;
+                h = y * s;
+                y *= c;
+                for (jj = 0; jj < pCount_columns; jj++) {
+                    x = pV[jj][j];
+                    z = pV[jj][i];
+                    pV[jj][j] = x * c + z * s;
+                    pV[jj][i] = z * c - x * s;
+                }
+                PYTHAGORAS(z, f, h);
+                pW[j] = z;
+                if (z != 0.0f) {
+                    z = (br_scalar)(1.0 / z);
+                    c = f * z;
+                    s = h * z;
+                }
+                f = c * g + s * y;
+                x = c * y - s * g;
+                for (jj = 0; jj < pCount_rows; jj++) {
+                    y = pA[jj][j];
+                    z = pA[jj][i];
+                    pA[jj][j] = y * c + z * s;
+                    pA[jj][i] = z * c - y * s;
+                }
+            }
+            rv1[l] = 0.0f;
+            rv1[k] = f;
+            pW[k] = x;
+        }
+    }
+    return 0;
+}
+
+#undef PYTHAGORAS
+
+// FUNCTION: CARMA2_HW 0x004c3b60
+// FUNCTION: CARMA2_SW 0x004c0290
+// FUNCTION: CARMA2_CHEAT 0x004c9680
+int C2_HOOK_FASTCALL RQMatrixSolveNoNegatives(const br_scalar* pOriginal, br_scalar* pRhs, br_scalar* pResult, int pSize, int pRow_size, tU8* pExcluded, int* pCount_excluded, int pFirst, int pUnused, tForce_group** pGroups, int pCount_groups) {
+    tU8 indices[100];
+    br_scalar forward[100];
+    br_scalar active_rhs[100];
+    br_scalar forces[100];
+    tU32 history[60][2];
+    tU32 mask[2];
+    br_scalar sum;
+    br_scalar limit;
+    br_scalar lowest;
+    br_scalar biggest;
+    int count;
+    int matrix_count;
+    int iteration;
+    int last;
+    int removed;
+    int negative;
+    int boundary;
+    int bit;
+    int i;
+    int j;
+
+    removed = -1;
+#ifdef REC2_FIX_BUGS
+    negative = -1;
+#endif
+    *pCount_excluded = 0;
+    if (pSize == 1) {
+        if (pOriginal[0] > 0.0001) {
+            pResult[0] = pRhs[0] / pOriginal[0];
+        } else {
+            pResult[0] = 0.0f;
+        }
+        return 0;
+    }
+    for (i = 0; i < pSize; i++) {
+        indices[i] = i;
+    }
+    count = pFirst + 1;
+    matrix_count = count;
+    *pCount_excluded = pSize - pFirst - 1;
+    for (i = 0; i < *pCount_excluded; i++) {
+        pExcluded[i] = i + pFirst + 1;
+    }
+    MakeMatrixFromIndices(gPhysics_buffer1_ptr, gPhysics_buffer2_ptr, pOriginal, active_rhs, pRhs, indices, count, pGroups, pCount_groups);
+    mask[1] = 0;
+    mask[0] = 0;
+    mask[0] |= 1;
+    for (iteration = 0;; iteration++) {
+        if (iteration >= 50 && negative == -1) {
+            PhysicsWarning("Matrix solve loop overflow");
+            return -1;
+        }
+        history[iteration][0] = mask[0];
+        history[iteration][1] = mask[1];
+        forward[0] = active_rhs[0] / gPhysics_buffer1_ptr[0];
+        for (i = 1; i < count; i++) {
+            sum = 0.0f;
+            for (j = 0; j < i; j++) {
+                sum += forward[j] * gPhysics_buffer1_ptr[i * 100 + j];
+            }
+            forward[i] = (active_rhs[i] - sum) / gPhysics_buffer1_ptr[i * 101];
+        }
+        last = count - 1;
+        limit = (br_scalar)fabs(gPhysics_buffer1_ptr[last * 101] * 100000.0f);
+        for (j = 0; j < last; j++) {
+            if (fabs(gPhysics_buffer1_ptr[last * 100 + j]) > limit) {
+                break;
+            }
+        }
+        if (j != last) {
+            removed = RemoveRQSingularities(last, gPhysics_buffer1_ptr, gPhysics_buffer2_ptr, active_rhs, forward, pFirst, history, iteration, indices);
+            pExcluded[*pCount_excluded] = indices[removed];
+            bit = indices[removed] - pFirst;
+            mask[bit >> 5] &= ~(1 << (bit & 0x1f));
+            *pCount_excluded += 1;
+            for (i = removed; i < last; i++) {
+                indices[i] = indices[i + 1];
+            }
+            count = last;
+            matrix_count = last;
+            MakeMatrixFromIndices(gPhysics_buffer1_ptr, gPhysics_buffer2_ptr, pOriginal, active_rhs, pRhs, indices, count, pGroups, pCount_groups);
+        } else {
+            for (i = 0; i < count; i++) {
+                forces[i] = 0.0f;
+                for (j = 0; j < count; j++) {
+                    forces[i] += gPhysics_buffer2_ptr[j * 100 + i] * forward[j];
+                }
+            }
+            negative = -1;
+            if (removed >= 0) {
+                removed = -1;
+                if (pRhs[pExcluded[*pCount_excluded - 1]] == 0.0f) {
+                    pRhs[pExcluded[*pCount_excluded - 1]] = -10000.0f;
+                }
+            }
+            lowest = -0.0001f;
+            for (i = pFirst; i < count; i++) {
+                if (forces[i] < lowest) {
+                    lowest = forces[i];
+                    negative = i;
+                }
+            }
+            if (negative >= 0) {
+                if (forces[count - 1] < 0.0f) {
+                    boundary = 0;
+                } else {
+                    for (boundary = last; boundary >= matrix_count; boundary--) {
+                        if (forces[boundary] > 0.0f) {
+                            boundary--;
+                            break;
+                        }
+                    }
+                    boundary++;
+                }
+                if (negative < boundary) {
+                    pExcluded[*pCount_excluded] = indices[negative];
+                    bit = indices[negative] - pFirst;
+                    mask[bit >> 5] &= ~(1 << (bit & 0x1f));
+                    *pCount_excluded += 1;
+                    indices[negative] = 0xff;
+                } else {
+                    biggest = 0.0f;
+                    negative = pFirst;
+                    GetInverseM(gPhysics_buffer1_ptr, gPhysics_buffer2_ptr, forward, count, pFirst);
+                    for (i = pFirst; i < count; i++) {
+                        if (forces[i] / forward[i] < 0.0f && fabs(forward[i]) > biggest) {
+                            biggest = (br_scalar)fabs(forward[i]);
+                            negative = i;
+                        }
+                    }
+                    pExcluded[*pCount_excluded] = indices[negative];
+                    bit = indices[negative] - pFirst;
+                    mask[bit >> 5] &= ~(1 << (bit & 0x1f));
+                    *pCount_excluded += 1;
+                    indices[negative] = 0xff;
+                }
+                matrix_count = 0;
+                for (i = 0; i < count; i++) {
+                    if (indices[i] != 0xff) {
+                        indices[matrix_count] = indices[i];
+                        active_rhs[matrix_count] = active_rhs[i];
+                        matrix_count++;
+                    }
+                }
+                count = matrix_count;
+                MakeMatrixFromIndices(gPhysics_buffer1_ptr, gPhysics_buffer2_ptr, pOriginal, active_rhs, pRhs, indices, count, pGroups, pCount_groups);
+            } else {
+                for (i = 0; i < pSize; i++) {
+                    pResult[i] = 0.0f;
+                }
+                for (i = 0; i < count; i++) {
+                    pResult[indices[i]] = forces[i];
+                }
+                if (RQRemovedOneTooManyForces(pCount_excluded, pExcluded, pSize, pResult, pRhs, pOriginal, history, iteration, pFirst) == 0) {
+                    if (TestForWrongAnswer(pOriginal, pRhs, pResult, pSize) != 0) {
+                        RQIterativeImprovement(forces, gPhysics_buffer1_ptr, gPhysics_buffer2_ptr, active_rhs, pOriginal, indices, count);
+                    }
+                    return 0;
+                }
+                bit = pExcluded[*pCount_excluded] - pFirst;
+                mask[bit >> 5] |= 1 << (bit & 0x1f);
+                AddToMatrix(pExcluded[*pCount_excluded], gPhysics_buffer1_ptr, pOriginal, active_rhs, pRhs, gPhysics_buffer2_ptr, indices, &count);
+            }
+        }
+    }
+}
 
 #ifdef REC2_MATCHING
 #pragma auto_inline(off)
@@ -2672,12 +3562,20 @@ void C2_NORETURN C2_HOOK_FASTCALL PhysicsError(tPhysicsError pError, const char*
     exit(pError);
 }
 
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
 // FUNCTION: CARMA2_HW 0x004c61e0
 // FUNCTION: CARMA2_SW 0x004c2910
 // FUNCTION: CARMA2_CHEAT 0x004cbd00
 void C2_HOOK_FASTCALL PhysicsWarning(const char* pMessage) {
     (void)pMessage;
 }
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 // FUNCTION: CARMA2_HW 0x004c61f0
 // FUNCTION: CARMA2_SW 0x004c2920
@@ -2854,9 +3752,9 @@ int C2_HOOK_FASTCALL PhysicsObjectRecurseChildren(tPhysics_object* pObject, tEnu
 // FUNCTION: CARMA2_CHEAT 0x004cc030
 void C2_HOOK_FASTCALL InitPhysicsWorkspace(tU8* pBuffer, int pSize) {
 
-    gPhysics_buffer1_ptr = pBuffer;
+    gPhysics_buffer1_ptr = (br_scalar*)pBuffer;
     pSize -= 3 * PHYSICS_BUFFER_PART_SIZE;
-    gPhysics_buffer2_ptr = pBuffer + PHYSICS_BUFFER_PART_SIZE;
+    gPhysics_buffer2_ptr = (br_scalar*)(pBuffer + PHYSICS_BUFFER_PART_SIZE);
     gPhysics_buffer3_ptr = pBuffer + 2 * PHYSICS_BUFFER_PART_SIZE;
     pBuffer += 3 * PHYSICS_BUFFER_PART_SIZE;
     if (pSize < PHYSICS_BUFFER_OTHER_SIZE) {
