@@ -20,6 +20,7 @@
 
 // GLOBAL: CARMA2_HW 0x006700a8
 // GLOBAL: CARMA2_SW 0x0066a838
+// GLOBAL: CARMA2_CHEAT 0x00677958
 host_info const hostInfo = {
     sizeof(host_info),
     "Microsoft WIN32",
