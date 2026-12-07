@@ -46,7 +46,7 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include "26-oppoproc.h"
-#include "globvrme.h"
+#include "31-racesumm.h"
 
 // GLOBAL: CARMA2_HW 0x0058f808
 // GLOBAL: CARMA2_SW 0x0058a808
@@ -2284,6 +2284,7 @@ intptr_t C2_HOOK_FASTCALL CrushModels(br_actor* pActor, br_matrix34* pMat, void*
     int count;
     int max_level;
     int i;
+    tCar_crush_limits* limits;
 
     if (pActor->type != BR_ACTOR_MODEL) {
         return 0;
@@ -2318,22 +2319,23 @@ intptr_t C2_HOOK_FASTCALL CrushModels(br_actor* pActor, br_matrix34* pMat, void*
         positive = 0;
     }
     car_crush = context->car->car_crush_spec;
-    count = car_crush->count_limits.counts[axis][positive];
     max_level = 0;
+    count = car_crush->count_limits.counts[axis][positive];
+    limits = &car_crush->limits;
     for (i = 0; i < count; i++) {
         if (positive) {
-            if (car_crush->limits.limits[axis][1].values[i] > centre.v[axis]) {
+            if (limits->limits[axis][1].values[i] > centre.v[axis]) {
                 max_level = i;
                 break;
             }
         } else {
-            if (car_crush->limits.limits[axis][0].values[i] < centre.v[axis]) {
+            if (limits->limits[axis][0].values[i] < centre.v[axis]) {
                 max_level = i;
                 break;
             }
         }
     }
-    CrushModel(user_crush->models[0], context->crush->count, vertices, &direction, force, &car_crush->limits, axis, max_level, &max_scale, &scale, &index);
+    CrushModel(user_crush->models[0], context->crush->count, vertices, &direction, force, limits, axis, max_level, &max_scale, &scale, &index);
     PossibleShockSmash(context->car, pActor, crush_data->count_smashables, crush_data->smashables, &context->crush->field_0x34, force);
     if (crush_data->detach_data != NULL) {
         crush_data->detach_data->field_0x0 += context->scale * max_scale;
@@ -2348,7 +2350,7 @@ intptr_t C2_HOOK_FASTCALL CrushModels(br_actor* pActor, br_matrix34* pMat, void*
         crush_data->field_0x2c = 1;
     }
     for (i = 1; i < context->car->count_detail_levels; i++) {
-        CrushModel(user_crush->models[i], context->crush->count, vertices, &direction, force, &car_crush->limits, axis, max_level, &max_scale, &scale, &index);
+        CrushModel(user_crush->models[i], context->crush->count, vertices, &direction, force, limits, axis, max_level, &max_scale, &scale, &index);
     }
     return 0;
 }
