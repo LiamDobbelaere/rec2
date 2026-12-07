@@ -39,6 +39,7 @@ extern tSaved_table gSaved_shade_tables[100];
 extern int gNumber_of_lollipops;
 extern br_scalar gYon_squared;
 extern int gHud_tinted4;
+extern float gCosine_array[65];
 
 extern void C2_HOOK_FASTCALL MungeClipPlane(br_vector3* pLight, tCar_spec* pCar, br_vector3* p1, br_vector3* p2, br_vector3* pOffset);
 
