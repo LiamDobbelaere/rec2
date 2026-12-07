@@ -735,6 +735,7 @@ tU32 C2_HOOK_FASTCALL NetGetContentsSize(tU8 pType, tU32 pSize_decider) {
     C2_HOOK_BUG_ON(sizeof(tNet_message_chunk_oil_spill) != 0x14);
     C2_HOOK_BUG_ON(sizeof(tNet_message_car_crush) != 0x30);
     C2_HOOK_BUG_ON(sizeof(tNet_message_chunk_semi_detach_bit) != 0x30);
+    C2_HOOK_BUG_ON(sizeof(tNet_message_chunk_detach_bit) != 0x1c);
     C2_HOOK_BUG_ON(sizeof(tNet_message_chunk_reattach_bit) != 0x10);
     C2_HOOK_BUG_ON(sizeof(tNet_message_chunk_reattach_all_bits) != 0xc);
     C2_HOOK_BUG_ON(sizeof(tNet_message_chunk_toggle_doors) != 0x8);
@@ -805,8 +806,8 @@ tU32 C2_HOOK_FASTCALL NetGetContentsSize(tU8 pType, tU32 pSize_decider) {
     case 0x22:
         size = 0x64;
         break;
-    case 0x33:
-        size = 0x1c;
+    case eNet_message_chunk_type_detach_bit:
+        size = sizeof(tNet_message_chunk_detach_bit);
         break;
     case eNet_message_chunk_type_car_crush:
         size = sizeof(tNet_message_car_crush);
