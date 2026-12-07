@@ -1571,6 +1571,9 @@ void C2_HOOK_FASTCALL NetGuaranteedSendMessageToHost(tNet_game_details* pDetails
 // FUNCTION: CARMA2_CHEAT 0x004a6c10
 void C2_HOOK_FASTCALL AddToGuaranteeList(tNet_message* pMessage, void* pAddress, tPlayer_ID pPlayer, void* pNotifyFail) {
     int i;
+#ifdef REC2_CHEAT
+    char s[256];
+#endif
 
     C2_HOOK_BUG_ON(REC2_ASIZE(gGuarantee_list) != 200);
     C2_HOOK_BUG_ON(sizeof(tGuaranteed_message) != 0x34);
@@ -1589,6 +1592,10 @@ void C2_HOOK_FASTCALL AddToGuaranteeList(tNet_message* pMessage, void* pAddress,
         }
         memmove(gGuarantee_list, &gGuarantee_list[i], (REC2_ASIZE(gGuarantee_list) - i) * sizeof(gGuarantee_list[0]));
         gNext_guarantee -= i;
+#ifdef REC2_CHEAT
+        sprintf(s, "Guarantee list full %d", pMessage->contents.raw.header.type);
+        NewTextHeadupSlot(4, 0, 500, -1, s);
+#endif
     }
     if (gNext_guarantee < (int)REC2_ASIZE(gGuarantee_list)) {
         *(tU16*)&pMessage->contents.raw.data[pMessage->contents.raw.header.size] = gGuarantee_number;
@@ -1612,6 +1619,11 @@ void C2_HOOK_FASTCALL AddToGuaranteeList(tNet_message* pMessage, void* pAddress,
         gGuarantee_list[gNext_guarantee].recieved = 0;
         gNext_guarantee++;
     }
+#ifdef REC2_CHEAT
+    else {
+        PDFatalError("Guarantees messed up");
+    }
+#endif
 }
 
 // FUNCTION: CARMA2_HW 0x004a5e20
