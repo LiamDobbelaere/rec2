@@ -8,17 +8,24 @@
 
 #include "16-graphics1.h"
 
+#include "00-car.h"
 #include "02-init.h"
 #include "07-structur.h"
 #include "15-displays.h"
+#include "18b-graphics2.h"
 #include "19-font.h"
 #include "27-powerup.h"
 #include "30-opponent.h"
+#include "33-depth.h"
+#include "34-finteray.h"
+#include "39-oil.h"
 #include "41-utility.h"
+#include "49-physics.h"
 #include "52-errors.h"
 #include "62-graphics3.h"
 #include "63-loading3.h"
 #include "66-tintedpoly.h"
+#include "67-lighting.h"
 #include "brender/brender.h"
 #include "globvars.h"
 #include "platform.h"
@@ -126,10 +133,20 @@ tU8 gTemporary_physics_render_buffer[300000];
 // GLOBAL: CARMA2_CHEAT 0x006a9fc0
 tClip_details gShadow_clip_planes[8];
 
+// GLOBAL: CARMA2_HW 0x006a27dc
+// GLOBAL: CARMA2_SW 0x0069c834
+// GLOBAL: CARMA2_CHEAT 0x006aa354
+int gShadow_clip_plane_count;
+
 // GLOBAL: CARMA2_HW 0x006a23d8
 // GLOBAL: CARMA2_SW 0x0069c430
 // GLOBAL: CARMA2_CHEAT 0x006a9f50
 int gFancy_shadow;
+
+// GLOBAL: CARMA2_HW 0x006a23e0
+// GLOBAL: CARMA2_SW 0x0069c438
+// GLOBAL: CARMA2_CHEAT 0x006a9f58
+br_vector3 gShadow_points[8];
 
 // GLOBAL: CARMA2_HW 0x006a27e0
 // GLOBAL: CARMA2_SW 0x0069c838
@@ -160,6 +177,11 @@ br_model* gShadow_model;
 // GLOBAL: CARMA2_SW 0x0069c49c
 // GLOBAL: CARMA2_CHEAT 0x006a9fbc
 br_actor* gShadow_actor;
+
+// GLOBAL: CARMA2_HW 0x006a2440
+// GLOBAL: CARMA2_SW 0x0069c498
+// GLOBAL: CARMA2_CHEAT 0x006a9fb8
+int gShadow_dim_amount;
 
 // GLOBAL: CARMA2_HW 0x00705188
 // GLOBAL: CARMA2_SW 0x006fbc48
@@ -209,19 +231,303 @@ int gNumber_of_lollipops;
 // GLOBAL: CARMA2_CHEAT 0x007697a0
 br_scalar gYon_squared;
 
-// MungeClipPlane
+// FUNCTION: CARMA2_HW 0x004e9680
+// FUNCTION: CARMA2_SW 0x004e5450
+// FUNCTION: CARMA2_CHEAT 0x004ef320
+inline void C2_HOOK_FASTCALL MungeClipPlane(br_vector3* pLight, tCar_spec* pCar, br_vector3* p1, br_vector3* p2, br_vector3* pOffset) {
+    br_vector3 v1;
+    br_vector3 v2;
+    br_vector3 v3;
+    br_vector3 v4;
+    br_scalar length;
 
-// TryThisEdge
+    BrMatrix34ApplyP(&v1, p1, &pCar->car_master_actor->t.t.mat);
+    BrMatrix34ApplyP(&v2, p2, &pCar->car_master_actor->t.t.mat);
+    BrVector3Sub(&v3, p2, p1);
+    BrVector3Cross(&v4, &v3, pLight);
+    if (fabs(v4.v[0]) >= 0.01 || fabs(v4.v[1]) >= 0.01 || fabs(v4.v[2]) >= 0.01) {
+        BrVector3Sub(&v3, p1, pOffset);
+        if (BrVector3Dot(&v3, &v4) > 0.0f) {
+            BrVector3Negate(&v4, &v4);
+        }
+        BrVector3Normalise(&v3, &v4);
+        BrMatrix34ApplyV(&v4, &v3, &pCar->car_master_actor->t.t.mat);
+
+        length = REC2_SQR(v1.v[2] - v2.v[2]) + REC2_SQR(v1.v[0] - v2.v[0]);
+        ((br_vector4*)gShadow_clip_planes[gShadow_clip_plane_count].clip->type_data)->v[0] = v4.v[0];
+        ((br_vector4*)gShadow_clip_planes[gShadow_clip_plane_count].clip->type_data)->v[1] = v4.v[1];
+        ((br_vector4*)gShadow_clip_planes[gShadow_clip_plane_count].clip->type_data)->v[2] = v4.v[2];
+        ((br_vector4*)gShadow_clip_planes[gShadow_clip_plane_count].clip->type_data)->v[3] = -BrVector3Dot(&v1, &v4);
+        gShadow_clip_planes[gShadow_clip_plane_count].length = length;
+        gShadow_clip_plane_count += 1;
+    }
+}
+
+inline void C2_HOOK_FASTCALL TryThisEdge(tCar_spec* pCar, br_vector3* pLight, int pIndex_1, br_scalar pSign_1, int pIndex_2, br_scalar pSign_2, int pPoint_index_1, int pPoint_index_2, br_vector3* pOffset) {
+    br_scalar dot_1;
+    br_scalar dot_2;
+    br_scalar mult;
+
+    dot_1 = pSign_1 * pLight->v[pIndex_1];
+    dot_2 = pSign_2 * pLight->v[pIndex_2];
+    mult = dot_1 * dot_2;
+    if (mult < 0.0f || (mult == 0.0f && (dot_1 > 0.0f || dot_2 > 0.0f))) {
+        if (gShadow_clip_plane_count < 6) {
+            MungeClipPlane(pLight, pCar, &gShadow_points[pPoint_index_1], &gShadow_points[pPoint_index_2], pOffset);
+        }
+    }
+}
 
 #ifdef REC2_MATCHING
 #pragma auto_inline(off)
 #endif
 
-// STUB: CARMA2_HW 0x004e7650
-// STUB: CARMA2_SW 0x004e3470
+// FUNCTION: CARMA2_HW 0x004e7650
+// FUNCTION: CARMA2_SW 0x004e3470
+// FUNCTION: CARMA2_CHEAT 0x004ed2f0
 // STUB: CARMA2_CHEAT 0x004ed2f0
 void C2_HOOK_FASTCALL ProcessShadow(tCar_spec* pCar, br_actor* pWorld, tTrack_spec* pTrack_spec, br_actor* pCamera, br_matrix34* pCamera_to_world_transform, br_scalar pDistance_factor) {
-    NOT_IMPLEMENTED();
+    int i;
+    int face_count;
+    int oily_count;
+    int f_num;
+    br_vector3 pos;
+    br_vector3 light_ray_car;
+    br_vector3 shadow_points_world[8];
+    br_vector3 poly_centre;
+    br_vector3 car_to_poly;
+    br_vector3 ray;
+    br_vector3 ray_pos;
+    br_vector3 normal;
+    br_vector4* clip_normal;
+    br_bounds3 bounds;
+    br_vector3 center;
+    br_scalar oily_size;
+    br_scalar highest_underneath;
+    br_scalar shadow_scaling_factor;
+    br_scalar first_poly_below;
+    br_scalar distance;
+    br_scalar ray_length;
+    tBounds kev_bounds;
+    tFace_ref the_list[100];
+    tFace_ref* face_ref;
+    tFace_ref* list_ptr;
+    br_actor* oily_actor;
+    br_material* material;
+    br_vertex verts[48];
+    br_face faces[16];
+    tUser_crush_data* user_crush_data;
+    br_model* car_crush_model;
+
+#ifdef REC2_FIX_BUGS
+    ray_length = 0.0f;
+#endif
+
+    f_num = 0;
+    user_crush_data = pCar->car_model_actor->user;
+    car_crush_model = user_crush_data->models[0];
+    BrVector3Copy(&bounds.min, &car_crush_model->bounds.min);
+    BrVector3Copy(&bounds.max, &car_crush_model->bounds.max);
+    BrVector3Set(&gShadow_points[0], bounds.max.v[0], bounds.max.v[1], bounds.max.v[2]);
+    BrVector3Set(&gShadow_points[1], bounds.max.v[0], bounds.max.v[1], bounds.min.v[2]);
+    BrVector3Set(&gShadow_points[2], bounds.min.v[0], bounds.max.v[1], bounds.min.v[2]);
+    BrVector3Set(&gShadow_points[3], bounds.min.v[0], bounds.max.v[1], bounds.max.v[2]);
+    BrVector3Set(&gShadow_points[4], bounds.max.v[0], bounds.min.v[1], bounds.max.v[2]);
+    BrVector3Set(&gShadow_points[5], bounds.max.v[0], bounds.min.v[1], bounds.min.v[2]);
+    BrVector3Set(&gShadow_points[6], bounds.min.v[0], bounds.min.v[1], bounds.min.v[2]);
+    BrVector3Set(&gShadow_points[7], bounds.min.v[0], bounds.min.v[1], bounds.max.v[2]);
+    gShadow_clip_plane_count = 0;
+    BrMatrix34TApplyV(&light_ray_car, &gShadow_light_ray, &pCar->car_master_actor->t.t.mat);
+    Vector3Average(&center, &bounds.max, &bounds.min);
+    TryThisEdge(pCar, &light_ray_car, 2, 1.0f, 1, 1.0f, 0, 3, &center);
+    TryThisEdge(pCar, &light_ray_car, 2, -1.0f, 1, 1.0f, 1, 2, &center);
+    TryThisEdge(pCar, &light_ray_car, 2, -1.0f, 1, -1.0f, 6, 5, &center);
+    TryThisEdge(pCar, &light_ray_car, 2, 1.0f, 1, -1.0f, 7, 4, &center);
+    TryThisEdge(pCar, &light_ray_car, 0, 1.0f, 1, 1.0f, 1, 0, &center);
+    TryThisEdge(pCar, &light_ray_car, 0, -1.0f, 1, 1.0f, 2, 3, &center);
+    TryThisEdge(pCar, &light_ray_car, 0, -1.0f, 1, -1.0f, 7, 6, &center);
+    TryThisEdge(pCar, &light_ray_car, 0, 1.0f, 1, -1.0f, 4, 5, &center);
+    TryThisEdge(pCar, &light_ray_car, 0, 1.0f, 2, 1.0f, 4, 0, &center);
+    TryThisEdge(pCar, &light_ray_car, 0, -1.0f, 2, 1.0f, 3, 7, &center);
+    TryThisEdge(pCar, &light_ray_car, 0, -1.0f, 2, -1.0f, 2, 6, &center);
+    TryThisEdge(pCar, &light_ray_car, 0, 1.0f, 2, -1.0f, 5, 1, &center);
+
+    for (i = 0; i < gShadow_clip_plane_count; i++) {
+        BrClipPlaneEnable(gShadow_clip_planes[i].clip);
+    }
+
+    if (!gAction_replay_mode && pCar->number_of_wheels_on_ground >= 3 && (face_count = GetPrecalculatedFacesUnderCar(pCar, &face_ref)) != 0) {
+        highest_underneath = 0.0f;
+    } else {
+        BrVector3Set(&kev_bounds.original_bounds.min, 1000.0f, 1000.0f, 1000.0f);
+        BrVector3Set(&kev_bounds.original_bounds.max, -1000.0f, -1000.0f, -1000.0f);
+        for (i = 0; i < REC2_ASIZE(shadow_points_world); i++) {
+            BrMatrix34ApplyP(&shadow_points_world[i], &gShadow_points[i], &pCar->car_master_actor->t.t.mat);
+            if (shadow_points_world[i].v[0] < kev_bounds.original_bounds.min.v[0]) {
+                kev_bounds.original_bounds.min.v[0] = shadow_points_world[i].v[0];
+            } else if (shadow_points_world[i].v[0] > kev_bounds.original_bounds.max.v[0]) {
+                kev_bounds.original_bounds.max.v[0] = shadow_points_world[i].v[0];
+            }
+            if (shadow_points_world[i].v[1] < kev_bounds.original_bounds.min.v[1]) {
+                kev_bounds.original_bounds.min.v[1] = shadow_points_world[i].v[1];
+            } else if (shadow_points_world[i].v[1] > kev_bounds.original_bounds.max.v[1]) {
+                kev_bounds.original_bounds.max.v[1] = shadow_points_world[i].v[1];
+            }
+            if (shadow_points_world[i].v[2] < kev_bounds.original_bounds.min.v[2]) {
+                kev_bounds.original_bounds.min.v[2] = shadow_points_world[i].v[2];
+            } else if (shadow_points_world[i].v[2] > kev_bounds.original_bounds.max.v[2]) {
+                kev_bounds.original_bounds.max.v[2] = shadow_points_world[i].v[2];
+            }
+        }
+        kev_bounds.original_bounds.min.v[1] -= 4.4f;
+        kev_bounds.mat = &gIdentity34;
+        face_count = FindFacesInBox(&kev_bounds, the_list, REC2_ASIZE(the_list), NULL);
+        face_ref = the_list;
+        highest_underneath = 1000.0f;
+        ray_length = kev_bounds.original_bounds.max.v[1] - kev_bounds.original_bounds.min.v[1];
+        BrVector3Set(&ray, 0.0f, -ray_length, 0.0f);
+        BrVector3Copy(&ray_pos, &pCar->car_master_actor->t.t.translate.t);
+        ray_pos.v[1] = kev_bounds.original_bounds.max.v[1];
+    }
+    if (face_count != 0) {
+        first_poly_below = -1000.0f;
+        for (i = 0, list_ptr = face_ref; i < face_count; i++, list_ptr++) {
+            if (list_ptr->normal.v[1] < -0.1 && (list_ptr->material == NULL || (list_ptr->material->flags & BR_MATF_TWO_SIDED) == 0)) {
+                BrVector3Add(&poly_centre, &list_ptr->v[0], &list_ptr->v[1]);
+                BrVector3Accumulate(&poly_centre, &list_ptr->v[2]);
+                BrVector3InvScale(&poly_centre, &poly_centre, 3.0f);
+                if (poly_centre.v[1] > first_poly_below) {
+                    BrVector3Sub(&car_to_poly, &poly_centre, &pCar->car_master_actor->t.t.translate.t);
+                    if (BrVector3Dot(&list_ptr->normal, &car_to_poly) > 0.0f) {
+                        first_poly_below = poly_centre.v[1];
+                    }
+                }
+                list_ptr->d += 10000.0f;
+            } else if (list_ptr->normal.v[1] < 0.0f
+                       || (list_ptr->material != NULL && list_ptr->material->identifier != NULL && (list_ptr->material->identifier[0] == '!' || list_ptr->material->identifier[0] == '>'))
+                       || ((list_ptr->v[0].v[1] > pCar->pos.v[1] || list_ptr->v[1].v[1] > pCar->pos.v[1] || list_ptr->v[2].v[1] > pCar->pos.v[1]) && list_ptr->normal.v[1] < 0.1)) {
+                list_ptr->d += 10000.0f;
+            }
+        }
+        for (i = 0; i < face_count; i++) {
+            list_ptr = &face_ref[i];
+            if (list_ptr->d >= 5000.0f) {
+                list_ptr->d -= 10000.0f;
+            } else if (list_ptr->v[0].v[1] >= first_poly_below || list_ptr->v[1].v[1] >= first_poly_below || list_ptr->v[2].v[1] >= first_poly_below) {
+                if (!gFancy_shadow) {
+                    faces[f_num].material = gShadow_material;
+                } else {
+                    faces[f_num].material = list_ptr->material;
+#ifdef REC2_HW
+                    if (gShadow_workaround) {
+                        list_ptr->material->ka = (br_ufraction)(0.75 * gLighting_data.ambient_else);
+                        BrMaterialUpdate(list_ptr->material, BR_MATU_LIGHTING);
+                    } else if (list_ptr->material != NULL && list_ptr->material->colour_map != NULL && (list_ptr->material->flags & BR_MATF_LIGHT) == 0) {
+                        list_ptr->material->flags |= BR_MATF_LIGHT | BR_MATF_SMOOTH;
+                        BrMaterialUpdate(list_ptr->material, BR_MATU_RENDERING);
+                    }
+#else
+                    if (list_ptr->material != NULL && list_ptr->material->colour_map != NULL && (list_ptr->material->flags & BR_MATF_LIGHT) == 0) {
+                        list_ptr->material->flags |= BR_MATF_LIGHT | BR_MATF_SMOOTH;
+                        BrMaterialUpdate(list_ptr->material, BR_MATU_RENDERING);
+                    }
+#endif
+                }
+                BrVector3Copy(&verts[3 * f_num + 0].p, &list_ptr->v[0]);
+                BrVector3Copy(&verts[3 * f_num + 1].p, &list_ptr->v[1]);
+                BrVector3Copy(&verts[3 * f_num + 2].p, &list_ptr->v[2]);
+                BrVector2Copy(&verts[3 * f_num + 0].map, list_ptr->map[0]);
+                BrVector2Copy(&verts[3 * f_num + 1].map, list_ptr->map[1]);
+                BrVector2Copy(&verts[3 * f_num + 2].map, list_ptr->map[2]);
+                faces[f_num].vertices[0] = 3 * f_num + 0;
+                faces[f_num].vertices[1] = 3 * f_num + 1;
+                faces[f_num].vertices[2] = 3 * f_num + 2;
+                f_num += 1;
+                if (highest_underneath > 0.0f) {
+                    CheckSingleFace(list_ptr, &ray_pos, &ray, &normal, &distance, &pos);
+                    if (distance < 1.0f && ray_length * distance < highest_underneath) {
+                        highest_underneath = ray_length * distance;
+                    }
+                }
+                if (f_num >= REC2_ASIZE(faces)) {
+                    break;
+                }
+            }
+        }
+        highest_underneath -= bounds.max.v[1] - bounds.min.v[1];
+        if (highest_underneath > 2.2) {
+            highest_underneath = 2.2f;
+        } else if (highest_underneath < 0.0f) {
+            highest_underneath = 0.0f;
+        }
+        if (gFancy_shadow) {
+            gShadow_dim_amount = (int)(2.5 + ((2.2 - highest_underneath) * 5.0) / 2.2);
+            for (i = 0; i < gSaved_table_count; i++) {
+                gSaved_shade_tables[i].original->height = 1;
+                gSaved_shade_tables[i].original->pixels = (tU8*)gDepth_shade_table->pixels + gShadow_dim_amount * gDepth_shade_table->row_bytes;
+                BrTableUpdate(gSaved_shade_tables[i].original, BR_TABU_ALL);
+            }
+        }
+        shadow_scaling_factor = (br_scalar)(0.4 + ((2.2 - highest_underneath) * 0.52) / 2.2);
+        for (i = 0; i < gShadow_clip_plane_count; i++) {
+            clip_normal = gShadow_clip_planes[i].clip->type_data;
+            distance = DistanceFromPlane(&pCar->car_master_actor->t.t.translate.t, clip_normal->v[0], clip_normal->v[1], clip_normal->v[2], clip_normal->v[3]);
+            BrVector3Set(&gShadow_clip_planes[i].clip->t.t.translate.t,
+                (br_scalar)((1.0 - shadow_scaling_factor) * distance * clip_normal->v[0]),
+                (br_scalar)((1.0 - shadow_scaling_factor) * distance * clip_normal->v[1]),
+                (br_scalar)((1.0 - shadow_scaling_factor) * distance * clip_normal->v[2]));
+        }
+        if (f_num != 0) {
+            DisableLights();
+            BrZbsSceneRenderBegin(gUniverse_actor, gCamera, gRender_screen, gDepth_buffer);
+            EnableLights();
+            BrSetScreenZOffset(2);
+            gShadow_model->vertices = verts;
+            gShadow_model->faces = faces;
+            gShadow_model->nfaces = f_num;
+            gShadow_model->nvertices = 3 * f_num;
+            gShadow_actor->render_style = BR_RSTYLE_FACES;
+            BrModelAdd(gShadow_model);
+            BrZbsSceneRenderAdd(gShadow_actor);
+            BrModelRemove(gShadow_model);
+            if (pCar->shadow_intersection_flags != 0) {
+                oily_count = GetOilSpillCount();
+                for (i = 0; i < oily_count; i++) {
+                    if (pCar->shadow_intersection_flags & (1 << i)) {
+                        GetOilSpillDetails(i, &oily_actor, &oily_size);
+                        if (oily_actor != NULL) {
+                            MungeIndexedOilsHeightAboveGround(i);
+                            BrZbsSceneRenderAdd(oily_actor);
+                        }
+                    }
+                }
+            }
+            BrSetScreenZOffset(0);
+            BrZbsSceneRenderEnd();
+            for (i = 0; i < f_num; i++) {
+                if (gFancy_shadow) {
+                    material = gShadow_model->faces[i].material;
+#ifdef REC2_HW
+                    if (gShadow_workaround) {
+                        SmoothificateWorldMaterial(material);
+                    } else if (material != NULL && material->colour_map != NULL && (material->flags & BR_MATF_LIGHT) != 0) {
+                        material->flags &= ~(BR_MATF_LIGHT | BR_MATF_PRELIT | BR_MATF_SMOOTH);
+                        BrMaterialUpdate(material, BR_MATU_RENDERING);
+                    }
+#else
+                    if (material != NULL && material->colour_map != NULL && (material->flags & BR_MATF_LIGHT) != 0) {
+                        material->flags &= ~(BR_MATF_LIGHT | BR_MATF_PRELIT | BR_MATF_SMOOTH);
+                        BrMaterialUpdate(material, BR_MATU_RENDERING);
+                    }
+#endif
+                }
+            }
+        }
+    }
+    gShadow_actor->render_style = BR_RSTYLE_NONE;
+    for (i = 0; i < gShadow_clip_plane_count; i++) {
+        BrClipPlaneDisable(gShadow_clip_planes[i].clip);
+    }
 }
 
 #ifdef REC2_MATCHING
