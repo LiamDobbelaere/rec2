@@ -145,6 +145,8 @@ int gMouseRButtonDown;
 
 // GLOBAL: CARMA2_HW 0x006ad490
 // GLOBAL: CARMA2_SW 0x006a6c20
+// GLOBAL: CARMA2_SW 0x006a6c20
+// GLOBAL: CARMA2_CHEAT 0x006b4b1c
 int gMouseCaptured;
 
 // GLOBAL: CARMA2_HW 0x006621d4
@@ -601,6 +603,14 @@ void C2_HOOK_FASTCALL PDUnlockRealBackScreen(void) {
 }
 
 void DeActivateApp(void) {
+#ifdef REC2_SW
+    dr_dprintf("DeActivating app");
+    SSDXUnlockAttachedSurface();
+    if (gDirectInputDevice != NULL) {
+        IDirectInputDevice_Unacquire(gDirectInputDevice);
+    }
+    gWindowActiveState = 0;
+#else
     dr_dprintf("DeActivateApp() - START");
     if (!gWindowMovingResizing && gWindowActiveState == 2) {
         dr_dprintf("DeActivateApp() - deactivating app");
@@ -617,6 +627,7 @@ void DeActivateApp(void) {
         gWindowMovingResizing = 0;
     }
     dr_dprintf("DeActivateApp() - END; active state now %d", gWindowActiveState);
+#endif
 }
 
 // FUNCTION: CARMA2_HW 0x0051b0c0
@@ -624,8 +635,10 @@ void DeActivateApp(void) {
 // FUNCTION: CARMA2_CHEAT 0x00520970
 LRESULT CALLBACK Carma2MainWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     PAINTSTRUCT paint;
+#ifdef REC2_HW
     POINT point;
     char buffer[256];
+#endif
 
     switch (uMsg) {
 #if !defined(KEEP_ACTIVE_IN_BACKGROUND)
@@ -635,6 +648,11 @@ LRESULT CALLBACK Carma2MainWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
                 dr_dprintf("WM_SIZE/WM_MOVE: Window is iconic");
                 DeActivateApp();
             }
+#ifdef REC2_SW
+            else {
+                SSDXWindowPosOrSizeChanged(gHWnd);
+            }
+#endif
             break;
 #endif
         case WM_PAINT:
@@ -646,6 +664,33 @@ LRESULT CALLBACK Carma2MainWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
             dr_dprintf(
                 "WM_ACTIVATEAPP: wparam is %d, lparam is %d, fg window is %p, main win is %p, hWnd is %p, isiconic is %d",
                 wParam, lParam, GetForegroundWindow(), gHWnd, hWnd, IsIconic(gHWnd));
+#ifdef REC2_SW
+            if (gINT_006a6c10 != 0) {
+                if (GetForegroundWindow() == gHWnd && !IsIconic(gHWnd)) {
+                    void* pixels;
+
+                    dr_dprintf("Activating app");
+                    pixels = SSDXLockAttachedSurface();
+                    if (pixels != NULL) {
+                        gOffscreen_pixels = pixels;
+                        if (gBack_screen != NULL) {
+                            if (gINT_006a6c3c != 0) {
+                                gBack_screen->pixels = gOffscreen_map->pixels;
+                            } else {
+                                gBack_screen->pixels = pixels;
+                            }
+                        }
+                    }
+                    if (gDirectInputDevice != NULL) {
+                        IDirectInputDevice_Acquire(gDirectInputDevice);
+                    }
+                    gTime_app_activated = PDGetTotalTime();
+                    gWindowActiveState = 2;
+                } else {
+                    DeActivateApp();
+                }
+            }
+#else
             if (gHWnd != NULL) {
                 if (GetForegroundWindow() == gHWnd && !IsIconic(gHWnd)) {
                     dr_dprintf("Activating app");
@@ -665,6 +710,7 @@ LRESULT CALLBACK Carma2MainWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
                     DeActivateApp();
                 }
             }
+#endif
             break;
 #endif
         case WM_DESTROY:
@@ -679,21 +725,28 @@ LRESULT CALLBACK Carma2MainWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
             }
             break;
         case WM_LBUTTONDOWN:
+#ifdef REC2_SW
+            gMouseLButtonDown = 1;
+            if (!gMouseCaptured) {
+                SetCapture(gHWnd);
+                gMouseCaptured = 1;
+            }
+            return 0;
+#else
             gMouseLButtonDown = gWindowActiveState == 2 ? 1 : 0;
             if (!gMouseCaptured && gWindowActiveState == 2) {
                 SetCapture(gHWnd);
                 gMouseCaptured = 1;
             }
             break;
-        case WM_LBUTTONUP:
-            gMouseLButtonDown = 0;
-            if (gMouseCaptured) {
-                ReleaseCapture();
-                gMouseCaptured = 0;
-            }
-            break;
+#endif
         case WM_LBUTTONDBLCLK:
         case WM_RBUTTONDBLCLK:
+#ifdef REC2_SW
+            PDGetMousePosition((int*)&gCursorPos_LastClick.x, (int*)&gCursorPos_LastClick.y);
+            gCursorPos_LastClick_Valid = 1;
+            break;
+#else
             if (gWindowActiveState != 2) {
                 gCursorPos_LastClick = gPD_mouse_position;
                 gCursorPos_LastClick_Valid = 1;
@@ -711,31 +764,67 @@ LRESULT CALLBACK Carma2MainWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
 #endif
             gCursorPos_LastClick_Valid = 1;
             break;
+#endif
+        case WM_LBUTTONUP:
+            gMouseLButtonDown = 0;
+            if (gMouseCaptured) {
+                ReleaseCapture();
+                gMouseCaptured = 0;
+            }
+#ifdef REC2_SW
+            return 0;
+#else
+            break;
+#endif
         case WM_RBUTTONDOWN:
+#ifdef REC2_SW
+            gMouseRButtonDown = 1;
+            if (!gMouseCaptured) {
+                SetCapture(gHWnd);
+                gMouseCaptured = 1;
+            }
+            return 0;
+#else
             gMouseRButtonDown = gWindowActiveState == 2 ? 1 : 0;
             if (!gMouseCaptured && gWindowActiveState == 2) {
                 SetCapture(gHWnd);
                 gMouseCaptured = 1;
             }
             break;
+#endif
         case WM_RBUTTONUP:
             gMouseRButtonDown = 0;
             if (gMouseCaptured) {
                 ReleaseCapture();
                 gMouseCaptured = 0;
             }
+#ifdef REC2_SW
+            return 0;
+#else
             break;
+#endif
+#ifdef REC2_SW
+        case WM_QUERYNEWPALETTE:
+            SSDXSetPrimaryPalette();
+            break;
+#endif
         case WM_CHAR:
-            if (0x1f < (char) wParam && (char) wParam != 0x7f) {
-                if (gKeyboardBufferLength >= REC2_ASIZE(gKeyboardBuffer)) {
+#ifdef REC2_SW
+            if ((char) wParam >= 0x20 && (char) wParam != 0x7f) {
+#else
+            if ((unsigned char) wParam >= 0x20 && (unsigned char) wParam != 0x7f) {
+#endif
+                if (gKeyboardBufferLength >= (int)REC2_ASIZE(gKeyboardBuffer)) {
                     memmove(gKeyboardBuffer, &gKeyboardBuffer[1], REC2_ASIZE(gKeyboardBuffer) - 1);
                     gKeyboardBufferLength = REC2_ASIZE(gKeyboardBuffer) - 1;
                 }
                 gKeyboardBuffer[gKeyboardBufferLength] = (unsigned char) wParam;
                 gKeyboardBufferLength++;
+#ifdef REC2_HW
                 strncpy(buffer, (char *) gKeyboardBuffer, gKeyboardBufferLength);
                 buffer[gKeyboardBufferLength] = '\0';
                 dr_dprintf("KEY PRESSED, BUFFER NOW IS: '%s'", buffer);
+#endif
             }
             break;
         default:
