@@ -74,9 +74,17 @@ extern void C2_HOOK_FASTCALL TransparentPolyFontText(const char* pText, int pX, 
 
 extern void C2_HOOK_FASTCALL FUN_004657b0(void);
 
+#ifdef REC2_HW
 extern void C2_HOOK_FASTCALL DrawDigitAt(const br_pixelmap* pSource, br_pixelmap* pDest, br_uint_16 pX, br_uint_16 pY, br_uint_16 pDigit_height, int pDigit);
+#else
+extern void C2_HOOK_FASTCALL DrawDigitAt(const br_pixelmap* pSource, br_uint_16 pX, br_uint_16 pY, br_uint_16 pDigit_height, int pDigit);
+#endif
 
+#ifdef REC2_HW
 extern void C2_HOOK_FASTCALL DrawNumberAt(const br_pixelmap* pSrc, br_pixelmap* pDest, int pX, int pY, int pX_pitch, int pY_pitch, int pValue ,int pDigit_count, int pLeading_zeroes);
+#else
+extern void C2_HOOK_FASTCALL DrawNumberAt(const br_pixelmap* pSrc, int pX, int pY, int pX_pitch, int pY_pitch, int pValue, int pDigit_count, int pLeading_zeroes);
+#endif
 
 extern void C2_HOOK_FASTCALL LoadFont(int pFont_ID);
 

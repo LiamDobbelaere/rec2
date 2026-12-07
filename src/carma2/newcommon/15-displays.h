@@ -51,6 +51,11 @@ extern int gNet_ped_headup;
 extern int gOld_times[10];
 extern int gNet_cash_headup;
 extern char gHeadup_oppo_ped_text[64];
+extern int gCredits_won_headup;
+extern int gTimer_headup;
+extern int gLaps_headup;
+extern int gPed_kill_count_headup;
+extern int gCar_kill_count_headup;
 extern int gQueued_headup_count;
 extern tQueued_headup gQueued_headups[4];
 
@@ -75,7 +80,7 @@ extern void C2_HOOK_FASTCALL DoTestPowerHeadup(int pLevel, const char* pAPO_str)
 
 extern void C2_HOOK_FASTCALL DoPSPowerupHeadups(void);
 
-// DoHeadups
+extern void C2_HOOK_FASTCALL DoHeadups(tU32 pThe_time);
 
 extern int C2_HOOK_FASTCALL FindAHeadupHoleWoofBarkSoundsABitRude(int pSlot_index);
 
@@ -105,7 +110,7 @@ extern void C2_HOOK_FASTCALL ChangeHeadupColour(int pHeadup_index, int pNew_colo
 
 extern void C2_HOOK_FASTCALL DoDamageScreen(tU32 pThe_time);
 
-// DoInstruments
+extern void C2_HOOK_FASTCALL DoInstruments(tU32 pThe_time);
 
 extern void C2_HOOK_FASTCALL DoSteeringWheel(tU32 pThe_time);
 

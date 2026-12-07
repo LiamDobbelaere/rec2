@@ -14,6 +14,9 @@
 //#include "brender/br_types.h"
 #include "rec2_types.h"
 
+#ifdef REC2_CHEAT
+extern int gShow_timers;
+#endif
 extern int gApplicationDataTwtMounted;
 extern int gWasted_explosion_chance;
 extern tExplosion_animation gExplosion_pix_animation_groups;

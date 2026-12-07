@@ -14,6 +14,11 @@
 // GLOBAL: CARMA2_CHEAT 0x0067e1c8
 int gDisable_piped_sounds = 0;
 
+#ifdef REC2_CHEAT
+// GLOBAL: CARMA2_CHEAT 0x00693108
+int gShow_timers; /* FIXME: CHEAT-only, name unknown (toggled by a debug key in DoRace) */
+#endif
+
 // GLOBAL: CARMA2_HW 0x0068b868
 // GLOBAL: CARMA2_SW 0x00685dc8
 // GLOBAL: CARMA2_CHEAT 0x00693110
@@ -877,6 +882,8 @@ int gCheckpoint_count;
 int gCountdown;
 
 // GLOBAL: CARMA2_HW 0x00761ee0
+// GLOBAL: CARMA2_SW 0x00758440
+// GLOBAL: CARMA2_CHEAT 0x00769580
 int gFrame_rate;
 //int gNumber_of_racers;
 
