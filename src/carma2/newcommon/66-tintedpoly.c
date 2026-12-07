@@ -362,12 +362,10 @@ br_model* C2_HOOK_FASTCALL BuildTintedPolyModel(int x0, int y0, int width, int h
     int step_y;
     int i;
     int j;
-    int vert_below;
-    int vert_above;
     br_vertex* vertex;
     br_face* face;
 
-    if (nbX <= 0 || nbY < 0) {
+    if (nbX < 1 || nbY < 0) {
         return NULL;
     }
     model = BrModelAllocate("Tint Poly", (nbX + 1) * (nbY + 1), 2 * nbX * nbY);
@@ -391,16 +389,15 @@ br_model* C2_HOOK_FASTCALL BuildTintedPolyModel(int x0, int y0, int width, int h
     }
     face = model->faces;
     for (j = 0; j < nbY; j++) {
-        vert_above = j * (nbX + 1);
-        vert_below = (j + 1) * (nbX + 1);
         for (i = 0; i < nbX; i++) {
-            face[0].vertices[0] = (br_uint_16)(vert_above + i);
-            face[0].vertices[1] = (br_uint_16)(vert_above + i + 1);
-            face[0].vertices[2] = (br_uint_16)(vert_below + i);
-            face[1].vertices[0] = (br_uint_16)(vert_above + i + 1);
-            face[1].vertices[1] = (br_uint_16)(vert_below + i + 1);
-            face[1].vertices[2] = (br_uint_16)(vert_below + i);
-            face += 2;
+            face->vertices[0] = (br_uint_16)(j * (nbX + 1) + i);
+            face->vertices[1] = (br_uint_16)(j * (nbX + 1) + i + 1);
+            face->vertices[2] = (br_uint_16)((j + 1) * (nbX + 1) + i);
+            face++;
+            face->vertices[0] = (br_uint_16)(j * (nbX + 1) + i + 1);
+            face->vertices[1] = (br_uint_16)((j + 1) * (nbX + 1) + i + 1);
+            face->vertices[2] = (br_uint_16)((j + 1) * (nbX + 1) + i);
+            face++;
         }
     }
     model->flags |= BR_MODF_DONT_WELD | BR_MODF_KEEP_ORIGINAL;
