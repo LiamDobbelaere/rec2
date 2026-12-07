@@ -17,8 +17,10 @@
 #include "34-finteray.h"
 #include "37-brucetrk.h"
 #include "52-errors.h"
+#include "60-phil.h"
 #include "65-hull.h"
 #include "globvars.h"
+#include "globvrpb.h"
 #include "platform.h"
 #include "rec2_macros.h"
 #include "c2_math.h"
@@ -589,15 +591,87 @@ int C2_HOOK_FASTCALL TestForObjectInSensiblePlace(tPhysics_object* pCollision_in
     }
 }
 
-// HierarchyCalcEnergy
+// FUNCTION: CARMA2_HW 0x004b7290
+// FUNCTION: CARMA2_SW 0x004b39b0
+// FUNCTION: CARMA2_CHEAT 0x004bcdc0
+br_scalar C2_HOOK_FASTCALL HierarchyCalcEnergy(tPhysics_object* pObject) {
+    br_scalar energy;
+    br_scalar object_energy;
+    int i;
+
+    energy = 0.0f;
+    for (; pObject != NULL; pObject = pObject->next) {
+        object_energy = 0.0f;
+        for (i = 0; i < 3; i++) {
+            object_energy += pObject->I.v[i] * REC2_SQR(pObject->omega.v[i]) + pObject->M * REC2_SQR(pObject->v.v[i]);
+        }
+        energy = HierarchyCalcEnergy(pObject->child) + (object_energy + energy);
+    }
+    return energy;
+}
 
 // CheckCollisionList
 
-// MakeJointVelocitiesVector
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
 
-// ApplySingleForce
+// FUNCTION: CARMA2_HW 0x004b77b0
+// FUNCTION: CARMA2_SW 0x004b3ed0
+// FUNCTION: CARMA2_CHEAT 0x004bd2e0
+void C2_HOOK_FASTCALL MakeJointVelocitiesVector(br_scalar* pVelocities, tPhysics_joint_force** pForces, int pCount) {
+    tPhysics_object* object;
+    br_vector3 v;
+    int i;
 
-// ApplyJointForces
+    for (i = 0; i < pCount; i++) {
+        object = pForces[i]->object_a;
+        if (pForces[i]->type == 11) {
+            pVelocities[i] = -BrVector3Dot(&object->omega, &pForces[i]->direction_a);
+            object = pForces[i]->object_b;
+            if (object != NULL) {
+                pVelocities[i] += BrVector3Dot(&object->omega, &pForces[i]->direction_b);
+            }
+        } else {
+            BrVector3Cross(&v, &object->omega, &pForces[i]->point_a);
+            BrVector3Accumulate(&v, &object->velocity_car_space);
+            pVelocities[i] = -BrVector3Dot(&pForces[i]->direction_a, &v);
+            object = pForces[i]->object_b;
+            if (object != NULL) {
+                BrVector3Cross(&v, &object->omega, &pForces[i]->point_b);
+                BrVector3Accumulate(&v, &object->velocity_car_space);
+                pVelocities[i] += BrVector3Dot(&pForces[i]->direction_b, &v);
+            }
+        }
+    }
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
+// STUB: CARMA2_HW 0x004b7960
+// STUB: CARMA2_SW 0x004b4080
+// STUB: CARMA2_CHEAT 0x004bd490
+void C2_HOOK_FASTCALL ApplySingleForce(tPhysics_joint_force* pForce, br_scalar pAmount) {
+    NOT_IMPLEMENTED();
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
+
+inline void C2_HOOK_FASTCALL ApplyJointForces(tPhysics_joint_force** pForces, br_scalar* pAmounts, int pCount) {
+    int i;
+
+    for (i = 0; i < pCount; i++) {
+        ApplySingleForce(pForces[i], pAmounts[i]);
+    }
+}
 
 // SkipForces
 
@@ -650,11 +724,36 @@ void C2_HOOK_FASTCALL CreateJointTorque(tPhysics_object* pObject, tPhysics_objec
     pForce->type = 11;
 }
 
-// AllocateObjectWorkspace
+inline tPhysics_workspace* C2_HOOK_FASTCALL AllocateObjectWorkspace(int pCount) {
+    tPhysics_workspace* workspace;
+    int size;
+
+    size = pCount * sizeof(tPhysics_joint_force) + pCount * pCount * 2 * sizeof(br_scalar) + sizeof(tPhysics_workspace);
+    workspace = GetPhysicsScratchPointer(size);
+    IncreasePhysicsScratchPointer(size);
+    workspace->forces = (tPhysics_joint_force*)((tU8*)workspace + sizeof(tPhysics_workspace));
+    workspace->count = pCount;
+    workspace->field_0x14 = (br_scalar*)(workspace->forces + pCount);
+    workspace->field_0x18 = workspace->field_0x14 + pCount * pCount;
+    return workspace;
+}
 
 // RedoQuickHingeVelocities
 
-// GetJointForces
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
+// STUB: CARMA2_HW 0x004b8350
+// STUB: CARMA2_SW 0x004b4a70
+// STUB: CARMA2_CHEAT 0x004bde80
+int C2_HOOK_FASTCALL GetJointForces(tPhysics_object* pObject, tPhysics_joint_force* pForces) {
+    NOT_IMPLEMENTED();
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 // GetUniversalRotationAngle
 
@@ -712,21 +811,233 @@ void C2_HOOK_FASTCALL PositionWorldJointedObject(tPhysics_object* pObject, br_sc
     }
 }
 
-// TranslateAndRotatePartialObject
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
 
-// TranslateAndRotateJointedObject
+// FUNCTION: CARMA2_HW 0x004b9230
+// FUNCTION: CARMA2_SW 0x004b5950
+// FUNCTION: CARMA2_CHEAT 0x004bed60
+void C2_HOOK_FASTCALL TranslateAndRotatePartialObject(tPhysics_object* pObject, tPhysics_object** pRoot, br_scalar pDelta_time) {
+    tPhysics_object* parent;
+    tPhysics_object* child;
+    br_matrix34 inverse;
+    br_matrix34 relative;
+    br_vector3 tv;
+    br_vector3 tv2;
+    br_vector3 parent_omega;
+    br_scalar angle;
 
-// CountJointForces
+    if (pObject->physics_joint1 == NULL || pObject->physics_joint1->type == eJoint_none) {
+        if (pObject->physics_joint2 == NULL || pObject->physics_joint2->type == eJoint_none) {
+            TranslateObject(pObject, pDelta_time);
+            RotateObject(pObject, pDelta_time);
+        } else {
+            RotateObject(pObject, pDelta_time);
+            PositionWorldJointedObject(pObject, pDelta_time);
+        }
+    } else {
+        parent = pObject->field_0x230;
+        if (parent == NULL) {
+            PhysicsError(11, "");
+        }
+        if (pObject->flags & 0x400) {
+            BrMatrix34Mul(&pObject->actor->t.t.mat, &pObject->field_0x1e8, &parent->actor->t.t.mat);
+            BrMatrix34TApplyV(&pObject->omega, &parent->rotate_omega, &pObject->field_0x1e8);
+            BrVector3Copy(&pObject->rotate_omega, &pObject->omega);
+            DrMatrix34ApplyLPInverse(&tv, &parent->cmpos, &pObject->field_0x1e8);
+            BrVector3Sub(&tv, &pObject->cmpos, &tv);
+            BrVector3Cross(&tv2, &pObject->omega, &tv);
+            BrMatrix34ApplyV(&pObject->v, &tv2, &pObject->transform_matrix);
+            BrVector3Add(&pObject->v, &parent->v, &pObject->v);
+            BrMatrix34TApplyV(&pObject->velocity_car_space, &pObject->v, &pObject->transform_matrix);
+        } else {
+            switch (pObject->physics_joint1->type) {
+            case eJoint_hinge:
+            case eJoint_quick_hinge:
+                BrMatrix34ApplyV(&tv, &parent->rotate_omega, &parent->transform_matrix);
+                BrMatrix34TApplyV(&parent_omega, &tv, &pObject->transform_matrix);
+                angle = ((pObject->omega.v[0] - parent_omega.v[0]) * pObject->physics_joint1->hinge_axis.v[0]
+                    + (pObject->omega.v[1] - parent_omega.v[1]) * pObject->physics_joint1->hinge_axis.v[1]
+                    + (pObject->omega.v[2] - parent_omega.v[2]) * pObject->physics_joint1->hinge_axis.v[2])
+                    * pDelta_time;
+                BrMatrix34LPInverse(&inverse, &parent->transform_matrix);
+                BrMatrix34Mul(&relative, &pObject->transform_matrix, &inverse);
+                BrMatrix34Mul(&pObject->actor->t.t.mat, &relative, &parent->actor->t.t.mat);
+                BrMatrix34PreRotate(&pObject->actor->t.t.mat, BrRadianToAngle(angle), &pObject->physics_joint1->hinge_axis);
+                BrVector3Copy(&pObject->rotate_omega, &pObject->omega);
+                BrMatrix34ApplyV(&tv, &pObject->omega, &pObject->transform_matrix);
+                BrMatrix34TApplyV(&pObject->omega, &tv, &pObject->actor->t.t.mat);
+                break;
+            case eJoint_universal:
+                RotateObject(pObject, pDelta_time);
+                break;
+            case eJoint_ball_n_socket:
+                RotateObject(pObject, pDelta_time);
+                break;
+            default:
+                PhysicsError(ePhysicsError_UnknownHingeType, NULL);
+            }
+            BrMatrix34ApplyP(&tv, &pObject->physics_joint1->field_0x08, &pObject->actor->t.t.mat);
+            BrMatrix34ApplyP(&tv2, &pObject->physics_joint1->field_0x14, &parent->actor->t.t.mat);
+            BrVector3Sub(&tv, &tv2, &tv);
+            BrVector3Accumulate(&pObject->actor->t.t.translate.t, &tv);
+        }
+    }
+    for (child = pObject->child; child != NULL; child = child->next) {
+        TranslateAndRotatePartialObject(child, pRoot, pDelta_time);
+    }
+    if (pObject->physics_joint2 != NULL) {
+        *pRoot = pObject;
+    }
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 #ifdef REC2_MATCHING
 #pragma auto_inline(off)
 #endif
 
-// STUB: CARMA2_HW 0x004b7510
-// STUB: CARMA2_SW 0x004b3c30
-// STUB: CARMA2_CHEAT 0x004bd040
+// FUNCTION: CARMA2_HW 0x004b8ee0
+// FUNCTION: CARMA2_SW 0x004b5600
+// FUNCTION: CARMA2_CHEAT 0x004bea10
+void C2_HOOK_FASTCALL TranslateAndRotateJointedObject(tPhysics_object* pObject, br_scalar pDelta_time) {
+    tPhysics_object* root;
+    tPhysics_object* object;
+    tPhysics_object* parent;
+    br_vector3 pos;
+    br_vector3 parent_pos;
+
+    root = NULL;
+    TranslateAndRotatePartialObject(pObject, &root, pDelta_time);
+    if (root != NULL && root->field_0x230 != NULL) {
+        object = root;
+        PositionWorldJointedObject(object, pDelta_time);
+        do {
+            parent = object->field_0x230;
+            BrMatrix34ApplyP(&pos, &object->physics_joint1->field_0x08, &object->actor->t.t.mat);
+            BrMatrix34ApplyP(&parent_pos, &object->physics_joint1->field_0x14, &parent->actor->t.t.mat);
+            BrVector3Sub(&pos, &pos, &parent_pos);
+            BrVector3Accumulate(&object->parent->actor->t.t.translate.t, &pos);
+            object = object->field_0x230;
+        } while (object->field_0x230 != NULL);
+        WriteNewPositions(pObject);
+    }
+}
+
+#if defined(REC2_MATCHING) && defined(_MSC_VER)
+#pragma inline_depth(0)
+#endif
+
+// FUNCTION: CARMA2_HW 0x004b9650
+// FUNCTION: CARMA2_SW 0x004b5d70
+// FUNCTION: CARMA2_CHEAT 0x004bf180
+int C2_HOOK_FASTCALL CountJointForces(tPhysics_object* pObject, tPhysics_object* pParent) {
+    tPhysics_joint* joint;
+    tPhysics_object* child;
+    int count;
+
+    joint = pObject->physics_joint1;
+    pObject->field_0x230 = pParent;
+    pObject->field_0x1e4 = 0;
+    if (joint != NULL && !(pObject->flags & 0x400)) {
+        switch (joint->type) {
+        case eJoint_none:
+            count = 0;
+            break;
+        case eJoint_universal:
+            count = 4;
+            break;
+        case eJoint_ball_n_socket:
+            count = 3;
+            break;
+        case eJoint_quick_hinge:
+            if (pParent->field_0x1e4 == 0) {
+                count = 2;
+                pObject->field_0x1e4 = -1;
+                pParent->field_0x1e4 = -1;
+                break;
+            }
+            joint->type = eJoint_hinge;
+            /* fall through */
+        case eJoint_hinge:
+            count = 5;
+            break;
+        default:
+            PhysicsError(8, "");
+        }
+    } else {
+        count = 0;
+    }
+    if (pObject->physics_joint2 != NULL) {
+        switch (pObject->physics_joint2->type) {
+        case eJoint_universal:
+            count += 4;
+            break;
+        case eJoint_ball_n_socket:
+            count += 3;
+            break;
+        case eJoint_translation:
+            count += 2;
+            break;
+        default:
+            break;
+        }
+    }
+    if (!(pObject->flags & 0x400)) {
+        pParent = pObject;
+    }
+    for (child = pObject->child; child != NULL; child = child->next) {
+        count += CountJointForces(child, pParent);
+    }
+    return count;
+}
+
+#if defined(REC2_MATCHING) && defined(_MSC_VER)
+#pragma inline_depth()
+#endif
+
+// FUNCTION: CARMA2_HW 0x004b7510
+// FUNCTION: CARMA2_SW 0x004b3c30
+// FUNCTION: CARMA2_CHEAT 0x004bd040
 void C2_HOOK_FASTCALL MoveJointedObject(tPhysics_object* pObject, float pDelta_time) {
-    NOT_IMPLEMENTED();
+    tPhysics_joint_force* force_list[40];
+    br_scalar velocities[100];
+    br_scalar amounts[100];
+    tPhysics_workspace* workspace;
+    tPhysics_joint_force* forces;
+    int count;
+    int i;
+
+    count = CountJointForces(pObject, NULL);
+    if (count != 0) {
+        workspace = AllocateObjectWorkspace(count);
+        forces = workspace->forces;
+        count = GetJointForces(pObject, forces);
+        pObject->field_0x218 = workspace;
+        for (i = 0; i < count; i++) {
+            force_list[i] = forces;
+            forces++;
+        }
+        MakeMatrix(workspace->field_0x18, count, force_list, count);
+        MakeJointVelocitiesVector(velocities, force_list, count);
+        RQMatrixSolveWithNegatives(workspace->field_0x18, workspace->field_0x14, velocities, amounts, count);
+        if (pDelta_time != 0.0f) {
+            HierarchyCalcEnergy(pObject);
+            ApplyJointForces(force_list, amounts, count);
+            HierarchyCalcEnergy(pObject);
+            if (pDelta_time > 0.0f) {
+                TranslateAndRotateJointedObject(pObject, pDelta_time);
+            }
+        }
+    } else if (pObject->child != NULL) {
+        TranslateAndRotateJointedObject(pObject, pDelta_time);
+    } else {
+        TranslateObject(pObject, pDelta_time);
+        RotateObject(pObject, pDelta_time);
+    }
 }
 
 #ifdef REC2_MATCHING
@@ -987,7 +1298,20 @@ void C2_HOOK_FASTCALL SetUpForce(br_vector3* pAngular, br_vector3* pLinear, cons
 
 // SetUpHingePartners
 
-// MakeMatrix
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
+// STUB: CARMA2_HW 0x004bf490
+// STUB: CARMA2_SW 0x004bbbb0
+// STUB: CARMA2_CHEAT 0x004c4fc0
+void C2_HOOK_FASTCALL MakeMatrix(br_scalar* pMatrix, int pRows, tPhysics_joint_force** pForces, int pColumns) {
+    NOT_IMPLEMENTED();
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 // FUNCTION: CARMA2_HW 0x004c03f0
 // FUNCTION: CARMA2_SW 0x004bcb20
@@ -1057,7 +1381,73 @@ void C2_HOOK_FASTCALL RotateObjectFirstOrder(tPhysics_object* pObject, br_scalar
     pObject->omega.v[2] = rotated.v[2] / pObject->I.v[2];
 }
 
-// RotateObject
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
+// FUNCTION: CARMA2_HW 0x004c1be0
+// FUNCTION: CARMA2_SW 0x004be310
+// FUNCTION: CARMA2_CHEAT 0x004c7700
+void C2_HOOK_FASTCALL RotateObject(tPhysics_object* pObject, br_scalar pDelta_time) {
+    tFixed_quat orientation;
+    br_matrix34 rotation;
+    br_vector3 axis;
+    br_vector3 momentum;
+    br_vector3 rotated;
+    br_vector3 translation;
+    br_scalar length_squared;
+    br_scalar length;
+    int steps;
+    int i;
+
+    BrVector3Copy(&pObject->rotate_omega, &pObject->omega);
+    length_squared = BrVector3LengthSquared(&pObject->omega) * (pDelta_time * pDelta_time);
+    if (length_squared < 1e-7) {
+        return;
+    }
+    if (length_squared > 0.008f) {
+        steps = (int)sqrt(length_squared * 31.249998f) + 1;
+        pDelta_time /= steps;
+        for (i = 0; i < steps && i < 400; i++) {
+            length = BrVector3Length(&pObject->omega);
+            axis.v[0] = pObject->omega.v[0] / length;
+            axis.v[1] = pObject->omega.v[1] / length;
+            axis.v[2] = pObject->omega.v[2] / length;
+            momentum.v[0] = pObject->omega.v[0] * pObject->I.v[0];
+            momentum.v[1] = pObject->omega.v[1] * pObject->I.v[1];
+            momentum.v[2] = pObject->I.v[2] * pObject->omega.v[2];
+            BrMatrix34Rotate(&rotation, BrRadianToAngle(length * pDelta_time) / 2, &axis);
+            BrMatrix34TApplyV(&rotated, &momentum, &rotation);
+            axis.v[0] = rotated.v[0] / pObject->I.v[0];
+            axis.v[1] = rotated.v[1] / pObject->I.v[1];
+            axis.v[2] = rotated.v[2] / pObject->I.v[2];
+            length = BrVector3Length(&axis);
+            axis.v[0] /= length;
+            axis.v[1] /= length;
+            axis.v[2] /= length;
+            BrMatrix34Rotate(&rotation, BrRadianToAngle(length * pDelta_time), &axis);
+            BrMatrix34PreTranslate(&rotation, -pObject->cmpos.v[0], -pObject->cmpos.v[1], -pObject->cmpos.v[2]);
+            BrMatrix34PostTranslate(&rotation, pObject->cmpos.v[0], pObject->cmpos.v[1], pObject->cmpos.v[2]);
+            BrMatrix34Pre(&pObject->actor->t.t.mat, &rotation);
+            BrMatrix34TApplyV(&rotated, &momentum, &rotation);
+            pObject->omega.v[0] = rotated.v[0] / pObject->I.v[0];
+            pObject->omega.v[1] = rotated.v[1] / pObject->I.v[1];
+            pObject->omega.v[2] = rotated.v[2] / pObject->I.v[2];
+        }
+    } else {
+        RotateObjectFirstOrder(pObject, pDelta_time);
+    }
+    if (gNet_mode != eNet_mode_none) {
+        GetOrientationFromMatrix(&orientation, &pObject->actor->t.t.mat);
+        BrVector3Copy(&translation, &pObject->actor->t.t.translate.t);
+        GetMatrixFromOrientation(&pObject->actor->t.t.mat, &orientation);
+        BrVector3Copy(&pObject->actor->t.t.translate.t, &translation);
+    }
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 void C2_HOOK_FASTCALL TranslateObject(tPhysics_object* pObject, br_scalar pDelta_time) {
     br_vector3 tv;
@@ -1471,7 +1861,20 @@ int C2_HOOK_FASTCALL RQDcmpV(br_scalar* pMatrix, int pDim, br_scalar* pQ) {
 
 // RQMatrixSolveNoNegatives
 
-// RQMatrixSolveWithNegatives
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
+// STUB: CARMA2_HW 0x004c53b0
+// STUB: CARMA2_SW 0x004c1ae0
+// STUB: CARMA2_CHEAT 0x004caed0
+void C2_HOOK_FASTCALL RQMatrixSolveWithNegatives(br_scalar* pR, br_scalar* pQ, br_scalar* pB, br_scalar* pX, int pCount) {
+    NOT_IMPLEMENTED();
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 // FUNCTION: CARMA2_HW 0x004c5b50
 // FUNCTION: CARMA2_SW 0x004c2280
@@ -1518,6 +1921,10 @@ void C2_HOOK_FASTCALL RqBackSub(const br_scalar* pR, const br_scalar* pQ, const 
     }
 }
 
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
 // FUNCTION: CARMA2_HW 0x004c5c70
 // FUNCTION: CARMA2_SW 0x004c23a0
 // FUNCTION: CARMA2_CHEAT 0x004cb790
@@ -1539,6 +1946,10 @@ void C2_HOOK_FASTCALL IncreasePhysicsScratchPointer(int pSize) {
     }
     gPhysics_scratch_ptr = (tU8*)gPhysics_scratch_ptr + pSize;
 }
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 // FUNCTION: CARMA2_HW 0x004c5d00
 // FUNCTION: CARMA2_SW 0x004c2430
