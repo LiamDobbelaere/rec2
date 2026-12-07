@@ -690,6 +690,24 @@ typedef struct {
 
 typedef struct {
     undefined4 field_0x0;
+    br_vector3 field_0x4;
+    br_vector3 field_0x10;
+    br_vector3 field_0x1c;
+    br_vector3 field_0x28;
+    br_vector3 field_0x34;
+    undefined4 field_0x40;
+    undefined4 field_0x44;
+    undefined4 field_0x48;
+    undefined4 field_0x4c;
+    br_matrix34 field_0x50;
+    undefined4 field_0x80;
+    br_bounds3 field_0x84;
+    int field_0x9c;
+    br_matrix34 field_0xa0;
+} tPipe_chunk_shrapnel_shower;
+
+typedef struct {
+    undefined4 field_0x0;
     tU32 uid;
     tU32 time;
     float force;
@@ -862,6 +880,7 @@ typedef enum {
     ePipe_chunk_relink = 25,
     ePipe_chunk_identity = 26,
     ePipe_chunk_split_weld = 27,
+    ePipe_chunk_shrapnel_shower = 30,
     ePipe_chunk_explosion = 31,
     ePipe_chunk_non_car_creation = 32,
     ePipe_chunk_smash_model_change = 33,
@@ -970,6 +989,7 @@ typedef struct tPipe_chunk {
         tPipe_phil_object phil_object;
         tPipe_funk_enable funk_enable;
         tPipe_chunk_shrapnel shrapnel;
+        tPipe_chunk_shrapnel_shower shrapnel_shower;
         tPipe_chunk_remove_faces remove_faces;
         tPipe_chunk_identity identity;
         tPipe_chunk_flame flame;
@@ -3862,7 +3882,7 @@ typedef struct {
     int field_0x40;
     tSmashable_item_spec_trigger trigger;
     int count_levels;
-    undefined4 field_0x4c;
+    int field_0x4c;
     tSmashable_level* levels;
     float field_0x54;
     float field_0x58;
@@ -3874,6 +3894,12 @@ typedef struct {
     void* field_0x70;
     undefined4 field_0x74;
     void* field_0x78;
+    undefined4 field_0x7c;
+    undefined4 field_0x80;
+    br_face* field_0x84;
+    br_face* field_0x88;
+    tU8 field_0x8c;
+    tU8 field_0x8d;
 } tSmashable_item_spec_texture_change;
 
 typedef struct {
@@ -3893,8 +3919,8 @@ typedef struct tSmashable_item_spec {
         tU16 field_0x14; /* FIXME */
     } mode_data;
     tSmashReplace replace;
-    undefined4 field_0x2d4;
-    undefined4 field_0x2d8;
+    br_actor* field_0x2d4;
+    struct tSmashable_item_spec* field_0x2d8;
     undefined field_0x2dc;
     undefined field_0x2dd[3];
 } tSmashable_item_spec;
@@ -4353,7 +4379,7 @@ typedef struct {
     int field_0x3c;
     int field_0x40;
     int field_0x44;
-    int field_0x48;
+    tSmashable_item_spec* field_0x48;
     br_vector3 field_0x4c[4];
     br_vector3 field_0x7c;
 } tQueued_smash;
@@ -5729,6 +5755,7 @@ typedef enum {
     eNet_message_chunk_type_smash = 0x21,
     eNet_message_chunk_type_smash_shraps = 0x22,
     eNet_message_chunk_type_repulse = 0x23,
+    eNet_message_chunk_type_smash_shraps = 0x22,
     eNet_message_chunk_type_semi_detach_bit = 0x24,
     eNet_message_chunk_type_fully_detach_bit = 0x25,
     eNet_message_chunk_type_reattach_bit = 0x26,
