@@ -201,7 +201,7 @@ extern void C2_HOOK_FASTCALL DoCrushing(void);
 
 extern void C2_HOOK_FASTCALL SetCrush(tCar_crush* pCrush, int pCount_vectors, br_vector3* pVectors, br_vector3* pVector1, br_vector3* pVector2, float pScalar, tU32 pValue);
 
-// QueueCarCrush
+extern void C2_HOOK_FASTCALL QueueCarCrush(tCar_spec* pCar_spec, int pCount_points, const br_vector3* pPoints, const br_vector3* pForce, tU32 pValue);
 
 extern void C2_HOOK_FASTCALL SetBitForDetachment(br_actor* pActor, tCar_spec* pCar, float pArg3, int pArg4);
 
