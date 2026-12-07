@@ -150,6 +150,9 @@ br_error C2_HOOK_CDECL _M_br_geometry_v1_buckets_soft_render(br_renderer_state_s
 
 				if (rend.block != NULL) {
                     renderer->state.pstate->dispatch->_renderEnd(renderer->state.pstate, rend.block);
+#if defined(BRENDER_FIX_BUGS) || defined(BRENDER_GLREND) /* glrend relies on these */
+                    rend.block = NULL;
+#endif
                 }
 				if (p->stored != NULL) {
                     renderer->dispatch->_stateRestore((br_renderer*)renderer, p->stored, (br_uint_32)(BR_STATE_PRIMITIVE | BR_STATE_CACHE));
@@ -160,10 +163,32 @@ br_error C2_HOOK_CDECL _M_br_geometry_v1_buckets_soft_render(br_renderer_state_s
 				last_state = p->stored;
 
 				if (r != 0) {
+#if defined(BRENDER_FIX_BUGS) || defined(BRENDER_GLREND)
+                    /* Later primitives of this state would render through a block that failed to begin */
+                    rend.block = NULL;
+#else
                     continue;
+#endif
                 }
 			}
+#if defined(BRENDER_FIX_BUGS) || defined(BRENDER_GLREND)
+            if (rend.block == NULL) {
+                continue;
+            }
+            switch (p->type) {
+            case BRT_POINT:
+                rend.block->render(rend.block, p->v[0]);
+                break;
+            case BRT_LINE:
+                rend.block->render(rend.block, p->v[0], p->v[1]);
+                break;
+            default:
+                rend.block->render(rend.block, p->v[0], p->v[1], p->v[2]);
+                break;
+            }
+#else
 			rend.block->render(rend.block, p->v[0], p->v[1], p->v[2]);
+#endif
 		}
 	}
 	if (rend.block != NULL) {

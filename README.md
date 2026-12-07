@@ -62,6 +62,17 @@ The SDL3 platform renders with the `glrend` BRender driver, which needs desktop 
 - Every single commit should compile and work: this enables `git-bisect` to search for regressions
 - Get the game running on most platforms
 
+## SDL3 platform
+
+The SDL3 platform (`-DREC2_PLATFORM=SDL3`) opens a resizable window and letterboxes the 640x480 screen to 4:3 with black bars.
+Alt+Enter toggles desktop fullscreen. Besides the original switches (`-NOCUTSCENE`, `-ZOMBIE`, `-BLOOD`, `-ALIEN`, `-AFE`), these are accepted, in any case:
+
+| Switch        | Effect                                                                 |
+|---------------|------------------------------------------------------------------------|
+| `-FULLSCREEN` | start in desktop fullscreen (the default is windowed)                  |
+| `-WINDOW`     | start windowed, even when `-FULLSCREEN` is also given                  |
+| `-NOVSYNC`    | swap without waiting for vertical sync (default: adaptive vsync, or vsync) |
+
 ## Target binaries
 
 | Name         | version | Build timestamp     | size (bytes)    | Where to get?                                                                                                                                            |

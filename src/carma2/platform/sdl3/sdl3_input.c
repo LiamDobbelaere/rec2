@@ -445,6 +445,9 @@ void C2_HOOK_FASTCALL PDSetKeyArray(int *pKeys, int pMark) {
     }
     gTime_app_activated = 0;
     keyboard_state = SDL_GetKeyboardState(&num_keys);
+    if (gFullscreen_return_held && !keyboard_state[SDL_SCANCODE_RETURN]) {
+        gFullscreen_return_held = false;
+    }
     for (i = 0; i < 151; i++) {
         int scan_code;
 
@@ -480,7 +483,8 @@ void C2_HOOK_FASTCALL PDSetKeyArray(int *pKeys, int pMark) {
                 break;
             }
         } else {
-            if (keyboard_state[scan_code] ) {
+            /* The Return of Alt+Enter toggled fullscreen: it must not also confirm a menu item */
+            if (keyboard_state[scan_code] && !(scan_code == SDL_SCANCODE_RETURN && gFullscreen_return_held)) {
                 pKeys[i] = pMark;
                 gKeys_pressed = gKeys_pressed << 8 | (i + 1);
             } else if (pKeys[i] == pMark) {

@@ -50,7 +50,6 @@ char gPathNetworkIni[256];
 Uint64 g_PerformanceFrequency;
 static Uint64 gTimer_start;
 SDL_Window *g_SDL_Window;
-SDL_Palette *g_SDL_Palette;
 void *gPDActionReplayBuffer;
 int gPDActionReplayBufferSize;
 int gKeyboardBufferLength;
@@ -63,6 +62,8 @@ float gCursorPos_LastClick_x;
 float gPD_mouse_position_y;
 float gCursorPos_LastClick_y;
 bool gCursorPos_LastClick_Valid;
+static bool gFullscreen;
+static bool gVsync_wanted = true;
 bool gWindow_inactive;
 tU32 gTime_app_activated;
 char gFatalErrorMessage[512];
@@ -111,19 +112,110 @@ static void QueueText(const char* pText) {
     }
 }
 
+bool SDL3GetFullscreen(void) {
+
+    if (g_SDL_Window != NULL) {
+        return (SDL_GetWindowFlags(g_SDL_Window) & SDL_WINDOW_FULLSCREEN) != 0;
+    }
+    return gFullscreen;
+}
+
+/* Desktop fullscreen; before the screen is allocated this only picks the starting mode */
+void SDL3SetFullscreen(bool pFullscreen) {
+
+    gFullscreen = pFullscreen;
+    if (g_SDL_Window != NULL && gScreen != NULL) {
+        SDL_SetWindowFullscreen(g_SDL_Window, pFullscreen);
+    }
+}
+
+bool SDL3GetVsyncWanted(void) {
+    return gVsync_wanted;
+}
+
+/* Adaptive vsync when the driver has it, plain vsync otherwise; applied to the current GL context */
+void SDL3SetVsync(bool pEnabled) {
+
+    gVsync_wanted = pEnabled;
+    if (SDL_GL_GetCurrentContext() == NULL) {
+        return;
+    }
+    if (!pEnabled) {
+        SDL_GL_SetSwapInterval(0);
+    } else if (!SDL_GL_SetSwapInterval(-1)) {
+        SDL_GL_SetSwapInterval(1);
+    }
+}
+
+/* The largest 4:3 area of a pWidth x pHeight window, centred: glrend letterboxes the screen into it */
+static void SDL3GetPresentationRect(int pWidth, int pHeight, float* pX, float* pY, float* pView_width, float* pView_height) {
+
+    if (pWidth * 3 > pHeight * 4) {
+        *pView_height = (float)pHeight;
+        *pView_width = pHeight * 4 / 3.0f;
+    } else {
+        *pView_width = (float)pWidth;
+        *pView_height = pWidth * 3 / 4.0f;
+    }
+    *pX = (pWidth - *pView_width) / 2.0f;
+    *pY = (pHeight - *pView_height) / 2.0f;
+}
+
+/* Maps a window position to the 640x480 screen */
+static void SDL3WindowToScreen(float pX, float pY, float* pScreen_x, float* pScreen_y) {
+    int window_width;
+    int window_height;
+    int pixel_width;
+    int pixel_height;
+    int screen_width;
+    int screen_height;
+    float x;
+    float y;
+    float view_x;
+    float view_y;
+    float view_width;
+    float view_height;
+
+    if (gScreen != NULL) {
+        screen_width = gScreen->width;
+        screen_height = gScreen->height;
+    } else {
+        screen_width = 640;
+        screen_height = 480;
+    }
+    if (!SDL_GetWindowSize(g_SDL_Window, &window_width, &window_height)
+        || !SDL_GetWindowSizeInPixels(g_SDL_Window, &pixel_width, &pixel_height)
+        || window_width <= 0 || window_height <= 0 || pixel_width <= 0 || pixel_height <= 0) {
+        *pScreen_x = pX;
+        *pScreen_y = pY;
+        return;
+    }
+    x = pX * pixel_width / window_width;
+    y = pY * pixel_height / window_height;
+    SDL3GetPresentationRect(pixel_width, pixel_height, &view_x, &view_y, &view_width, &view_height);
+    x = (x - view_x) * screen_width / view_width;
+    y = (y - view_y) * screen_height / view_height;
+    *pScreen_x = SDL_clamp(x, 0.0f, (float)(screen_width - 1));
+    *pScreen_y = SDL_clamp(y, 0.0f, (float)(screen_height - 1));
+}
+
+bool gFullscreen_return_held;
+
 void SDL3ServiceMessages(void) {
     SDL_Event event;
 
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_MOUSE_MOTION) {
-            gPD_mouse_position_x = event.motion.x;
-            gPD_mouse_position_y = event.motion.y;
+            SDL3WindowToScreen(event.motion.x, event.motion.y, &gPD_mouse_position_x, &gPD_mouse_position_y);
+        } else if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_RETURN
+                   && (event.key.mod & SDL_KMOD_ALT) && !event.key.repeat) {
+            SDL3SetFullscreen(!SDL3GetFullscreen());
+            gFullscreen_return_held = true;
         } else if (event.type == SDL_EVENT_QUIT) {
-            SDL_DestroyWindow(g_SDL_Window);
-            g_SDL_Window = NULL;
-            gHWnd = NULL;
+            if (gBr_initialized) {
+                DRBrEnd();
+            }
             PDShutdownSystem();
-            abort();
         } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
             bool pressed = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !gWindow_inactive;
 
@@ -134,8 +226,9 @@ void SDL3ServiceMessages(void) {
             }
             if (pressed && event.button.clicks == 2
                 && (event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT)) {
-                gPD_mouse_position_x = gCursorPos_LastClick_x = event.button.x;
-                gPD_mouse_position_y = gCursorPos_LastClick_y = event.button.y;
+                SDL3WindowToScreen(event.button.x, event.button.y, &gCursorPos_LastClick_x, &gCursorPos_LastClick_y);
+                gPD_mouse_position_x = gCursorPos_LastClick_x;
+                gPD_mouse_position_y = gCursorPos_LastClick_y;
                 gCursorPos_LastClick_Valid = true;
             }
         } else if (event.type == SDL_EVENT_TEXT_INPUT) {
@@ -276,10 +369,6 @@ C2_NORETURN void PDShutdownSystem(void) {
             dr_dprintf("Resizing main window...");
             SDL_SetWindowFullscreen(g_SDL_Window, false);
         }
-        dr_dprintf("Servicing messages...");
-        SDL3ServiceMessages();
-        dr_dprintf("Sending WM_SHOWWINDOW broadcast message...");
-        SDL_ShowWindow(g_SDL_Window);
         if (gIsFatalError) {
             dr_dprintf("Displaying fatal error...");
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Carmageddon Fatal error", gFatalErrorMessage, g_SDL_Window);
@@ -299,9 +388,15 @@ C2_NORETURN void PDShutdownSystem(void) {
 }
 
 void PDLockRealBackScreen(void) {
+    if (gBack_screen != NULL) {
+        BrPixelmapDirectLock(gBack_screen, 1);
+    }
 }
 
 void PDUnlockRealBackScreen(void) {
+    if (gBack_screen != NULL) {
+        BrPixelmapDirectUnlock(gBack_screen);
+    }
 }
 
 int PDGetASCIIFromKey(int pKey) {
@@ -340,21 +435,9 @@ int PDDoWeLeadAnAustereExistance(void) {
 }
 
 void PDSetPaletteEntries(br_pixelmap *pPalette, int pFirst_colour, int pCount) {
-    int i;
-    SDL_Color colours[256];
-    tU32* pixels = pPalette->pixels;
+    br_colour *colours = pPalette->pixels;
 
-    for (i = 0; i < pCount; i++) {
-        tU32 c;
-
-        c = pixels[pFirst_colour + i];
-        colours[i].a = 0;
-        colours[i].r = c >> 16;
-        colours[i].g = c >> 8;
-        colours[i].b = c >> 0;
-    }
-    SDL_SetPaletteColors(g_SDL_Palette, colours, pFirst_colour, pCount);
-    BrPixelmapDoubleBuffer(gScreen, gBack_screen);
+    BrPixelmapPaletteEntrySetMany(gScreen, pFirst_colour, pCount, colours + pFirst_colour);
 }
 
 void PDSetPalette(br_pixelmap *pixelmap) {
@@ -607,7 +690,7 @@ void PDAllocateScreenAndBack(void) {
 
     gNbPixelBits = 16;
     BrDevBeginVar(&gScreen, gRenderer,
-        BRT_WINDOW_FULLSCREEN_B, 1,
+        BRT_WINDOW_FULLSCREEN_B, gFullscreen,
         BRT_WINDOW_HANDLE_H, gHWnd,
         BRT_WIDTH_I32, 640,
         BRT_HEIGHT_I32, 480,
@@ -618,6 +701,8 @@ void PDAllocateScreenAndBack(void) {
     if (gScreen == NULL) {
         BrFailure("Unable to allocate Main Front Screen");
     }
+    /* glrend made its GL context current: apply -NOVSYNC */
+    SDL3SetVsync(gVsync_wanted);
 
     if (SDL_strcmp(gScreen->identifier, "Voodoo Graphics") == 0) {
         dr_dprintf("%s: lock seldom", gScreen->identifier);

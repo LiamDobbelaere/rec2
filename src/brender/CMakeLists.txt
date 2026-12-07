@@ -13,6 +13,10 @@ add_library(BRender::ddi ALIAS brender_ddi)
 target_include_directories(brender_ddi INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(brender_ddi INTERFACE BRender::Headers)
 
+if(REC2_PLATFORM_SDL3)
+    find_package(SDL3 REQUIRED CONFIG)
+endif()
+
 foreach(edition ${REC2_EDITIONS})
     add_library(brender-static${edition} STATIC
         $<TARGET_OBJECTS:c2_platform_brender${edition}>
@@ -205,6 +209,24 @@ foreach(edition ${REC2_EDITIONS})
         core/v1db/v1dbfile.c
         core/v1db/v1dbfile.h
     )
+    if(REC2_PLATFORM_SDL3)
+        target_sources(brender-static${edition} PRIVATE
+            drivers/glrend/backend.c
+            drivers/glrend/devclut.c
+            drivers/glrend/device.c
+            drivers/glrend/devpixmp.c
+            drivers/glrend/driver.c
+            drivers/glrend/match.c
+            drivers/glrend/object.c
+            drivers/glrend/outfcty.c
+            drivers/glrend/plib.c
+            drivers/glrend/pstate.c
+            drivers/glrend/sbuffer.c
+            drivers/glrend/timestmp.c
+        )
+        target_compile_definitions(brender-static${edition} PRIVATE BRENDER_GLREND)
+        target_link_libraries(brender-static${edition} PRIVATE SDL3::SDL3)
+    endif()
     if(MSVC)
         set_property(TARGET brender-static${edition} PROPERTY ARCHIVE_OUTPUT_NAME "libbrender${edition}")
     endif()
@@ -302,6 +324,13 @@ foreach(edition ${REC2_EDITIONS})
     )
     if(REC2_FIX_BUGS)
         target_compile_definitions(brender_softrendr_float${edition} PRIVATE BRENDER_FIX_BUGS)
+    endif()
+    if(REC2_FIX_BUGS)
+        target_compile_definitions(brender_softrendr_float${edition} PRIVATE BRENDER_FIX_BUGS)
+    endif()
+    if(REC2_PLATFORM_SDL3)
+        # glrend needs the bucket renderer to pass points and lines their own vertex count
+        target_compile_definitions(brender_softrendr_float${edition} PRIVATE BRENDER_GLREND)
     endif()
     target_link_libraries(brender-static${edition} PRIVATE brender_softrendr_float${edition})
 
