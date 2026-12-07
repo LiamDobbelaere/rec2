@@ -1854,6 +1854,9 @@ void C2_HOOK_FASTCALL DisposePersonality(tPed_personality* pPersonality) {
 #pragma auto_inline(on)
 #endif
 
+// FUNCTION: CARMA2_HW 0x00407900
+// FUNCTION: CARMA2_SW 0x004078f0
+// FUNCTION: CARMA2_CHEAT 0x004078f0
 inline void C2_HOOK_FASTCALL DisposeAllLoadedPersonalities(void) {
     int i;
 
