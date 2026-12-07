@@ -14,6 +14,7 @@
 
 #include "15-displays.h"
 #include "27-powerup.h"
+#include "24-loadsave.h"
 #include "28-world3.h"
 #include "41-utility.h"
 #include "42-input.h"
@@ -28,6 +29,7 @@
 #include "globvars.h"
 #include "platform.h"
 #include "globvrkm.h"
+#include "joystick.h"
 
 #include "c2_stdio.h"
 
@@ -2111,4 +2113,32 @@ void C2_HOOK_FASTCALL IncreaseJoystickFFB(void) {
 
     sprintf(s, "FFB Gain Set to %d%%", CycleJoystickFFBGain());
     NewTextHeadupSlot(4, 0, 3000, -4, s);
+}
+
+// STUB: CARMA2_HW 0x00511200
+// STUB: CARMA2_SW 0x0050c650
+// STUB: CARMA2_CHEAT 0x00516bf0
+void C2_HOOK_FASTCALL FUN_00511200(void) {
+    NOT_IMPLEMENTED();
+}
+
+// STUB: CARMA2_HW 0x00511210
+// STUB: CARMA2_SW 0x0050c660
+// STUB: CARMA2_CHEAT 0x00516c00
+void C2_HOOK_FASTCALL FUN_00511210(void) {
+    NOT_IMPLEMENTED();
+}
+
+// FUNCTION: CARMA2_HW 0x00511240
+// FUNCTION: CARMA2_SW 0x0050c690
+// FUNCTION: CARMA2_CHEAT 0x00516c30
+void C2_HOOK_FASTCALL ToggleJoystickHeadup(void) {
+
+    if (gINT_0068b8e8) {
+        SaveJoystickPreferences();
+    }
+    FUN_0045c240();
+    if (!gINT_0068b8e8) {
+        LoadJoystickPreferences();
+    }
 }

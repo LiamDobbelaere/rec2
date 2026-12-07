@@ -339,4 +339,10 @@ extern void C2_HOOK_FASTCALL ToggleJoystickDPad(void);
 
 extern void C2_HOOK_FASTCALL IncreaseJoystickFFB(void);
 
+extern void C2_HOOK_FASTCALL FUN_00511200(void);
+
+extern void C2_HOOK_FASTCALL FUN_00511210(void);
+
+extern void C2_HOOK_FASTCALL ToggleJoystickHeadup(void);
+
 #endif // GUARD_11_WORLD1_H
