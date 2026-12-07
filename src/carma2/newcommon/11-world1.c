@@ -20,6 +20,7 @@
 #include "42-input.h"
 #include "49-physics.h"
 #include "53-controls.h"
+#include "joystick.h"
 #include "55-volume.h"
 #include "59-camera.h"
 #include "61-pedestrn-phys.h"
@@ -2160,4 +2161,36 @@ void C2_HOOK_FASTCALL ToggleJoystickHeadup(void) {
     if (!gINT_0068b8e8) {
         LoadJoystickPreferences();
     }
+}
+
+// FUNCTION: CARMA2_HW 0x00511200
+// FUNCTION: CARMA2_SW 0x0050c650
+// FUNCTION: CARMA2_CHEAT 0x00516bf0
+void C2_HOOK_FASTCALL FUN_00511200(void) {
+
+    FUN_0045acf0();
+}
+
+// FUNCTION: CARMA2_HW 0x00511210
+// FUNCTION: CARMA2_SW 0x0050c660
+// FUNCTION: CARMA2_CHEAT 0x00516c00
+void C2_HOOK_FASTCALL FUN_00511210(void) {
+
+    FUN_0045a670();
+}
+
+// FUNCTION: CARMA2_HW 0x00511220
+// FUNCTION: CARMA2_SW 0x0050c670
+// FUNCTION: CARMA2_CHEAT 0x00516c10
+void C2_HOOK_FASTCALL FUN_00511220(void) {
+
+    FUN_0045ae20();
+}
+
+// FUNCTION: CARMA2_HW 0x00511230
+// FUNCTION: CARMA2_SW 0x0050c680
+// FUNCTION: CARMA2_CHEAT 0x00516c20
+void C2_HOOK_FASTCALL FUN_00511230(void) {
+
+    FUN_0045b150();
 }
