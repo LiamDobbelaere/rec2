@@ -23,6 +23,7 @@
 #include "55-volume.h"
 #include "56-aiworld.h"
 #include "60-phil.h"
+#include "70-packfile.h"
 #include "globvars.h"
 #include "globvrkm.h"
 #include "globvrme.h"
@@ -31,6 +32,7 @@
 #include "c2_stdio.h"
 #include "platform.h"
 #include "rec2_macros.h"
+#include <float.h>
 #include <math.h>
 #include <stdarg.h>
 #include <string.h>
@@ -267,6 +269,9 @@ int gRoute_search_attempts;
 #ifdef REC2_CHEAT
 // GLOBAL: CARMA2_CHEAT 0x00698fd0
 char gOppo_path_filename[256];
+
+// GLOBAL: CARMA2_CHEAT 0x00699140
+int gMade_path_filename;
 #endif
 
 // GLOBAL: CARMA2_HW 0x00691778
@@ -320,6 +325,25 @@ tU32 gNext_elastication;
 
 // GLOBAL: CARMA2_CHEAT 0x0069914c
 tU32 gNext_write_during_elastication;
+
+// GLOBAL: CARMA2_CHEAT 0x00699120
+br_actor* gOppo_path_actor;
+
+// GLOBAL: CARMA2_CHEAT 0x00699124
+br_model* gOppo_path_model;
+
+// GLOBAL: CARMA2_CHEAT 0x00699128
+int gMellow_opponents;
+
+// GLOBAL: CARMA2_CHEAT 0x0069913c
+int gOppo_paths_shown;
+
+// GLOBAL: CARMA2_CHEAT 0x00660d38
+const char* gPath_section_type_names[3] = {
+    "General",
+    "Race",
+    "Cheat-only",
+};
 #endif
 
 // FUNCTION: CARMA2_HW 0x004a8160
@@ -2673,28 +2697,362 @@ inline void C2_HOOK_FASTCALL ResetPredominantJobbies(void) {
 }
 
 #ifdef REC2_CHEAT
+// FUNCTION: CARMA2_CHEAT 0x004b0d30
+void C2_HOOK_FASTCALL DeleteSection(tS16 pSection_to_delete) {
+    tS16 section_no;
+    tS16 section_no_index;
+    tS16 node_no;
+    tS16 node_no_index;
+    tS16 found_it;
+
+    for (node_no_index = 0; node_no_index < 2; node_no_index++) {
+        node_no = (tS16)gProgram_state.AI_vehicles.path_sections[pSection_to_delete].node_indices[node_no_index];
+        if (node_no >= 0) {
+            found_it = 0;
+            for (section_no_index = 0; section_no_index < gProgram_state.AI_vehicles.path_nodes[node_no].number_of_sections - 1; section_no_index++) {
+                if ((tS16)gProgram_state.AI_vehicles.path_nodes[node_no].sections[section_no_index] == pSection_to_delete) {
+                    found_it = 1;
+                }
+                if (found_it) {
+                    gProgram_state.AI_vehicles.path_nodes[node_no].sections[section_no_index] = gProgram_state.AI_vehicles.path_nodes[node_no].sections[section_no_index + 1];
+                }
+            }
+            if (gProgram_state.AI_vehicles.path_nodes[node_no].number_of_sections != 0) {
+                gProgram_state.AI_vehicles.path_nodes[node_no].number_of_sections--;
+            }
+        }
+    }
+    for (section_no = pSection_to_delete; section_no < gProgram_state.AI_vehicles.number_of_path_sections - 1; section_no++) {
+        gProgram_state.AI_vehicles.path_sections[section_no] = gProgram_state.AI_vehicles.path_sections[section_no + 1];
+    }
+    gProgram_state.AI_vehicles.number_of_path_sections--;
+    for (node_no = 0; node_no < gProgram_state.AI_vehicles.number_of_path_nodes; node_no++) {
+        for (section_no_index = 0; section_no_index < gProgram_state.AI_vehicles.path_nodes[node_no].number_of_sections; section_no_index++) {
+            if (pSection_to_delete < (tS16)gProgram_state.AI_vehicles.path_nodes[node_no].sections[section_no_index]) {
+                gProgram_state.AI_vehicles.path_nodes[node_no].sections[section_no_index]--;
+            }
+        }
+    }
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b0ea0
+void C2_HOOK_FASTCALL DeleteNode(tS16 pNode_to_delete, int pAnd_sections) {
+    tS16 node_no;
+    tS16 section_no;
+    tS16 section1;
+    tS16 section2;
+    tS16 section_no_index;
+
+    DoNotDprintf("Node to be deleted #%d", pNode_to_delete);
+    if (pAnd_sections) {
+        while (gProgram_state.AI_vehicles.path_nodes[pNode_to_delete].number_of_sections != 0) {
+            DeleteSection((tS16)gProgram_state.AI_vehicles.path_nodes[pNode_to_delete].sections[0]);
+        }
+    } else {
+        if ((tS16)gProgram_state.AI_vehicles.path_sections[(tS16)gProgram_state.AI_vehicles.path_nodes[pNode_to_delete].sections[0]].node_indices[0] == pNode_to_delete) {
+            section1 = (tS16)gProgram_state.AI_vehicles.path_nodes[pNode_to_delete].sections[1];
+            section2 = (tS16)gProgram_state.AI_vehicles.path_nodes[pNode_to_delete].sections[0];
+        } else {
+            section1 = (tS16)gProgram_state.AI_vehicles.path_nodes[pNode_to_delete].sections[0];
+            section2 = (tS16)gProgram_state.AI_vehicles.path_nodes[pNode_to_delete].sections[1];
+        }
+        DoNotDprintf("Section 1#%d(#%d,#%d), section 2#%d(#%d,#%d)",
+            section1,
+            (tS16)gProgram_state.AI_vehicles.path_sections[section1].node_indices[0],
+            (tS16)gProgram_state.AI_vehicles.path_sections[section1].node_indices[1],
+            section2,
+            (tS16)gProgram_state.AI_vehicles.path_sections[section2].node_indices[0],
+            (tS16)gProgram_state.AI_vehicles.path_sections[section2].node_indices[1]);
+        gProgram_state.AI_vehicles.path_sections[section1].min_speed[1] = gProgram_state.AI_vehicles.path_sections[section2].min_speed[1];
+        gProgram_state.AI_vehicles.path_sections[section1].max_speed[1] = gProgram_state.AI_vehicles.path_sections[section2].max_speed[1];
+        node_no = (tS16)gProgram_state.AI_vehicles.path_sections[section2].node_indices[1];
+        gProgram_state.AI_vehicles.path_sections[section1].node_indices[1] = node_no;
+        DoNotDprintf("Section 1's new end node is #%d", node_no);
+        for (section_no_index = 0; section_no_index < gProgram_state.AI_vehicles.path_nodes[node_no].number_of_sections; section_no_index++) {
+            if ((tS16)gProgram_state.AI_vehicles.path_nodes[node_no].sections[section_no_index] == section2) {
+                gProgram_state.AI_vehicles.path_nodes[node_no].sections[section_no_index] = section1;
+            }
+        }
+        gProgram_state.AI_vehicles.path_nodes[pNode_to_delete].number_of_sections = 0;
+        gProgram_state.AI_vehicles.path_sections[section2].node_indices[0] = -1;
+        gProgram_state.AI_vehicles.path_sections[section2].node_indices[1] = -1;
+        DeleteSection(section2);
+    }
+    for (node_no = pNode_to_delete; node_no < gProgram_state.AI_vehicles.number_of_path_nodes - 1; node_no++) {
+        gProgram_state.AI_vehicles.path_nodes[node_no] = gProgram_state.AI_vehicles.path_nodes[node_no + 1];
+    }
+    for (section_no = 0; section_no < gProgram_state.AI_vehicles.number_of_path_sections; section_no++) {
+        if (pNode_to_delete < (tS16)gProgram_state.AI_vehicles.path_sections[section_no].node_indices[0]) {
+            gProgram_state.AI_vehicles.path_sections[section_no].node_indices[0]--;
+        }
+        if (pNode_to_delete < (tS16)gProgram_state.AI_vehicles.path_sections[section_no].node_indices[1]) {
+            gProgram_state.AI_vehicles.path_sections[section_no].node_indices[1]--;
+        }
+    }
+    gProgram_state.AI_vehicles.number_of_path_nodes--;
+}
+
+inline void C2_HOOK_FASTCALL MakeSection(br_uint_16 pFirst_vertex, br_uint_16 pFirst_face, const br_vector3* pStart, const br_vector3* pFinish, br_scalar pWidth, br_material* pMaterial_centre_lt, br_material* pMaterial_centre_dk, br_material* pMaterial_edges_start_lt, br_material* pMaterial_edges_start_dk, br_material* pMaterial_edges_finish_lt, br_material* pMaterial_edges_finish_dk) {
+    int i;
+    br_vector3 offset_v;
+    br_vector3 centre_length_v;
+    br_material* the_material_start_lt;
+    br_material* the_material_start_dk;
+    br_material* the_material_finish_lt;
+    br_material* the_material_finish_dk;
+    br_scalar height;
+
+    CalcNegativeXVector(&offset_v, pStart, pFinish, pWidth);
+    for (i = 0; i < 3; i++) {
+        the_material_start_lt = pMaterial_edges_start_lt;
+        the_material_start_dk = pMaterial_edges_start_dk;
+        the_material_finish_lt = pMaterial_edges_finish_lt;
+        the_material_finish_dk = pMaterial_edges_finish_dk;
+        height = 0.15f;
+        if (i == 1) {
+            BrVector3Negate(&offset_v, &offset_v);
+        } else if (i == 2) {
+            height = 0.3f;
+            BrVector3Set(&offset_v, 0.0f, 0.0f, 0.0f);
+            the_material_finish_lt = pMaterial_centre_lt;
+            the_material_start_lt = the_material_finish_lt;
+            the_material_finish_dk = pMaterial_centre_dk;
+            the_material_start_dk = the_material_finish_dk;
+        }
+        BrVector3Sub(&centre_length_v, pFinish, pStart);
+        BrVector3InvScale(&centre_length_v, &centre_length_v, 2.0f);
+        BrVector3Accumulate(&centre_length_v, pStart);
+
+        MakeVertexAndOffsetIt__opponent(pStart->v[0], pStart->v[1], pStart->v[2], gOppo_path_model, pFirst_vertex + 6 * i + 0, &offset_v);
+        MakeVertexAndOffsetIt__opponent(pStart->v[0], pStart->v[1] + height, pStart->v[2], gOppo_path_model, pFirst_vertex + 6 * i + 1, &offset_v);
+        MakeVertexAndOffsetIt__opponent(centre_length_v.v[0], centre_length_v.v[1] + height, centre_length_v.v[2], gOppo_path_model, pFirst_vertex + 6 * i + 2, &offset_v);
+        MakeVertexAndOffsetIt__opponent(centre_length_v.v[0], centre_length_v.v[1], centre_length_v.v[2], gOppo_path_model, pFirst_vertex + 6 * i + 3, &offset_v);
+        MakeVertexAndOffsetIt__opponent(pFinish->v[0], pFinish->v[1] + height, pFinish->v[2], gOppo_path_model, pFirst_vertex + 6 * i + 4, &offset_v);
+        MakeVertexAndOffsetIt__opponent(pFinish->v[0], pFinish->v[1], pFinish->v[2], gOppo_path_model, pFirst_vertex + 6 * i + 5, &offset_v);
+
+        MakeFaceAndTextureIt__opponent(gOppo_path_model, pFirst_face + 4 * i + 0, pFirst_vertex + 6 * i + 0, pFirst_vertex + 6 * i + 1, pFirst_vertex + 6 * i + 2, the_material_start_lt);
+        MakeFaceAndTextureIt__opponent(gOppo_path_model, pFirst_face + 4 * i + 1, pFirst_vertex + 6 * i + 0, pFirst_vertex + 6 * i + 2, pFirst_vertex + 6 * i + 3, the_material_start_dk);
+        MakeFaceAndTextureIt__opponent(gOppo_path_model, pFirst_face + 4 * i + 2, pFirst_vertex + 6 * i + 3, pFirst_vertex + 6 * i + 2, pFirst_vertex + 6 * i + 4, the_material_finish_lt);
+        MakeFaceAndTextureIt__opponent(gOppo_path_model, pFirst_face + 4 * i + 3, pFirst_vertex + 6 * i + 3, pFirst_vertex + 6 * i + 4, pFirst_vertex + 6 * i + 5, the_material_finish_dk);
+    }
+}
+
+inline void C2_HOOK_FASTCALL CalcNumberOfFacesAndVerticesForOppoPathModel(br_uint_16* pFace_index_ptr, br_uint_16* pVertex_index_ptr) {
+
+    *pFace_index_ptr = gProgram_state.AI_vehicles.number_of_cops * 12 + gProgram_state.AI_vehicles.number_of_path_sections * 12;
+    *pVertex_index_ptr = gProgram_state.AI_vehicles.number_of_path_sections * 18 + gProgram_state.AI_vehicles.number_of_cops * 8;
+}
+
+inline void C2_HOOK_FASTCALL CopyVertex__opponent(br_vertex* pDest_vertex, const br_vertex* pSrc_vertex) {
+
+    BrVector3Copy(&pDest_vertex->p, &pSrc_vertex->p);
+    pDest_vertex->map.v[0] = pSrc_vertex->map.v[0];
+    pDest_vertex->map.v[1] = pSrc_vertex->map.v[1];
+    pDest_vertex->index = pSrc_vertex->index;
+    pDest_vertex->red = pSrc_vertex->red;
+    pDest_vertex->grn = pSrc_vertex->grn;
+    pDest_vertex->blu = pSrc_vertex->blu;
+}
+
+inline void C2_HOOK_FASTCALL CopyFace__opponent(br_face* pDest_face, const br_face* pSrc_face) {
+
+    pDest_face->vertices[0] = pSrc_face->vertices[0];
+    pDest_face->vertices[1] = pSrc_face->vertices[1];
+    pDest_face->vertices[2] = pSrc_face->vertices[2];
+    pDest_face->material = pSrc_face->material;
+    pDest_face->smoothing = pSrc_face->smoothing;
+    pDest_face->flags = pSrc_face->flags;
+}
+
+inline void C2_HOOK_FASTCALL ReallocModelFacesAndVertices__opponent(br_model* pModel, int pNum_faces, int pNum_vertices) {
+    br_vertex* new_vertices;
+    br_face* new_faces;
+    int i;
+
+    new_vertices = BrResAllocate(pModel, pNum_vertices * sizeof(br_vertex), BR_MEMORY_VERTICES);
+    BrBlockFill(new_vertices, 0, pNum_vertices * sizeof(br_vertex) / sizeof(br_uint_32));
+    if (pModel->nvertices != 0) {
+        for (i = 0; i < (pModel->nvertices < pNum_vertices ? pModel->nvertices : pNum_vertices); i++) {
+            CopyVertex__opponent(&new_vertices[i], &pModel->vertices[i]);
+        }
+        BrResRemove(pModel->vertices);
+        BrResFree(pModel->vertices);
+    }
+    pModel->vertices = new_vertices;
+    pModel->nvertices = pNum_vertices;
+
+    new_faces = BrResAllocate(pModel, pNum_faces * sizeof(br_face), BR_MEMORY_FACES);
+    BrBlockFill(new_faces, 0, pNum_faces * sizeof(br_face) / sizeof(br_uint_32));
+    if (pModel->nfaces != 0) {
+        for (i = 0; i < (pModel->nfaces < pNum_faces ? pModel->nfaces : pNum_faces); i++) {
+            CopyFace__opponent(&new_faces[i], &pModel->faces[i]);
+        }
+        BrResRemove(pModel->faces);
+        BrResFree(pModel->faces);
+    }
+    pModel->faces = new_faces;
+    pModel->nfaces = pNum_faces;
+}
+
 #ifdef REC2_MATCHING
 #pragma auto_inline(off)
 #endif
 
-// STUB: CARMA2_CHEAT 0x004b0d30
-void C2_HOOK_FASTCALL DeleteSection(tS16 pSection_to_delete) {
-    NOT_IMPLEMENTED();
-}
-
-// STUB: CARMA2_CHEAT 0x004b0ea0
-void C2_HOOK_FASTCALL DeleteNode(tS16 pNode_to_delete, int pAnd_sections) {
-    NOT_IMPLEMENTED();
-}
-
-// STUB: CARMA2_CHEAT 0x004b10c0
+// FUNCTION: CARMA2_CHEAT 0x004b10c0
 void C2_HOOK_FASTCALL RebuildOppoPathModel(void) {
-    NOT_IMPLEMENTED();
+    // GLOBAL: CARMA2_CHEAT 0x00699168
+    static int nvertices_last_time;
+    // GLOBAL: CARMA2_CHEAT 0x0069916c
+    static int nfaces_last_time;
+    int i;
+    br_uint_16 nfaces;
+    br_uint_16 nvertices;
+    br_uint_16 first_face;
+    br_uint_16 first_vertex;
+    br_material* centre_mat_lt;
+    br_material* centre_mat_dk;
+    br_material* edge_mat_start_lt;
+    br_material* edge_mat_start_dk;
+    br_material* edge_mat_finish_lt;
+    br_material* edge_mat_finish_dk;
+
+    if (gProgram_state.AI_vehicles.number_of_path_nodes < 2) {
+        if (gOppo_path_model != NULL) {
+            BrModelRemove(gOppo_path_model);
+            BrModelFree(gOppo_path_model);
+            gOppo_path_model = NULL;
+        }
+        if (gOppo_path_actor != NULL) {
+            gOppo_path_actor->type = BR_ACTOR_NONE;
+            gOppo_path_actor->render_style = BR_RSTYLE_NONE;
+        }
+    } else {
+        if (gOppo_path_actor == NULL) {
+            gOppo_path_actor = BrActorAllocate(BR_ACTOR_MODEL, NULL);
+            BrActorAdd(gNon_track_actor, gOppo_path_actor);
+        }
+        if (gOppo_path_model == NULL) {
+            gOppo_path_actor->model = BrModelAllocate("OppoPathModel", 3, 1);
+            gOppo_path_model = gOppo_path_actor->model;
+            gOppo_path_model->flags |= BR_MODF_DONT_WELD | BR_MODF_KEEP_ORIGINAL | BR_MODF_GENERATE_TAGS;
+            BrModelAdd(gOppo_path_model);
+        }
+        gOppo_path_actor->model = gOppo_path_model;
+        gOppo_path_actor->type = BR_ACTOR_MODEL;
+        gOppo_path_actor->render_style = BR_RSTYLE_FACES;
+        CalcNumberOfFacesAndVerticesForOppoPathModel(&nfaces, &nvertices);
+        if (nvertices_last_time < nvertices || nfaces_last_time < nfaces) {
+            ReallocModelFacesAndVertices__opponent(gOppo_path_model, nfaces, nvertices);
+            nvertices_last_time = nvertices;
+            nfaces_last_time = nfaces;
+        } else {
+            gOppo_path_model->nvertices = nvertices;
+            gOppo_path_model->nfaces = nfaces;
+        }
+        for (i = 0; i < gProgram_state.AI_vehicles.number_of_path_sections; i++) {
+            centre_mat_lt = gMat_lt_grn;
+            centre_mat_dk = gMat_dk_grn;
+            edge_mat_start_lt = gMat_lt_grn;
+            edge_mat_start_dk = gMat_dk_grn;
+            edge_mat_finish_lt = gMat_lt_grn;
+            edge_mat_finish_dk = gMat_dk_grn;
+            if (gProgram_state.AI_vehicles.path_sections[i].type == 1) {
+                centre_mat_lt = gMat_lt_red;
+                centre_mat_dk = gMat_dk_red;
+            } else if (gProgram_state.AI_vehicles.path_sections[i].type == 2) {
+                centre_mat_lt = gMat_lt_blu;
+                centre_mat_dk = gMat_dk_blu;
+            }
+            if (gProgram_state.AI_vehicles.path_sections[i].one_way) {
+                centre_mat_lt = gMat_lt_yel;
+            }
+            if (gProgram_state.AI_vehicles.path_sections[i].min_speed[0] != 0 || gProgram_state.AI_vehicles.path_sections[i].max_speed[0] != 255) {
+                edge_mat_start_lt = gMat_lt_turq;
+                edge_mat_start_dk = gMat_dk_turq;
+            }
+            if (gProgram_state.AI_vehicles.path_sections[i].min_speed[1] != 0 || gProgram_state.AI_vehicles.path_sections[i].max_speed[1] != 255) {
+                edge_mat_finish_lt = gMat_lt_turq;
+                edge_mat_finish_dk = gMat_dk_turq;
+            }
+            if (gAlready_elasticating && i == gMobile_section) {
+                BrVector3Copy(&gProgram_state.AI_vehicles.path_nodes[(tS16)gProgram_state.AI_vehicles.path_sections[i].node_indices[1]].pos, &gPlayer_car_master_actor->t.t.translate.t);
+            }
+            MakeSection(18 * i, 12 * i,
+                &gProgram_state.AI_vehicles.path_nodes[(tS16)gProgram_state.AI_vehicles.path_sections[i].node_indices[0]].pos,
+                &gProgram_state.AI_vehicles.path_nodes[(tS16)gProgram_state.AI_vehicles.path_sections[i].node_indices[1]].pos,
+                gProgram_state.AI_vehicles.path_sections[i].width,
+                centre_mat_lt, centre_mat_dk,
+                edge_mat_start_lt, edge_mat_start_dk,
+                edge_mat_finish_lt, edge_mat_finish_dk);
+        }
+        first_face = 12 * gProgram_state.AI_vehicles.number_of_path_sections;
+        first_vertex = 18 * gProgram_state.AI_vehicles.number_of_path_sections;
+        for (i = 0; i < gProgram_state.AI_vehicles.number_of_cops; i++) {
+            MakeCube(first_vertex + 8 * i, first_face + 12 * i, &gProgram_state.AI_vehicles.cop_start_points[i], gMat_lt_turq, gMat_lt_turq, gMat_dk_turq);
+        }
+        BrModelUpdate(gOppo_path_model, BR_MODU_ALL);
+    }
 }
 
 #ifdef REC2_MATCHING
 #pragma auto_inline(on)
 #endif
+
+// FUNCTION: CARMA2_CHEAT 0x004b1830
+void C2_HOOK_FASTCALL MakeVertexAndOffsetIt__opponent(br_scalar pX, br_scalar pY, br_scalar pZ, br_model* pModel, int pVertex_num, const br_vector3* pOffset) {
+
+    BrVector3Set(&pModel->vertices[pVertex_num].p, pX, pY, pZ);
+    BrVector3Accumulate(&pModel->vertices[pVertex_num].p, pOffset);
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b1890
+void C2_HOOK_FASTCALL MakeFaceAndTextureIt__opponent(br_model* pModel, int pFace_num, br_uint_16 pV0, br_uint_16 pV1, br_uint_16 pV2, br_material* pMaterial) {
+
+    pModel->faces[pFace_num].vertices[0] = pV0;
+    pModel->faces[pFace_num].vertices[1] = pV1;
+    pModel->faces[pFace_num].vertices[2] = pV2;
+    pModel->faces[pFace_num].smoothing = 0xffff;
+    pModel->faces[pFace_num].material = pMaterial;
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b18e0
+void C2_HOOK_FASTCALL MakeCube(br_uint_16 pFirst_vertex, br_uint_16 pFirst_face, const br_vector3* pPoint, br_material* pMaterial_1, br_material* pMaterial_2, br_material* pMaterial_3) {
+    br_vector3 offset_v;
+    br_vector3 point;
+
+    BrVector3Copy(&point, pPoint);
+    point.v[1] += 0.15f;
+
+    BrVector3Set(&offset_v, 0.1f, 0.1f, 0.1f);
+    MakeVertexAndOffsetIt__opponent(point.v[0], point.v[1], point.v[2], gOppo_path_model, pFirst_vertex + 0, &offset_v);
+    BrVector3Set(&offset_v, 0.1f, -0.1f, 0.1f);
+    MakeVertexAndOffsetIt__opponent(point.v[0], point.v[1], point.v[2], gOppo_path_model, pFirst_vertex + 1, &offset_v);
+    BrVector3Set(&offset_v, -0.1f, -0.1f, 0.1f);
+    MakeVertexAndOffsetIt__opponent(point.v[0], point.v[1], point.v[2], gOppo_path_model, pFirst_vertex + 2, &offset_v);
+    BrVector3Set(&offset_v, -0.1f, 0.1f, 0.1f);
+    MakeVertexAndOffsetIt__opponent(point.v[0], point.v[1], point.v[2], gOppo_path_model, pFirst_vertex + 3, &offset_v);
+    BrVector3Set(&offset_v, 0.1f, 0.1f, -0.1f);
+    MakeVertexAndOffsetIt__opponent(point.v[0], point.v[1], point.v[2], gOppo_path_model, pFirst_vertex + 4, &offset_v);
+    BrVector3Set(&offset_v, 0.1f, -0.1f, -0.1f);
+    MakeVertexAndOffsetIt__opponent(point.v[0], point.v[1], point.v[2], gOppo_path_model, pFirst_vertex + 5, &offset_v);
+    BrVector3Set(&offset_v, -0.1f, -0.1f, -0.1f);
+    MakeVertexAndOffsetIt__opponent(point.v[0], point.v[1], point.v[2], gOppo_path_model, pFirst_vertex + 6, &offset_v);
+    BrVector3Set(&offset_v, -0.1f, 0.1f, -0.1f);
+    MakeVertexAndOffsetIt__opponent(point.v[0], point.v[1], point.v[2], gOppo_path_model, pFirst_vertex + 7, &offset_v);
+
+    MakeFaceAndTextureIt__opponent(gOppo_path_model, pFirst_face + 0, pFirst_vertex + 3, pFirst_vertex + 2, pFirst_vertex + 1, pMaterial_1);
+    MakeFaceAndTextureIt__opponent(gOppo_path_model, pFirst_face + 1, pFirst_vertex + 0, pFirst_vertex + 3, pFirst_vertex + 1, pMaterial_1);
+    MakeFaceAndTextureIt__opponent(gOppo_path_model, pFirst_face + 2, pFirst_vertex + 1, pFirst_vertex + 5, pFirst_vertex + 4, pMaterial_2);
+    MakeFaceAndTextureIt__opponent(gOppo_path_model, pFirst_face + 3, pFirst_vertex + 1, pFirst_vertex + 4, pFirst_vertex + 0, pMaterial_2);
+    MakeFaceAndTextureIt__opponent(gOppo_path_model, pFirst_face + 4, pFirst_vertex + 0, pFirst_vertex + 4, pFirst_vertex + 3, pMaterial_3);
+    MakeFaceAndTextureIt__opponent(gOppo_path_model, pFirst_face + 5, pFirst_vertex + 3, pFirst_vertex + 4, pFirst_vertex + 7, pMaterial_3);
+    MakeFaceAndTextureIt__opponent(gOppo_path_model, pFirst_face + 6, pFirst_vertex + 4, pFirst_vertex + 5, pFirst_vertex + 7, pMaterial_1);
+    MakeFaceAndTextureIt__opponent(gOppo_path_model, pFirst_face + 7, pFirst_vertex + 5, pFirst_vertex + 6, pFirst_vertex + 7, pMaterial_1);
+    MakeFaceAndTextureIt__opponent(gOppo_path_model, pFirst_face + 8, pFirst_vertex + 2, pFirst_vertex + 7, pFirst_vertex + 6, pMaterial_2);
+    MakeFaceAndTextureIt__opponent(gOppo_path_model, pFirst_face + 9, pFirst_vertex + 2, pFirst_vertex + 3, pFirst_vertex + 7, pMaterial_2);
+    MakeFaceAndTextureIt__opponent(gOppo_path_model, pFirst_face + 10, pFirst_vertex + 1, pFirst_vertex + 2, pFirst_vertex + 6, pMaterial_3);
+    MakeFaceAndTextureIt__opponent(gOppo_path_model, pFirst_face + 11, pFirst_vertex + 1, pFirst_vertex + 6, pFirst_vertex + 5, pMaterial_3);
+}
 
 inline void C2_HOOK_FASTCALL DeleteOrphanNodes(void) {
     tS16 node_no;
@@ -2706,23 +3064,199 @@ inline void C2_HOOK_FASTCALL DeleteOrphanNodes(void) {
     }
 }
 
-#ifdef REC2_MATCHING
-#pragma auto_inline(off)
-#endif
-
-// STUB: CARMA2_CHEAT 0x004b1ec0
+// FUNCTION: CARMA2_CHEAT 0x004b1ec0
 int C2_HOOK_FASTCALL ConsistencyCheck(void) {
-    NOT_IMPLEMENTED();
-}
+    tS16 node_no;
+    tS16 section_no;
+    tS16 start_node;
+    tS16 finish_node;
+    tS16 section_no_index;
+    tS16 section_no_index1;
+    int found_how_many;
+    int failed;
+    tU8* nodes_referenced_by_sections_array;
+    tU8* sections_referenced_by_nodes_array;
 
-// STUB: CARMA2_CHEAT 0x004b2310
-void C2_HOOK_FASTCALL WriteOutOppoPaths(void) {
-    NOT_IMPLEMENTED();
-}
-
-#ifdef REC2_MATCHING
-#pragma auto_inline(on)
+    failed = 0;
+#ifdef REC2_FIX_BUGS
+    nodes_referenced_by_sections_array = NULL;
+    sections_referenced_by_nodes_array = NULL;
 #endif
+    if (gProgram_state.AI_vehicles.number_of_path_nodes != 0) {
+        nodes_referenced_by_sections_array = BrMemAllocate(gProgram_state.AI_vehicles.number_of_path_nodes, kMem_nodes_array);
+        memset(nodes_referenced_by_sections_array, 0, gProgram_state.AI_vehicles.number_of_path_nodes);
+    }
+    if (gProgram_state.AI_vehicles.number_of_path_sections != 0) {
+        sections_referenced_by_nodes_array = BrMemAllocate(gProgram_state.AI_vehicles.number_of_path_sections, kMem_sections_array);
+        memset(sections_referenced_by_nodes_array, 0, gProgram_state.AI_vehicles.number_of_path_sections);
+    }
+    for (section_no = 0; section_no < gProgram_state.AI_vehicles.number_of_path_sections; section_no++) {
+        start_node = (tS16)gProgram_state.AI_vehicles.path_sections[section_no].node_indices[0];
+        finish_node = (tS16)gProgram_state.AI_vehicles.path_sections[section_no].node_indices[1];
+        if (start_node == finish_node) {
+            DoNotDprintf("CONSISTENCY FAILURE: Section #%d has both ends attached to same node!", section_no);
+            failed = 1;
+        }
+        if (start_node < 0 || start_node > gProgram_state.AI_vehicles.number_of_path_nodes - 1) {
+            DoNotDprintf("CONSISTENCY FAILURE: Section #%d references invalid node (#%d) - should be in range 0..%d",
+                section_no, start_node, gProgram_state.AI_vehicles.number_of_path_nodes - 1);
+            failed = 1;
+        } else {
+            nodes_referenced_by_sections_array[start_node] = 1;
+            nodes_referenced_by_sections_array[finish_node] = 1;
+            found_how_many = 0;
+            for (section_no_index = 0; section_no_index < gProgram_state.AI_vehicles.path_nodes[start_node].number_of_sections; section_no_index++) {
+                if ((tS16)gProgram_state.AI_vehicles.path_nodes[start_node].sections[section_no_index] == section_no) {
+                    found_how_many++;
+                }
+            }
+            if (found_how_many == 0) {
+                DoNotDprintf("CONSISTENCY FAILURE: Section #%d references node #%d but not vice-versa",
+                    section_no, start_node);
+                failed = 1;
+            }
+        }
+        if (finish_node < 0 || finish_node > gProgram_state.AI_vehicles.number_of_path_nodes - 1) {
+            DoNotDprintf("CONSISTENCY FAILURE: Section #%d references invalid node (#%d) - should be in range 0..%d",
+                section_no, finish_node, gProgram_state.AI_vehicles.number_of_path_nodes - 1);
+            failed = 1;
+        } else {
+            found_how_many = 0;
+            for (section_no_index = 0; section_no_index < gProgram_state.AI_vehicles.path_nodes[finish_node].number_of_sections; section_no_index++) {
+                if ((tS16)gProgram_state.AI_vehicles.path_nodes[finish_node].sections[section_no_index] == section_no) {
+                    found_how_many++;
+                }
+            }
+            if (found_how_many == 0) {
+                DoNotDprintf("CONSISTENCY FAILURE: Section #%d references node #%d but not vice-versa",
+                    section_no, finish_node);
+                failed = 1;
+            }
+        }
+    }
+    for (node_no = 0; node_no < gProgram_state.AI_vehicles.number_of_path_nodes; node_no++) {
+        for (section_no_index = 0; section_no_index < gProgram_state.AI_vehicles.path_nodes[node_no].number_of_sections; section_no_index++) {
+            section_no = (tS16)gProgram_state.AI_vehicles.path_nodes[node_no].sections[section_no_index];
+            if (section_no < 0 || section_no > gProgram_state.AI_vehicles.number_of_path_sections - 1) {
+                DoNotDprintf("CONSISTENCY FAILURE: Node #%d references invalid section (#%d) - should be in range 0..%d",
+                    node_no, section_no, gProgram_state.AI_vehicles.number_of_path_sections - 1);
+                failed = 1;
+            } else {
+                sections_referenced_by_nodes_array[section_no] = 1;
+                if ((tS16)gProgram_state.AI_vehicles.path_sections[section_no].node_indices[0] != node_no
+                    && (tS16)gProgram_state.AI_vehicles.path_sections[section_no].node_indices[1] != node_no) {
+                    DoNotDprintf("CONSISTENCY FAILURE: Node #%d references section #%d but not vice-versa",
+                        node_no, section_no);
+                    failed = 1;
+                }
+            }
+            found_how_many = 0;
+            for (section_no_index1 = section_no_index; section_no_index1 < gProgram_state.AI_vehicles.path_nodes[node_no].number_of_sections; section_no_index1++) {
+                found_how_many += ((tS16)gProgram_state.AI_vehicles.path_nodes[node_no].sections[section_no_index1] == section_no);
+            }
+            if (found_how_many > 1) {
+                DoNotDprintf("CONSISTENCY FAILURE: Node #%d references section #%d multiple times",
+                    node_no, section_no);
+                failed = 1;
+            }
+        }
+    }
+    for (section_no = 0; section_no < gProgram_state.AI_vehicles.number_of_path_sections; section_no++) {
+        if (!sections_referenced_by_nodes_array[section_no]) {
+            DoNotDprintf("CONSISTENCY FAILURE: Section #%d not referenced by any nodes", section_no);
+            failed = 1;
+        }
+    }
+    for (node_no = 0; node_no < gProgram_state.AI_vehicles.number_of_path_nodes; node_no++) {
+        if (!nodes_referenced_by_sections_array[node_no]) {
+            DoNotDprintf("CONSISTENCY FAILURE: Node #%d not referenced by any sections", node_no);
+            failed = 1;
+        }
+    }
+    if (gProgram_state.AI_vehicles.number_of_path_nodes != 0) {
+        BrMemFree(nodes_referenced_by_sections_array);
+    }
+    if (gProgram_state.AI_vehicles.number_of_path_sections != 0) {
+        BrMemFree(sections_referenced_by_nodes_array);
+    }
+    if (failed) {
+        DoNotDprintf("CONSISTENCY FAILURE INFORMATION: Allegedly %d sections and %d nodes",
+            gProgram_state.AI_vehicles.number_of_path_sections,
+            gProgram_state.AI_vehicles.number_of_path_nodes);
+        DoNotDprintf("^^^ CONSISTENCY FAILURE ^^^");
+        PDEnterDebugger("OPPONENT PATH CONSISTENCY FAILURE - refer to DIAGNOST.TXT");
+        return 0;
+    }
+    return 1;
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b2310
+void C2_HOOK_FASTCALL WriteOutOppoPaths(void) {
+    char the_path[256];
+    char str[13];
+    FILE* f;
+    int i;
+
+    if (!gMade_path_filename) {
+        i = 0;
+#ifdef REC2_MATCHING
+        sprintf(str, "OPATH%0.3d.TXT", i);
+#else
+        sprintf(str, "OPATH%03d.TXT", i);
+#endif
+        PathCat(the_path, gApplication_path, str);
+        f = DRfopen(the_path, "r+");
+        while (f != NULL) {
+            PFfclose(f);
+            i++;
+#ifdef REC2_MATCHING
+            sprintf(str, "OPATH%0.3d.TXT", i);
+#else
+            sprintf(str, "OPATH%03d.TXT", i);
+#endif
+            PathCat(the_path, gApplication_path, str);
+            f = DRfopen(the_path, "r+");
+        }
+        strcpy(gOppo_path_filename, the_path);
+        gMade_path_filename = 1;
+    }
+    f = DRfopen(gOppo_path_filename, "wt");
+    fprintf(f, "%s\n", "START OF OPPONENT PATHS");
+    fprintf(f, "\n%-3d                             // Number of path nodes\n",
+        gProgram_state.AI_vehicles.number_of_path_nodes);
+    for (i = 0; i < gProgram_state.AI_vehicles.number_of_path_nodes; i++) {
+        fprintf(f, "%9.3f,%9.3f,%9.3f   // Node #%d\n",
+            gProgram_state.AI_vehicles.path_nodes[i].pos.v[0],
+            gProgram_state.AI_vehicles.path_nodes[i].pos.v[1],
+            gProgram_state.AI_vehicles.path_nodes[i].pos.v[2],
+            i);
+    }
+    fprintf(f, "\n%-3d                                           // Number of path sections\n",
+        gProgram_state.AI_vehicles.number_of_path_sections);
+    for (i = 0; i < gProgram_state.AI_vehicles.number_of_path_sections; i++) {
+        fprintf(f, "%4d,%4d,%4d,%4d,%4d,%4d,%7.1f,%5d   // Section #%d\n",
+            (tS16)gProgram_state.AI_vehicles.path_sections[i].node_indices[0],
+            (tS16)gProgram_state.AI_vehicles.path_sections[i].node_indices[1],
+            gProgram_state.AI_vehicles.path_sections[i].min_speed[0],
+            gProgram_state.AI_vehicles.path_sections[i].max_speed[0],
+            gProgram_state.AI_vehicles.path_sections[i].min_speed[1],
+            gProgram_state.AI_vehicles.path_sections[i].max_speed[1],
+            gProgram_state.AI_vehicles.path_sections[i].width,
+            gProgram_state.AI_vehicles.path_sections[i].one_way ? (gProgram_state.AI_vehicles.path_sections[i].type + 1000) : gProgram_state.AI_vehicles.path_sections[i].type,
+            i);
+    }
+    fprintf(f, "\n%-2d                                                            // Number of cop start points\n",
+        gProgram_state.AI_vehicles.number_of_cops);
+    for (i = 0; i < gProgram_state.AI_vehicles.number_of_cops; i++) {
+        fprintf(f, "%9.3f,%9.3f,%9.3f,%9.3f,%9.3f,%9.3f   // Cop start point #%d\n",
+            gProgram_state.AI_vehicles.cop_start_points[i].v[0],
+            gProgram_state.AI_vehicles.cop_start_points[i].v[1],
+            gProgram_state.AI_vehicles.cop_start_points[i].v[2],
+            0.f, 0.f, 0.f, i);
+    }
+    fprintf(f, "\n%s\n", "END OF OPPONENT PATHS");
+    PFfclose(f);
+}
 
 inline void C2_HOOK_FASTCALL TrackElasticateyPath(void) {
 
@@ -2733,6 +3267,945 @@ inline void C2_HOOK_FASTCALL TrackElasticateyPath(void) {
         if (gNext_write_during_elastication < gTime_stamp_for_this_munging) {
             gNext_write_during_elastication = gTime_stamp_for_this_munging + 10000;
             WriteOutOppoPaths();
+        }
+    }
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b0a40
+void C2_HOOK_FASTCALL ToggleOpponentProcessing(void) {
+    int i;
+
+    gProcessing_opponents = !gProcessing_opponents;
+    if (gProcessing_opponents) {
+        for (i = 0; i < gProgram_state.AI_vehicles.number_of_opponents; i++) {
+            ObjectiveComplete(&gProgram_state.AI_vehicles.opponents[i]);
+        }
+        for (i = 0; i < gProgram_state.AI_vehicles.number_of_cops; i++) {
+            ObjectiveComplete(&gProgram_state.AI_vehicles.cops[i]);
+        }
+        NewTextHeadupSlot(4, 0, 2000, -1, "OPPONENTS SWITCHED ON");
+    } else {
+        for (i = 0; i < gProgram_state.AI_vehicles.number_of_opponents; i++) {
+            gProgram_state.AI_vehicles.opponents[i].physics_me = 0;
+        }
+        for (i = 0; i < gProgram_state.AI_vehicles.number_of_cops; i++) {
+            gProgram_state.AI_vehicles.cops[i].physics_me = 0;
+        }
+        gActive_car_list_rebuild_required = 1;
+        RebuildActiveCarList();
+        NewTextHeadupSlot(4, 0, 2000, -1, "OPPONENTS SWITCHED OFF");
+    }
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b0bd0
+void C2_HOOK_FASTCALL ToggleMellowOpponents(void) {
+    int i;
+
+    gMellow_opponents = !gMellow_opponents;
+    if (gMellow_opponents) {
+        NewTextHeadupSlot(4, 0, 3000, -1, "Opponents all nice and fluffy");
+        for (i = 0; i < gProgram_state.AI_vehicles.number_of_opponents; i++) {
+            ObjectiveComplete(&gProgram_state.AI_vehicles.opponents[i]);
+        }
+    } else {
+        NewTextHeadupSlot(4, 0, 3000, -1, "Opponents hostile again");
+    }
+}
+
+static void C2_HOOK_FASTCALL ShowOppoPaths(void) {
+    char str[256];
+
+    if (gOppo_paths_shown) {
+        RebuildOppoPathModel();
+        sprintf(str, "Total %d nodes, %d sections",
+            gProgram_state.AI_vehicles.number_of_path_nodes,
+            gProgram_state.AI_vehicles.number_of_path_sections);
+        NewTextHeadupSlot(4, 0, 3000, -1, str);
+    } else {
+        if (gOppo_path_actor != NULL) {
+            gOppo_path_actor->render_style = BR_RSTYLE_NONE;
+        }
+    }
+    if (ConsistencyCheck()) {
+        WriteOutOppoPaths();
+    }
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b2570
+void C2_HOOK_FASTCALL HideOppoPaths(void) {
+
+    if (!gAlready_elasticating) {
+        gOppo_paths_shown = 0;
+        ShowOppoPaths();
+    }
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b25a0
+void C2_HOOK_FASTCALL ShowOppoPathsMode(void) {
+
+    if (!gAlready_elasticating) {
+        gOppo_paths_shown = 1;
+        ShowOppoPaths();
+        NewTextHeadupSlot(4, 0, 3000, -1, "Showing Opponent Paths");
+    }
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
+// FUNCTION: CARMA2_CHEAT 0x004b2be0
+tS16 C2_HOOK_FASTCALL FindNearestPathNode(const br_vector3* pActor_coords, br_scalar* pDistance) {
+    int i;
+    tS16 nearest_node;
+    br_scalar distance;
+    br_vector3 actor_to_node;
+
+    nearest_node = -1;
+    *pDistance = FLT_MAX;
+    for (i = 0; i < gProgram_state.AI_vehicles.number_of_path_nodes; i++) {
+        BrVector3Sub(&actor_to_node, &gProgram_state.AI_vehicles.path_nodes[i].pos, pActor_coords);
+        distance = BrVector3Length(&actor_to_node);
+        if (distance < *pDistance) {
+            if (!gAlready_elasticating || (tS16)gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[1] != i) {
+                *pDistance = distance;
+                nearest_node = (tS16)i;
+            }
+        }
+    }
+    return nearest_node;
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b2cb0
+int C2_HOOK_FASTCALL NewNodeOKHere(void) {
+    br_vector3 last_node_to_this;
+
+    if (gAlready_elasticating) {
+        BrVector3Sub(&last_node_to_this,
+            &gProgram_state.AI_vehicles.path_nodes[(tS16)gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[1]].pos,
+            &gProgram_state.AI_vehicles.path_nodes[(tS16)gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[0]].pos);
+        if (BrVector3Length(&last_node_to_this) == 0.0f) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b32b0
+void C2_HOOK_FASTCALL InsertThisNodeInThisSectionHere(tS16 pInserted_node, tS16 pSection_no, const br_vector3* pWhere) {
+    tS16 new_section;
+    tS16 section_no_index;
+    tS16 node1;
+    tS16 node2;
+    tS16 node3;
+
+    node1 = (tS16)gProgram_state.AI_vehicles.path_sections[pSection_no].node_indices[0];
+    (void)node1;
+    node2 = pInserted_node;
+    node3 = (tS16)gProgram_state.AI_vehicles.path_sections[pSection_no].node_indices[1];
+    new_section = ReallocExtraPathSections(1);
+    gProgram_state.AI_vehicles.path_sections[new_section].node_indices[0] = (tU16)node2;
+    gProgram_state.AI_vehicles.path_sections[new_section].node_indices[1] = (tU16)node3;
+    gProgram_state.AI_vehicles.path_sections[new_section].min_speed[0] = 0;
+    gProgram_state.AI_vehicles.path_sections[new_section].max_speed[0] = 255;
+    gProgram_state.AI_vehicles.path_sections[new_section].min_speed[1] = gProgram_state.AI_vehicles.path_sections[pSection_no].min_speed[1];
+    gProgram_state.AI_vehicles.path_sections[new_section].max_speed[1] = gProgram_state.AI_vehicles.path_sections[pSection_no].max_speed[1];
+    gProgram_state.AI_vehicles.path_sections[new_section].width = gProgram_state.AI_vehicles.path_sections[pSection_no].width;
+    gProgram_state.AI_vehicles.path_sections[new_section].type = gProgram_state.AI_vehicles.path_sections[pSection_no].type;
+    gProgram_state.AI_vehicles.path_sections[new_section].one_way = gProgram_state.AI_vehicles.path_sections[pSection_no].one_way;
+    gProgram_state.AI_vehicles.path_sections[pSection_no].node_indices[1] = (tU16)node2;
+    gProgram_state.AI_vehicles.path_sections[pSection_no].min_speed[1] = 0;
+    gProgram_state.AI_vehicles.path_sections[pSection_no].max_speed[1] = 255;
+    BrVector3Copy(&gProgram_state.AI_vehicles.path_nodes[node2].pos, pWhere);
+    gProgram_state.AI_vehicles.path_nodes[node2].sections[gProgram_state.AI_vehicles.path_nodes[node2].number_of_sections] = (tU16)pSection_no;
+    gProgram_state.AI_vehicles.path_nodes[node2].number_of_sections++;
+    gProgram_state.AI_vehicles.path_nodes[node2].sections[gProgram_state.AI_vehicles.path_nodes[node2].number_of_sections] = (tU16)new_section;
+    gProgram_state.AI_vehicles.path_nodes[node2].number_of_sections++;
+    for (section_no_index = 0; section_no_index < gProgram_state.AI_vehicles.path_nodes[node3].number_of_sections; section_no_index++) {
+        if ((tS16)gProgram_state.AI_vehicles.path_nodes[node3].sections[section_no_index] == pSection_no) {
+            gProgram_state.AI_vehicles.path_nodes[node3].sections[section_no_index] = (tU16)new_section;
+        }
+    }
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
+
+// FUNCTION: CARMA2_CHEAT 0x004b2630
+void C2_HOOK_FASTCALL DropElasticateyNode(void) {
+    char str[256];
+    tS16 old_node;
+    tS16 new_node;
+    tS16 section_no_index;
+    br_scalar distance;
+    int all_the_same_type;
+    int one_wayness;
+    tPath_section_type_enum section_type;
+    tPath_section_type_enum original_type;
+
+    all_the_same_type = 1;
+    section_type = ePST_normal;
+
+    if (!NewNodeOKHere()) {
+        return;
+    }
+    if (gAlready_elasticating) {
+        old_node = (tS16)gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[1];
+        BrVector3Copy(&gProgram_state.AI_vehicles.path_nodes[old_node].pos,
+            &gProgram_state.current_car.car_master_actor->t.t.translate.t);
+        section_type = gProgram_state.AI_vehicles.path_sections[gMobile_section].type;
+        one_wayness = gProgram_state.AI_vehicles.path_sections[gMobile_section].one_way;
+        new_node = ReallocExtraPathNodes(1);
+        gMobile_section = ReallocExtraPathSections(1);
+    } else {
+        if (!gOppo_paths_shown) {
+            NewTextHeadupSlot(4, 0, 2000, -1, "You must show paths before adding to them (F5)");
+            return;
+        }
+        if (gProgram_state.AI_vehicles.number_of_path_nodes == 0) {
+            NewTextHeadupSlot(4, 0, 2000, -1, "Not implemented yet. Go away.");
+            return;
+        } else {
+            old_node = FindNearestPathNode(&gPlayer_car_master_actor->t.t.translate.t, &distance);
+            if (distance > 10.0f) {
+                NewTextHeadupSlot(4, 0, 2000, -1, "Can't find any nodes close enough");
+                return;
+            }
+            if (gProgram_state.AI_vehicles.path_nodes[old_node].number_of_sections >= 1) {
+                original_type = gProgram_state.AI_vehicles.path_sections[(tS16)gProgram_state.AI_vehicles.path_nodes[old_node].sections[0]].type;
+                for (section_no_index = 1; section_no_index < gProgram_state.AI_vehicles.path_nodes[old_node].number_of_sections; section_no_index++) {
+                    if (gProgram_state.AI_vehicles.path_sections[(tS16)gProgram_state.AI_vehicles.path_nodes[old_node].sections[section_no_index]].type != original_type) {
+                        all_the_same_type = 0;
+                    }
+                }
+                if (all_the_same_type) {
+                    section_type = original_type;
+                }
+            }
+            gAlready_elasticating = 1;
+            new_node = ReallocExtraPathNodes(1);
+            gMobile_section = ReallocExtraPathSections(1);
+            one_wayness = 0;
+        }
+    }
+    gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[0] = (tU16)old_node;
+    gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[1] = (tU16)new_node;
+    gProgram_state.AI_vehicles.path_sections[gMobile_section].min_speed[0] = 0;
+    gProgram_state.AI_vehicles.path_sections[gMobile_section].min_speed[1] = 0;
+    gProgram_state.AI_vehicles.path_sections[gMobile_section].max_speed[0] = 255;
+    gProgram_state.AI_vehicles.path_sections[gMobile_section].max_speed[1] = 255;
+    gProgram_state.AI_vehicles.path_sections[gMobile_section].type = (tU8)section_type;
+    gProgram_state.AI_vehicles.path_sections[gMobile_section].one_way = (tU8)one_wayness;
+    if (gProgram_state.AI_vehicles.path_nodes[old_node].number_of_sections != 0) {
+        gProgram_state.AI_vehicles.path_sections[gMobile_section].width = gProgram_state.AI_vehicles.path_sections[(tS16)gProgram_state.AI_vehicles.path_nodes[old_node].sections[0]].width;
+    } else {
+        gProgram_state.AI_vehicles.path_sections[gMobile_section].width = 1.0f;
+    }
+    gProgram_state.AI_vehicles.path_nodes[new_node].number_of_sections = 0;
+    gProgram_state.AI_vehicles.path_nodes[new_node].sections[gProgram_state.AI_vehicles.path_nodes[new_node].number_of_sections] = (tU16)gMobile_section;
+    gProgram_state.AI_vehicles.path_nodes[new_node].number_of_sections++;
+    gProgram_state.AI_vehicles.path_nodes[old_node].sections[gProgram_state.AI_vehicles.path_nodes[old_node].number_of_sections] = (tU16)gMobile_section;
+    gProgram_state.AI_vehicles.path_nodes[old_node].number_of_sections++;
+    ShowOppoPaths();
+    sprintf(str, "New section #%d, new node #%d", gMobile_section, new_node);
+    NewTextHeadupSlot(4, 0, 2000, -1, str);
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b2d50
+void C2_HOOK_FASTCALL InsertAndElasticate(void) {
+    tS16 inserted_node;
+    tS16 elasticatey_node;
+    tS16 section_no;
+    tS16 new_section;
+    br_vector3 direction_v;
+    br_vector3 intersect;
+    br_vector3 wank;
+    br_scalar distance;
+    int not_perp;
+    int one_wayness;
+    char str[256];
+    tPath_section_type_enum section_type;
+
+    not_perp = 0;
+    section_type = ePST_normal;
+
+    if (!NewNodeOKHere()) {
+        return;
+    }
+    section_no = FindNearestPathSection(&gPlayer_car_master_actor->t.t.translate.t, &direction_v, &intersect, &distance);
+    BrVector3Sub(&wank,
+        &gProgram_state.AI_vehicles.path_nodes[(tS16)gProgram_state.AI_vehicles.path_sections[section_no].node_indices[0]].pos,
+        &intersect);
+    if (BrVector3Length(&wank) == 0.0f) {
+        not_perp = 1;
+    }
+    BrVector3Sub(&wank,
+        &gProgram_state.AI_vehicles.path_nodes[(tS16)gProgram_state.AI_vehicles.path_sections[section_no].node_indices[1]].pos,
+        &intersect);
+    if (BrVector3Length(&wank) == 0.0f) {
+        not_perp = 1;
+    }
+    if (not_perp || distance > 10.0f) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Get nearer to the section");
+    } else {
+        new_section = ReallocExtraPathSections(1);
+        if (gAlready_elasticating) {
+            inserted_node = (tS16)gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[1];
+            section_type = gProgram_state.AI_vehicles.path_sections[gMobile_section].type;
+            one_wayness = gProgram_state.AI_vehicles.path_sections[gMobile_section].one_way;
+            elasticatey_node = ReallocExtraPathNodes(1);
+            gProgram_state.AI_vehicles.path_nodes[elasticatey_node].number_of_sections = 0;
+            gProgram_state.AI_vehicles.path_sections[new_section].width = gProgram_state.AI_vehicles.path_sections[gMobile_section].width;
+        } else {
+            inserted_node = ReallocExtraPathNodes(2);
+            gProgram_state.AI_vehicles.path_nodes[inserted_node].number_of_sections = 0;
+            elasticatey_node = inserted_node + 1;
+            gProgram_state.AI_vehicles.path_nodes[elasticatey_node].number_of_sections = 0;
+            gProgram_state.AI_vehicles.path_sections[new_section].width = gProgram_state.AI_vehicles.path_sections[section_no].width;
+            section_type = gProgram_state.AI_vehicles.path_sections[section_no].type;
+            one_wayness = gProgram_state.AI_vehicles.path_sections[section_no].one_way;
+        }
+        InsertThisNodeInThisSectionHere(inserted_node, section_no, &gPlayer_car_master_actor->t.t.translate.t);
+        gMobile_section = new_section;
+        gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[0] = (tU16)inserted_node;
+        gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[1] = (tU16)elasticatey_node;
+        gProgram_state.AI_vehicles.path_sections[gMobile_section].min_speed[0] = 0;
+        gProgram_state.AI_vehicles.path_sections[gMobile_section].min_speed[1] = 0;
+        gProgram_state.AI_vehicles.path_sections[gMobile_section].max_speed[0] = 255;
+        gProgram_state.AI_vehicles.path_sections[gMobile_section].max_speed[1] = 255;
+        gProgram_state.AI_vehicles.path_sections[gMobile_section].type = (tU8)section_type;
+        gProgram_state.AI_vehicles.path_sections[gMobile_section].one_way = (tU8)one_wayness;
+        gProgram_state.AI_vehicles.path_nodes[inserted_node].sections[gProgram_state.AI_vehicles.path_nodes[inserted_node].number_of_sections] = (tU16)gMobile_section;
+        gProgram_state.AI_vehicles.path_nodes[inserted_node].number_of_sections++;
+        gProgram_state.AI_vehicles.path_nodes[elasticatey_node].sections[gProgram_state.AI_vehicles.path_nodes[elasticatey_node].number_of_sections] = (tU16)gMobile_section;
+        gProgram_state.AI_vehicles.path_nodes[elasticatey_node].number_of_sections++;
+        gAlready_elasticating = 1;
+        ShowOppoPaths();
+        sprintf(str, "New section %d, new node #%d inserted into section #%d",
+            gMobile_section, inserted_node, section_no);
+        NewTextHeadupSlot(4, 0, 2000, -1, str);
+    }
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b34d0
+void C2_HOOK_FASTCALL InsertAndDontElasticate(void) {
+    tS16 inserted_node;
+    tS16 section_no;
+    br_vector3 direction_v;
+    br_vector3 intersect;
+    br_vector3 wank;
+    br_scalar distance;
+    int not_perp;
+    char str[256];
+
+    not_perp = 0;
+    if (!NewNodeOKHere()) {
+        return;
+    }
+    section_no = FindNearestPathSection(&gPlayer_car_master_actor->t.t.translate.t, &direction_v, &intersect, &distance);
+    BrVector3Sub(&wank, &gProgram_state.AI_vehicles.path_nodes[(tS16)gProgram_state.AI_vehicles.path_sections[section_no].node_indices[0]].pos, &intersect);
+    if (BrVector3Length(&wank) == 0.0f) {
+        not_perp = 1;
+    }
+    BrVector3Sub(&wank, &gProgram_state.AI_vehicles.path_nodes[(tS16)gProgram_state.AI_vehicles.path_sections[section_no].node_indices[1]].pos, &intersect);
+    if (BrVector3Length(&wank) == 0.0f) {
+        not_perp = 1;
+    }
+    if (not_perp || distance > 10.0f) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Get nearer to the section");
+    } else {
+        if (gAlready_elasticating) {
+            gAlready_elasticating = 0;
+            inserted_node = (tS16)gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[1];
+        } else {
+            inserted_node = ReallocExtraPathNodes(1);
+            gProgram_state.AI_vehicles.path_nodes[inserted_node].number_of_sections = 0;
+        }
+        InsertThisNodeInThisSectionHere(inserted_node, section_no, &gPlayer_car_master_actor->t.t.translate.t);
+        ShowOppoPaths();
+        sprintf(str, "New node #%d inserted into section #%d", inserted_node, section_no);
+        NewTextHeadupSlot(4, 0, 2000, -1, str);
+    }
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b3760
+void C2_HOOK_FASTCALL DropDeadEndNode(void) {
+    char str[256];
+
+    if (!NewNodeOKHere()) {
+        return;
+    }
+    if (!gAlready_elasticating) {
+        return;
+    }
+    gAlready_elasticating = 0;
+    BrVector3Copy(
+        &gProgram_state.AI_vehicles.path_nodes[(tS16)gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[1]].pos,
+        &gPlayer_car_master_actor->t.t.translate.t);
+    ShowOppoPaths();
+    sprintf(str, "New section #%d, finish node #%d",
+        gMobile_section,
+        (tS16)gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[1]);
+    NewTextHeadupSlot(4, 0, 4000, -1, str);
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b38c0
+void C2_HOOK_FASTCALL DropNodeOnNodeAndStopElasticating(void) {
+    int node_no;
+    char str[256];
+    br_scalar distance;
+
+    if (!gAlready_elasticating) {
+        return;
+    }
+    node_no = FindNearestPathNode(&gPlayer_car_master_actor->t.t.translate.t, &distance);
+    if ((tS16)gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[0] == node_no || distance > 10.0f) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Can't find any nodes close enough");
+    } else if (gProgram_state.AI_vehicles.path_nodes[node_no].number_of_sections >= (int)REC2_ASIZE(gProgram_state.AI_vehicles.path_nodes[node_no].sections)) {
+        sprintf(str, "Sorry, node #%d already has %d sections attached", node_no, (int)REC2_ASIZE(gProgram_state.AI_vehicles.path_nodes[node_no].sections));
+        NewTextHeadupSlot(4, 0, 2000, -1, str);
+    } else {
+        gAlready_elasticating = 0;
+        gProgram_state.AI_vehicles.number_of_path_nodes--;
+        gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[1] = (tU16)node_no;
+        gProgram_state.AI_vehicles.path_nodes[node_no].sections[gProgram_state.AI_vehicles.path_nodes[node_no].number_of_sections] = (tU16)gMobile_section;
+        gProgram_state.AI_vehicles.path_nodes[node_no].number_of_sections++;
+        ShowOppoPaths();
+        sprintf(str, "New section #%d, attached to existing node #%d",
+            gMobile_section,
+            (tS16)gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[1]);
+        NewTextHeadupSlot(4, 0, 4000, -1, str);
+    }
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
+// FUNCTION: CARMA2_CHEAT 0x004b3a80
+void C2_HOOK_FASTCALL RecalcNearestPathSectionWidth(br_scalar pAdjustment) {
+    tS16 section_no;
+    br_vector3 direction_v;
+    br_vector3 intersect;
+    br_scalar distance;
+    char str[128];
+
+    if (!gOppo_paths_shown) {
+        return;
+    }
+    if (gAlready_elasticating) {
+        section_no = gMobile_section;
+    } else {
+        section_no = FindNearestPathSection(&gPlayer_car_master_actor->t.t.translate.t, &direction_v, &intersect, &distance);
+        if (distance > 10.0f) {
+            NewTextHeadupSlot(4, 0, 2000, -1, "Can't find any paths close enough");
+            return;
+        }
+    }
+    pAdjustment = (int)pAdjustment * pAdjustment + pAdjustment;
+    gProgram_state.AI_vehicles.path_sections[section_no].width += pAdjustment;
+    if (gProgram_state.AI_vehicles.path_sections[section_no].width < 0.05f) {
+        gProgram_state.AI_vehicles.path_sections[section_no].width = 0.05f;
+    }
+    ShowOppoPaths();
+    sprintf(str, "Width %2.1f BRU", 2.0 * gProgram_state.AI_vehicles.path_sections[section_no].width);
+    NewTextHeadupSlot(4, 0, 2000, -1, str);
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b3c30
+void C2_HOOK_FASTCALL RecalcNearestPathSectionSpeed(int pMax_not_min, int pAdjustment) {
+    tS16 section_no;
+    br_vector3 direction_v;
+    br_vector3 intersect;
+    br_vector3 wank;
+    br_scalar distance;
+    br_scalar dist_to_start;
+    br_scalar dist_to_finish;
+    char str[128];
+    int new_speed;
+    int nearest_end;
+
+    if (!gOppo_paths_shown) {
+        return;
+    }
+    if (gAlready_elasticating) {
+        section_no = gMobile_section;
+    } else {
+        section_no = FindNearestPathSection(&gPlayer_car_master_actor->t.t.translate.t, &direction_v, &intersect, &distance);
+        if (distance > 10.0f) {
+            NewTextHeadupSlot(4, 0, 2000, -1, "Can't find any paths close enough");
+            return;
+        }
+    }
+    BrVector3Sub(&wank, &gPlayer_car_master_actor->t.t.translate.t, &gProgram_state.AI_vehicles.path_nodes[(tS16)gProgram_state.AI_vehicles.path_sections[section_no].node_indices[0]].pos);
+    dist_to_start = BrVector3Length(&wank);
+    BrVector3Sub(&wank, &gPlayer_car_master_actor->t.t.translate.t, &gProgram_state.AI_vehicles.path_nodes[(tS16)gProgram_state.AI_vehicles.path_sections[section_no].node_indices[1]].pos);
+    dist_to_finish = BrVector3Length(&wank);
+    if (dist_to_finish < dist_to_start) {
+        nearest_end = 1;
+    } else {
+        nearest_end = 0;
+    }
+    pAdjustment *= 5;
+    if (pMax_not_min) {
+        new_speed = gProgram_state.AI_vehicles.path_sections[section_no].max_speed[nearest_end] + pAdjustment;
+    } else {
+        new_speed = gProgram_state.AI_vehicles.path_sections[section_no].min_speed[nearest_end] + pAdjustment;
+    }
+    if (pAdjustment < 0 && new_speed > 100) {
+        new_speed = 100;
+    } else if (pAdjustment > 0 && new_speed > 100) {
+        new_speed = 255;
+    }
+    if (new_speed < 0) {
+        new_speed = 0;
+    } else if (new_speed > 255) {
+        new_speed = 255;
+    }
+    if (pMax_not_min) {
+        gProgram_state.AI_vehicles.path_sections[section_no].max_speed[nearest_end] = (tU8)new_speed;
+    } else {
+        gProgram_state.AI_vehicles.path_sections[section_no].min_speed[nearest_end] = (tU8)new_speed;
+    }
+    if (nearest_end != 0) {
+        sprintf(str, "Towards section finish - Min Speed %d mph - Max speed %d mph",
+            (int)(2.2 * gProgram_state.AI_vehicles.path_sections[section_no].min_speed[nearest_end]),
+            (int)(2.2 * gProgram_state.AI_vehicles.path_sections[section_no].max_speed[nearest_end]));
+    } else {
+        sprintf(str, "Towards section start - Min Speed %d mph - Max speed %d mph",
+            (int)(2.2 * gProgram_state.AI_vehicles.path_sections[section_no].min_speed[nearest_end]),
+            (int)(2.2 * gProgram_state.AI_vehicles.path_sections[section_no].max_speed[nearest_end]));
+    }
+    ShowOppoPaths();
+    NewTextHeadupSlot(4, 0, 2000, -1, str);
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
+
+// FUNCTION: CARMA2_CHEAT 0x004b3a60
+void C2_HOOK_FASTCALL WidenOppoPathSection(void) {
+
+    if (!gOppo_paths_shown) {
+        return;
+    }
+    RecalcNearestPathSectionWidth(0.05f);
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b3bf0
+void C2_HOOK_FASTCALL NarrowOppoPathSection(void) {
+
+    if (!gOppo_paths_shown) {
+        return;
+    }
+    RecalcNearestPathSectionWidth(-0.05f);
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b3c10
+void C2_HOOK_FASTCALL IncreaseSectionMinSpeed(void) {
+
+    if (!gOppo_paths_shown) {
+        return;
+    }
+    RecalcNearestPathSectionSpeed(0, 1);
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b3ef0
+void C2_HOOK_FASTCALL DecreaseSectionMinSpeed(void) {
+
+    if (!gOppo_paths_shown) {
+        return;
+    }
+    RecalcNearestPathSectionSpeed(0, -1);
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b3f10
+void C2_HOOK_FASTCALL IncreaseSectionMaxSpeed(void) {
+
+    if (!gOppo_paths_shown) {
+        return;
+    }
+    RecalcNearestPathSectionSpeed(1, 1);
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b3f30
+void C2_HOOK_FASTCALL DecreaseSectionMaxSpeed(void) {
+
+    if (!gOppo_paths_shown) {
+        return;
+    }
+    RecalcNearestPathSectionSpeed(1, -1);
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b3f50
+void C2_HOOK_FASTCALL PullOppoPoint(void) {
+    tS16 node_no;
+    br_scalar distance;
+
+    if (!gOppo_paths_shown) {
+        return;
+    }
+    if (gAlready_elasticating) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Not while you're elasticating");
+        return;
+    } else {
+        node_no = FindNearestPathNode(&gPlayer_car_master_actor->t.t.translate.t, &distance);
+        if (distance > 10.0f) {
+            NewTextHeadupSlot(4, 0, 2000, -1, "Can't find any paths close enough");
+            return;
+        }
+        BrVector3Copy(&gProgram_state.AI_vehicles.path_nodes[node_no].pos, &gPlayer_car_master_actor->t.t.translate.t);
+    }
+    ShowOppoPaths();
+    NewTextHeadupSlot(4, 0, 2000, -1, "Bing!");
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b4070
+void C2_HOOK_FASTCALL ShowNodeInfo(void) {
+    tS16 node_no;
+    char str[256];
+    br_scalar distance;
+
+    if (!gOppo_paths_shown) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Show paths first (F5)");
+    } else if (gAlready_elasticating) {
+        sprintf(str, "Next point will be #%d",
+            (tS16)gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[1]);
+        NewTextHeadupSlot(4, 0, 2000, -1, str);
+    } else {
+        node_no = FindNearestPathNode(&gPlayer_car_master_actor->t.t.translate.t, &distance);
+        if (distance > 10.0f) {
+            NewTextHeadupSlot(4, 0, 2000, -1, "Can't find any nodes close enough");
+        } else {
+            sprintf(str, "Nearest node #%d has %d attached sections",
+                node_no,
+                gProgram_state.AI_vehicles.path_nodes[node_no].number_of_sections);
+            NewTextHeadupSlot(4, 0, 2000, -1, str);
+        }
+    }
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b4130
+void C2_HOOK_FASTCALL ShowSectionInfo1(void) {
+    tS16 section_no;
+    char str[256];
+    br_scalar distance;
+    br_vector3 direction_v;
+    br_vector3 intersect;
+
+    if (!gOppo_paths_shown) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Show paths first (F5)");
+    } else if (gAlready_elasticating) {
+        sprintf(str, "This section will be #%d attached to nodes #%d and #%d",
+            gMobile_section,
+            (tS16)gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[0],
+            (tS16)gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[1]);
+        NewTextHeadupSlot(4, 0, 2000, -1, str);
+    } else {
+        section_no = FindNearestPathSection(&gPlayer_car_master_actor->t.t.translate.t, &direction_v, &intersect, &distance);
+        if (distance > 10.0f) {
+            NewTextHeadupSlot(4, 0, 2000, -1, "Can't find any sections close enough");
+        } else {
+            sprintf(str, "Nearest section #%d, start node #%d, finish node #%d",
+                section_no,
+                (tS16)gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[0],
+                (tS16)gProgram_state.AI_vehicles.path_sections[gMobile_section].node_indices[1]);
+            NewTextHeadupSlot(4, 0, 2000, -1, str);
+        }
+    }
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b4200
+void C2_HOOK_FASTCALL ShowSectionInfo2(void) {
+    tS16 section_no;
+    char str[256];
+    br_scalar distance;
+    br_vector3 direction_v;
+    br_vector3 intersect;
+
+    if (!gOppo_paths_shown) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Show paths first (F5)");
+    } else if (gAlready_elasticating) {
+        sprintf(str, "Towards start - min %d max %d, finish - min %d, max %d mph",
+            (int)(2.2 * gProgram_state.AI_vehicles.path_sections[gMobile_section].min_speed[0]),
+            (int)(2.2 * gProgram_state.AI_vehicles.path_sections[gMobile_section].max_speed[0]),
+            (int)(2.2 * gProgram_state.AI_vehicles.path_sections[gMobile_section].min_speed[1]),
+            (int)(2.2 * gProgram_state.AI_vehicles.path_sections[gMobile_section].max_speed[1]));
+        NewTextHeadupSlot(4, 0, 2000, -1, str);
+    } else {
+        section_no = FindNearestPathSection(&gPlayer_car_master_actor->t.t.translate.t, &direction_v, &intersect, &distance);
+        if (distance > 10.0f) {
+            NewTextHeadupSlot(4, 0, 2000, -1, "Can't find any sections close enough");
+        } else {
+            sprintf(str, "Towards start - min %d max %d, finish - min %d, max %d mph",
+                (int)(2.2 * gProgram_state.AI_vehicles.path_sections[section_no].min_speed[0]),
+                (int)(2.2 * gProgram_state.AI_vehicles.path_sections[section_no].max_speed[0]),
+                (int)(2.2 * gProgram_state.AI_vehicles.path_sections[section_no].min_speed[1]),
+                (int)(2.2 * gProgram_state.AI_vehicles.path_sections[section_no].max_speed[1]));
+            NewTextHeadupSlot(4, 0, 2000, -1, str);
+        }
+    }
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b4380
+void C2_HOOK_FASTCALL DeleteOppoPathSection(void) {
+    br_scalar distance;
+    br_vector3 intersect;
+    br_vector3 direction_v;
+    tS16 section_no;
+
+    if (gOppo_paths_shown == 0) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Show paths first (F5)");
+    } else if (gAlready_elasticating) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Not while you're creating a new section");
+    } else {
+        section_no = FindNearestPathSection(&gPlayer_car_master_actor->t.t.translate.t, &direction_v, &intersect, &distance);
+        if (distance > 10.0f) {
+            NewTextHeadupSlot(4, 0, 2000, -1, "Can't find any sections close enough");
+        } else {
+            DeleteSection(section_no);
+            DeleteOrphanNodes();
+            ShowOppoPaths();
+            NewTextHeadupSlot(4, 0, 2000, -1, "Pop!");
+        }
+    }
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b44c0
+void C2_HOOK_FASTCALL DeleteOppoPathNodeAndSections(void) {
+    br_scalar distance;
+    tS16 node_no;
+
+    if (!gOppo_paths_shown) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Show paths first (F5)");
+    } else if (gAlready_elasticating) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Not while you're creating a new section");
+    } else {
+        node_no = FindNearestPathNode(&gPlayer_car_master_actor->t.t.translate.t, &distance);
+        if (distance > 10.0f) {
+            NewTextHeadupSlot(4, 0, 2000, -1, "Can't find any nodes close enough");
+        } else {
+            DeleteNode(node_no, 1);
+            DeleteOrphanNodes();
+            ShowOppoPaths();
+            NewTextHeadupSlot(4, 0, 2000, -1, "Blam!");
+        }
+    }
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b45f0
+void C2_HOOK_FASTCALL DeleteOppoPathNodeAndJoin(void) {
+    br_scalar distance;
+    tS16 node_no;
+
+    if (!gOppo_paths_shown) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Show paths first (F5)");
+    } else if (gAlready_elasticating) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Not while you're creating a new section");
+    } else {
+        node_no = FindNearestPathNode(&gPlayer_car_master_actor->t.t.translate.t, &distance);
+        if (distance > 10.0f) {
+            NewTextHeadupSlot(4, 0, 2000, -1, "Can't find any nodes close enough");
+        } else if (gProgram_state.AI_vehicles.path_nodes[node_no].number_of_sections != 2) {
+            NewTextHeadupSlot(4, 0, 2000, -1, "Node must have exactly 2 sections attached");
+        } else if (((tS16)gProgram_state.AI_vehicles.path_sections[(tS16)gProgram_state.AI_vehicles.path_nodes[node_no].sections[0]].node_indices[0] != node_no
+                       || (tS16)gProgram_state.AI_vehicles.path_sections[(tS16)gProgram_state.AI_vehicles.path_nodes[node_no].sections[1]].node_indices[1] != node_no)
+            && ((tS16)gProgram_state.AI_vehicles.path_sections[(tS16)gProgram_state.AI_vehicles.path_nodes[node_no].sections[1]].node_indices[0] != node_no
+                || (tS16)gProgram_state.AI_vehicles.path_sections[(tS16)gProgram_state.AI_vehicles.path_nodes[node_no].sections[0]].node_indices[1] != node_no)) {
+            NewTextHeadupSlot(4, 0, 2000, -1, "Sections must point in same direction");
+        } else {
+            ConsistencyCheck();
+            DeleteNode(node_no, 0);
+            ConsistencyCheck();
+            DeleteOrphanNodes();
+            ConsistencyCheck();
+            ShowOppoPaths();
+            NewTextHeadupSlot(4, 0, 2000, -1, "Blam!");
+        }
+    }
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b47a0
+void C2_HOOK_FASTCALL ReverseSectionDirection(void) {
+    tS16 temp;
+    tU8 speed_temp;
+    br_scalar distance;
+    br_vector3 intersect;
+    br_vector3 direction_v;
+    tS16 section_no;
+
+    if (!gOppo_paths_shown) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Show paths first (F5)");
+    } else if (gAlready_elasticating) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Not while you're creating a new section");
+    } else {
+        section_no = FindNearestPathSection(&gPlayer_car_master_actor->t.t.translate.t, &direction_v, &intersect, &distance);
+        if (distance > 10.0f) {
+            NewTextHeadupSlot(4, 0, 2000, -1, "Can't find any sections close enough");
+        } else {
+            temp = (tS16)gProgram_state.AI_vehicles.path_sections[section_no].node_indices[0];
+            gProgram_state.AI_vehicles.path_sections[section_no].node_indices[0] = gProgram_state.AI_vehicles.path_sections[section_no].node_indices[1];
+            gProgram_state.AI_vehicles.path_sections[section_no].node_indices[1] = (tU16)temp;
+
+            speed_temp = gProgram_state.AI_vehicles.path_sections[section_no].min_speed[0];
+            gProgram_state.AI_vehicles.path_sections[section_no].min_speed[0] = gProgram_state.AI_vehicles.path_sections[section_no].min_speed[1];
+            gProgram_state.AI_vehicles.path_sections[section_no].min_speed[1] = speed_temp;
+
+            speed_temp = gProgram_state.AI_vehicles.path_sections[section_no].max_speed[0];
+            gProgram_state.AI_vehicles.path_sections[section_no].max_speed[0] = gProgram_state.AI_vehicles.path_sections[section_no].max_speed[1];
+            gProgram_state.AI_vehicles.path_sections[section_no].max_speed[1] = speed_temp;
+
+            ShowOppoPaths();
+        }
+    }
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b48f0
+void C2_HOOK_FASTCALL CycleSectionType(void) {
+    br_scalar distance;
+    br_vector3 intersect;
+    br_vector3 direction_v;
+    tS16 section_no;
+    char str[256];
+
+    if (!gOppo_paths_shown) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Show paths first (F5)");
+    } else if (gAlready_elasticating) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Not while you're creating a new section");
+    } else {
+        section_no = FindNearestPathSection(&gPlayer_car_master_actor->t.t.translate.t, &direction_v, &intersect, &distance);
+        if (distance > 10.0f) {
+            NewTextHeadupSlot(4, 0, 2000, -1, "Can't find any sections close enough");
+        } else {
+            gProgram_state.AI_vehicles.path_sections[section_no].type = (tU8)((gProgram_state.AI_vehicles.path_sections[section_no].type + 1) % 3);
+            sprintf(str, "%s section", gPath_section_type_names[gProgram_state.AI_vehicles.path_sections[section_no].type]);
+            ShowOppoPaths();
+            NewTextHeadupSlot(4, 0, 2000, -1, str);
+        }
+    }
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b4a30
+void C2_HOOK_FASTCALL ToggleOneWayNess(void) {
+    br_scalar distance;
+    br_vector3 intersect;
+    br_vector3 direction_v;
+    tS16 section_no;
+
+    if (!gOppo_paths_shown) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Show paths first (F5)");
+    } else if (gAlready_elasticating) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Not while you're creating a new section");
+    } else {
+        section_no = FindNearestPathSection(&gPlayer_car_master_actor->t.t.translate.t, &direction_v, &intersect, &distance);
+        if (distance > 10.0f) {
+            NewTextHeadupSlot(4, 0, 2000, -1, "Can't find any sections close enough");
+        } else {
+            if (!gProgram_state.AI_vehicles.path_sections[section_no].one_way) {
+                gProgram_state.AI_vehicles.path_sections[section_no].one_way = 1;
+            } else {
+                gProgram_state.AI_vehicles.path_sections[section_no].one_way = 0;
+            }
+            ShowOppoPaths();
+            if (gProgram_state.AI_vehicles.path_sections[section_no].one_way) {
+                NewTextHeadupSlot(4, 0, 2000, -1, "ONE-WAY");
+            } else {
+                NewTextHeadupSlot(4, 0, 2000, -1, "TWO-WAY");
+            }
+        }
+    }
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b4b50
+void C2_HOOK_FASTCALL CopStartPointInfo(void) {
+    char str[256];
+    int i;
+    int closest;
+    br_scalar closest_distance;
+    br_scalar distance;
+    br_vector3 car_to_point;
+
+    closest = -1;
+    closest_distance = FLT_MAX;
+    if (!gOppo_paths_shown) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Show paths first (F5)");
+    } else {
+        for (i = 0; i < gProgram_state.AI_vehicles.number_of_cops; i++) {
+            BrVector3Sub(&car_to_point, &gPlayer_car_master_actor->t.t.translate.t, &gProgram_state.AI_vehicles.cop_start_points[i]);
+            distance = BrVector3Length(&car_to_point);
+            if (distance < closest_distance) {
+                closest_distance = distance;
+                closest = i;
+            }
+        }
+        if (closest < 0 || closest_distance > 10.0f) {
+            NewTextHeadupSlot(4, 0, 2000, -1, "No cop start points close enough");
+        } else {
+            sprintf(str, "Nearest cop start point #%d", closest);
+            NewTextHeadupSlot(4, 0, 2000, -1, str);
+        }
+    }
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b4c40
+void C2_HOOK_FASTCALL DropCopStartPoint(void) {
+    char str[256];
+
+    if (!gOppo_paths_shown) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Show paths first (F5)");
+    } else if (gAlready_elasticating) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Not while you're creating a new section");
+    } else {
+        if (gProgram_state.AI_vehicles.number_of_cops < (int)REC2_ASIZE(gProgram_state.AI_vehicles.cop_start_points)) {
+            BrVector3Copy(&gProgram_state.AI_vehicles.cop_start_points[gProgram_state.AI_vehicles.number_of_cops], &gPlayer_car_master_actor->t.t.translate.t);
+            gProgram_state.AI_vehicles.number_of_cops += 1;
+            ShowOppoPaths();
+            sprintf(str, "New cop start point dropped (%d of %d)", gProgram_state.AI_vehicles.number_of_cops, (int)REC2_ASIZE(gProgram_state.AI_vehicles.cop_start_points));
+            NewTextHeadupSlot(4, 0, 2000, -1, str);
+        } else {
+            sprintf(str, "Sorry, no more than %d cop start points", (int)REC2_ASIZE(gProgram_state.AI_vehicles.cop_start_points));
+            NewTextHeadupSlot(4, 0, 2000, -1, str);
+        }
+    }
+}
+
+// FUNCTION: CARMA2_CHEAT 0x004b4d70
+void C2_HOOK_FASTCALL DeleteCopStartPoint(void) {
+    char str[256];
+    int i;
+    int closest;
+    br_scalar closest_distance;
+    br_scalar distance;
+    br_vector3 car_to_point;
+
+    closest = -1;
+    closest_distance = FLT_MAX;
+    if (!gOppo_paths_shown) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Show paths first (F5)");
+    } else if (gAlready_elasticating) {
+        NewTextHeadupSlot(4, 0, 2000, -1, "Not while you're creating a new section");
+    } else {
+        for (i = 0; i < gProgram_state.AI_vehicles.number_of_cops; i++) {
+            BrVector3Sub(&car_to_point, &gPlayer_car_master_actor->t.t.translate.t, &gProgram_state.AI_vehicles.cop_start_points[i]);
+            distance = BrVector3Length(&car_to_point);
+            if (distance < closest_distance) {
+                closest_distance = distance;
+                closest = i;
+            }
+        }
+        if (closest < 0 || closest_distance > 10.0f) {
+            NewTextHeadupSlot(4, 0, 2000, -1, "No cop start points close enough");
+        } else {
+            for (i = closest; i < gProgram_state.AI_vehicles.number_of_cops - 1; i++) {
+                BrVector3Copy(&gProgram_state.AI_vehicles.cop_start_points[i],
+                    &gProgram_state.AI_vehicles.cop_start_points[i + 1]);
+            }
+            gProgram_state.AI_vehicles.number_of_cops -= 1;
+            ShowOppoPaths();
+            sprintf(str, "Deleted cop start point #%d", closest);
+            NewTextHeadupSlot(4, 0, 2000, -1, str);
         }
     }
 }
