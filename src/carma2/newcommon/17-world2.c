@@ -299,6 +299,7 @@ void C2_HOOK_FASTCALL HideStoredOpaqueTextures(tBrender_storage* pStorage) {
 // FUNCTION: CARMA2_CHEAT 0x00448020
 void C2_HOOK_FASTCALL RevealStoredTransparentTextures(tBrender_storage* pStorage) {
     int i;
+#ifdef REC2_SW
 
     for (i = 0; i < pStorage->materials_count; i++) {
 
@@ -309,6 +310,21 @@ void C2_HOOK_FASTCALL RevealStoredTransparentTextures(tBrender_storage* pStorage
             BrMaterialUpdate(pStorage->materials[i], BR_MATU_ALL);
         }
     }
+#else
+    br_pixelmap* colour_map;
+
+    for (i = 0; i < pStorage->materials_count; i++) {
+
+        colour_map = pStorage->materialProps[i];
+
+        if (colour_map != NULL && DRPixelmapHasZeros(colour_map)) {
+            pStorage->materials[i]->colour_map = colour_map;
+            pStorage->materialProps[i] = NULL;
+            pStorage->materials[i]->flags |= BR_MATF_PRELIT;
+            BrMaterialUpdate(pStorage->materials[i], BR_MATU_ALL);
+        }
+    }
+#endif
 }
 
 // FUNCTION: CARMA2_HW 0x00447be0
