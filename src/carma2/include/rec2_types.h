@@ -1278,14 +1278,14 @@ typedef struct {
     br_material* material;
     int used;
     br_uint_32 index;
-    br_uint_32 glyph_width;
+    int glyph_width;
     br_vector2 texCoord;
 } tPolyFontGlyph;
 
 typedef struct tPolyFont {
     char name[68];
     br_uint_32 numberOfCharacters;
-    br_uint_32 interCharacterSpacing;
+    int interCharacterSpacing;
     br_uint_32 asciiOffset;
     br_uint_32 fontCharacterHeight;
     int widthOfBlank;

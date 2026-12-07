@@ -1023,23 +1023,23 @@ void C2_HOOK_FASTCALL PolyFontText(const char *pText, int pX, int pY, int pFont,
             tU8 c = pText[i];
 
             if (c == '\r') {
-                draw_x = (float)pX;;
+                draw_x = (float)pX;
                 draw_y += gPoly_fonts[pFont].fontCharacterHeight;
                 continue;
             }
             if (c >= 'a' && c <= 'z') {
                 c = c - 'a' + 'A';
             }
-            if (!gPoly_fonts[pFont].glyphs[c].used) {
+            if (gPoly_fonts[pFont].glyphs[c].used) {
+                gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]->model = gPoly_fonts[pFont].glyphs[c].model;
+                gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]->material = GetPolyFontMaterial(pFont, c);
+                BrActorAdd(gString_root_actor, gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]);
+                BrVector3Set(&gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]->t.t.translate.t, (float)draw_x, (float)-draw_y, -1.1f);
+                gCount_polyfont_glyph_actors += 1;
+                draw_x += gPoly_fonts[pFont].glyphs[c].glyph_width + gPoly_fonts[pFont].interCharacterSpacing;
+            } else {
                 draw_x += (float)gPoly_fonts[pFont].widthOfBlank;
-                continue;
             }
-            gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]->model = gPoly_fonts[pFont].glyphs[c].model;
-            gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]->material = GetPolyFontMaterial(pFont, c);
-            BrActorAdd(gString_root_actor, gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]);
-            BrVector3Set(&gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]->t.t.translate.t, (float)draw_x, (float)-draw_y, -1.1f);
-            gCount_polyfont_glyph_actors += 1;
-            draw_x += gPoly_fonts[pFont].glyphs[c].glyph_width + gPoly_fonts[pFont].interCharacterSpacing;
         }
         if (pRender) {
             int original_origin_x;
@@ -1126,18 +1126,18 @@ void C2_HOOK_FASTCALL TransparentPolyFontText(const char *pText, int pX, int pY,
             if (c >= 'a' && c <= 'z') {
                 c = c - 'a' + 'A';
             }
-            if (!gPoly_fonts[pFont].glyphs[c].used) {
+            if (gPoly_fonts[pFont].glyphs[c].used) {
+                gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]->model = gPoly_fonts[pFont].glyphs[c].model;
+                gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]->material = GetPolyFontMaterial(pFont, c);
+                gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]->material->extra_prim = tvs;
+                BrMaterialUpdate(gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]->material, BR_MATU_ALL);
+                BrActorAdd(gString_root_actor, gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]);
+                BrVector3Set(&gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]->t.t.translate.t, draw_x, (float)-draw_y, -1.1f);
+                gCount_polyfont_glyph_actors += 1;
+                draw_x += gPoly_fonts[pFont].glyphs[c].glyph_width + gPoly_fonts[pFont].interCharacterSpacing;
+            } else {
                 draw_x += (float)gPoly_fonts[pFont].widthOfBlank;
-                continue;
             }
-            gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]->model = gPoly_fonts[pFont].glyphs[c].model;
-            gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]->material = GetPolyFontMaterial(pFont, c);
-            gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]->material->extra_prim = tvs;
-            BrMaterialUpdate(gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]->material, BR_MATU_ALL);
-            BrActorAdd(gString_root_actor, gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]);
-            BrVector3Set(&gPolyfont_glyph_actors[gCount_polyfont_glyph_actors]->t.t.translate.t, draw_x, (float)-draw_y, -1.1f);
-            gCount_polyfont_glyph_actors += 1;
-            draw_x += gPoly_fonts[pFont].glyphs[c].glyph_width + gPoly_fonts[pFont].interCharacterSpacing;
         }
         if (pRender) {
             int original_origin_x;
