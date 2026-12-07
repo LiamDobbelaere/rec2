@@ -34,6 +34,7 @@
 
 
 // GLOBAL: CARMA2_HW 0x006abef8
+// GLOBAL: CARMA2_SW 0x006a5448
 // GLOBAL: CARMA2_CHEAT 0x006b3588
 tU32 last_service;
 
@@ -111,6 +112,7 @@ int C2_HOOK_FASTCALL CheckQuit(void) {
     int result;
 
     // GLOBAL: CARMA2_HW 0x006abee0
+    // GLOBAL: CARMA2_SW 0x006a5430
     // GLOBAL: CARMA2_CHEAT 0x006b3570
     static int active;
 
@@ -827,7 +829,11 @@ void C2_HOOK_FASTCALL TimerString(tU32 pTime, char* pStr, undefined4 pArg3, int 
     seconds = (pTime + 500) / 1000;
     if (pFudge_colon || seconds > 59) {
         if (pArg3) {
+#ifdef REC2_SW
+            sprintf(pStr, "%d/%02d", seconds / 60, seconds % 60);
+#else
             sprintf(pStr, "%d:%02d", seconds / 60, seconds % 60);
+#endif
         } else {
             sprintf(pStr, "%d:%02d", seconds / 60, seconds % 60);
         }
@@ -1723,6 +1729,11 @@ void C2_HOOK_FASTCALL PossibleLock(int pValue) {
 
     if (gBack_screen->pixels == NULL) {
         BrPixelmapDirectLock(gBack_screen, 1);
+#ifdef REC2_CHEAT
+        if (gBack_screen->pixels == NULL) {
+            PDFatalError("gBack_screen lock failed");
+        }
+#endif
     }
 }
 
@@ -2097,6 +2108,7 @@ void C2_HOOK_FASTCALL DRPixelmapCopy(br_pixelmap* dst, br_pixelmap* src) {
     }
 }
 
+#ifdef REC2_HW
 // FUNCTION: CARMA2_HW 0x00517f10
 // FUNCTION: CARMA2_CHEAT 0x0051d940
 tMaterial_exception* C2_HOOK_FASTCALL FindExceptionInList(const char* pIdentifier, tMaterial_exception* pList) {
@@ -2108,6 +2120,7 @@ tMaterial_exception* C2_HOOK_FASTCALL FindExceptionInList(const char* pIdentifie
     }
     return pList;
 }
+#endif
 
 // FUNCTION: CARMA2_HW 0x00517fa0
 // FUNCTION: CARMA2_CHEAT 0x0051d9d0
@@ -2221,6 +2234,19 @@ tU8* C2_HOOK_FASTCALL CompressPixels(br_pixelmap* pSrc) {
 // FUNCTION: CARMA2_CHEAT 0x0051dd20
 void C2_HOOK_FASTCALL GlorifyMaterial(br_material** pMaterials, int pCount, tRendererShadingType pShading) {
     int i;
+#ifdef REC2_SW
+    tRGB_colour rgb;
+
+    for (i = 0; i < pCount; i++) {
+        if (pMaterials[i]->colour_map == NULL) {
+            rgb.red = BR_RED(pMaterials[i]->colour);
+            rgb.blue = BR_BLU(pMaterials[i]->colour);
+            rgb.green = BR_GRN(pMaterials[i]->colour);
+            pMaterials[i]->index_base = FindBestMatch(&rgb, gRender_palette);
+            pMaterials[i]->index_range = 0;
+        }
+    }
+#else
     tMaterial_exception *material_exception;
 
     for (i = 0; i < pCount; i++) {
@@ -2281,6 +2307,7 @@ void C2_HOOK_FASTCALL GlorifyMaterial(br_material** pMaterials, int pCount, tRen
             break;
         }
     }
+#endif
 }
 
 // FUNCTION: CARMA2_HW 0x005184c0
