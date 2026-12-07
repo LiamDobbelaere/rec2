@@ -55,7 +55,7 @@ extern void C2_HOOK_FASTCALL CrappyLittleVector3DPrintf(const char* pName, br_ve
 
 // CrappyLittleDrivingStateInfoDprintf
 
-// DroneStraightestArcForCorner2D
+extern int C2_HOOK_FASTCALL DroneStraightestArcForCorner2D(br_vector2* pCent, br_scalar* pRadius, br_scalar* pEntry_length, int* pLeft_not_right, const br_vector2* p1, const br_vector2* p2, const br_vector2* p3, br_scalar pWidth);
 
 extern FILE* C2_HOOK_FASTCALL OpenDroneFile(char* pDrone_name);
 
@@ -101,7 +101,7 @@ extern void C2_HOOK_FASTCALL LoadFunksAndGrooves(tDrone_spec* pDrone_spec, FILE*
 
 extern void C2_HOOK_FASTCALL LoadDrone(int pIndex);
 
-// CalculateDrivingInfo
+extern void C2_HOOK_FASTCALL CalculateDrivingInfo(tDrone_spec* pDrone);
 
 extern void C2_HOOK_FASTCALL PauseDroneState(tDrone_spec* pDrone);
 
@@ -123,7 +123,7 @@ extern void C2_HOOK_FASTCALL SemiInitDroneSpec(tDrone_spec* pDrone);
 
 extern void C2_HOOK_FASTCALL InitDroneSpec(tDrone_spec* pDrone_spec, int pNode);
 
-// ChooseNextNode
+extern int C2_HOOK_FASTCALL ChooseNextNode(tDrone_spec* pDrone);
 
 extern int C2_HOOK_FASTCALL DroneOrientationChanged(tDrone_spec* pDrone, float pDot);
 
@@ -155,15 +155,15 @@ extern void C2_HOOK_FASTCALL ProcessThisDrone(int pIndex);
 
 extern void C2_HOOK_FASTCALL DroneStateFuncReset(tDrone_spec* pDrone, tDroneStateFuncState pState);
 
-// InitDroneDrivingInfo
+extern void C2_HOOK_FASTCALL InitDroneDrivingInfo(tDrone_spec* pDrone);
 
-// MoveThisDronePlane
+extern void C2_HOOK_FASTCALL MoveThisDronePlane(tDrone_spec* pDrone);
 
-// MoveThisDroneCar
+extern void C2_HOOK_FASTCALL MoveThisDroneCar(tDrone_spec* pDrone);
 
 extern void C2_HOOK_FASTCALL PipeDroneMatrix(tDrone_spec* pDrone);
 
-// PossiblyPipeDroneMovement
+extern void C2_HOOK_FASTCALL PossiblyPipeDroneMovement(tDrone_spec* pDrone);
 
 extern void C2_HOOK_FASTCALL DroneStateFuncControlledMovement(tDrone_spec* pDrone, tDroneStateFuncState pState);
 
