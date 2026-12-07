@@ -66,14 +66,14 @@ void C2_HOOK_CDECL BrMaterialUpdate(br_material* mat, br_uint_16 flags) {
         tvp++;
 
         tvp->t = BRT_BLEND_B;
-        tvp->v.b = mat->opacity != 255;
+        tvp->v.b = mat->opacity < 255;
         tvp++;
 
         tvp->t = BRT_SMOOTH_B;
         tvp->v.b = !!(mat->flags & BR_MATF_SMOOTH);
         tvp++;
 
-        tvp->t = BRT_BLEND_SUMMED;
+        tvp->t = BRT_ZTRANSPARENCY_B;
         tvp->v.b = !!(mat->flags & BR_MATF_DIM_BLENDING);
         tvp++;
 
