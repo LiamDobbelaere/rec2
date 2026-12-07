@@ -36,7 +36,7 @@ extern tU32 gPipe_sound_oldest_time;
 extern int gMax_rewind_chunks;
 extern int gDisable_advance;
 extern int gPipe_count_callbacks;
-extern tPipe_model_mash* gCrush_space;
+extern void* gCrush_space;
 extern tU8* gEnd_of_session;
 
 extern int C2_HOOK_FASTCALL ARReplayForwards(void);
@@ -175,7 +175,7 @@ extern void C2_HOOK_FASTCALL DisposeActionReplay(void);
 
 // GetNextIncident
 
-// AddCrushToPipingSession
+extern void C2_HOOK_FASTCALL AddCrushToPipingSession(br_model* pModel, const br_vector3* pVector, const float* pValues);
 
 extern void C2_HOOK_FASTCALL AddSmudgeToPipingSession(tU16 pCar_ID, int pModel_index, int pVertex_count, tSmudged_vertex* pCoordinates);
 
