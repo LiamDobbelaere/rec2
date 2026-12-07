@@ -29,6 +29,7 @@
 #include "57-drone.h"
 #include "61-pedestrn-phys.h"
 #include "64-movie.h"
+#include "61-pedestrn.h"
 #include "60-phil.h"
 #include "69-sound.h"
 #include "globvars.h"
@@ -194,6 +195,11 @@ br_vector3 gReference_pos;
 // GLOBAL: CARMA2_SW 0x0068e148
 // GLOBAL: CARMA2_CHEAT 0x0069bc68
 br_vector3 gCar_pos;
+
+// GLOBAL: CARMA2_HW 0x006940fc
+// GLOBAL: CARMA2_SW 0x0068e154
+// GLOBAL: CARMA2_CHEAT 0x0069bc74
+tPipe_chunk* gIncident_chunk;
 
 // GLOBAL: CARMA2_HW 0x00694100
 // GLOBAL: CARMA2_SW 0x0068e158
@@ -1623,9 +1629,79 @@ void C2_HOOK_FASTCALL DisposeActionReplay(void) {
 #pragma inline_depth()
 #endif
 
-// CheckIncident
+#if defined(REC2_MATCHING) && defined(_MSC_VER)
+#pragma inline_depth(0)
+#endif
 
-// GetNextIncident
+// FUNCTION: CARMA2_HW 0x004c6e00
+// FUNCTION: CARMA2_SW 0x004c3530
+// FUNCTION: CARMA2_CHEAT 0x004cc920
+int C2_HOOK_FASTCALL CheckIncident(tPipe_chunk* pChunk_ptr, int pChunk_count, tU32 pTime) {
+
+    if (ARReplayForwards()) {
+        if (pTime <= gOldest_time) {
+            return 0;
+        }
+    } else {
+        if (pTime >= gOldest_time) {
+            return 0;
+        }
+    }
+    gTrigger_time = pTime;
+    gIncident_chunk = pChunk_ptr;
+    return 1;
+}
+
+// FUNCTION: CARMA2_HW 0x004c6c90
+// FUNCTION: CARMA2_SW 0x004c33c0
+// FUNCTION: CARMA2_CHEAT 0x004cc7b0
+int C2_HOOK_FASTCALL GetNextIncident(int pOffset_time, tIncident_type* pIncident_type, float* pSeverity, tIncident_info* pInfo, int* pTime_away) {
+    tU8* temp_ptr;
+    tCar_spec* car;
+
+    temp_ptr = ARGetPipePlayPtr();
+    gTrigger_time = 0;
+    if (ARReplayForwards()) {
+        gOldest_time = GetTotalTime() + pOffset_time;
+    } else {
+        gOldest_time = GetTotalTime() - pOffset_time;
+    }
+    ARScanBuffer(&temp_ptr, ePipe_chunk_ped_incident, GetTotalTime(), CheckIncident, NULL);
+    if (gTrigger_time != 0) {
+        *pTime_away = gTrigger_time - GetTotalTime();
+        *pIncident_type = gIncident_chunk->subject_index;
+        *pSeverity = gIncident_chunk->data.car_incident.force;
+        switch (*pIncident_type) {
+        case eIncident_ped:
+            pInfo->ped_info.ped_actor = GetCharacterActorPtr(gIncident_chunk->data.ped_incident.ped->character);
+            if (pInfo->ped_info.ped_actor == NULL) {
+                gTrigger_time = 0;
+            }
+            pInfo->ped_info.murderer_actor = gIncident_chunk->data.ped_incident.actor;
+            break;
+        case eIncident_car:
+            if ((gIncident_chunk->data.car_incident.car_ID & 0xffffff00) == (eVehicle_self << 8)) {
+                car = &gProgram_state.current_car;
+            } else {
+                car = GetCarSpec(gIncident_chunk->data.car_incident.car_ID >> 8, gIncident_chunk->data.car_incident.car_ID & 0xff);
+            }
+            pInfo->car_info.car = car;
+            BrVector3Copy(&pInfo->car_info.impact_point, &gIncident_chunk->data.car_incident.position);
+            break;
+        case eIncident_wall:
+            /* FIXME: a wall incident chunk is a float severity followed by the impact point, the same layout as a splash chunk */
+            BrVector3Copy(&pInfo->wall_info.pos, &gIncident_chunk->data.splash.normal);
+            break;
+        default:
+            break;
+        }
+    }
+    return gTrigger_time;
+}
+
+#if defined(REC2_MATCHING) && defined(_MSC_VER)
+#pragma inline_depth()
+#endif
 
 #if defined(REC2_MATCHING) && defined(_MSC_VER)
 #pragma inline_depth(0)
