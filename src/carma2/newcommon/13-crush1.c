@@ -2137,7 +2137,7 @@ void C2_HOOK_FASTCALL LimitImpactScale(float* pScale, int pAxis, float pPos, flo
         scale = (pLimits->limits[pAxis][pDirection > 0.0f].values[index] - pPos) / pDirection;
         if (scale < 0.0f) {
             *pScale = 0.0f;
-        } else if (scale < *pScale) {
+        } else if (*pScale > scale) {
             *pScale = scale;
         }
     }
@@ -2359,16 +2359,18 @@ intptr_t C2_HOOK_FASTCALL CrushModels(br_actor* pActor, br_matrix34* pMat, void*
 inline void C2_HOOK_FASTCALL CrushPoint(br_vector3* pPoint, int pCount, const br_vector3* pVertices, const br_vector3* pDirection, br_scalar pForce, tU16 pLimit_number, const tCar_crush_limits* pLimits, int pMax_index) {
     br_scalar scale;
     int axis;
+    br_vector3 tv;
+    br_scalar force;
 
     scale = GetImpactScale(pPoint, pCount, pVertices, gMax_crush_dist_sq);
+    force = pForce * gForce_to_movement_factor;
     if (scale != 0.0f) {
-        scale *= pForce * gForce_to_movement_factor;
+        scale *= force;
         axis = NearestAxis(pDirection);
         LimitImpactScale(&scale, axis, pPoint->v[axis], pDirection->v[axis], pLimit_number, pLimits, pMax_index);
         if (scale != 0.0f) {
-            pPoint->v[1] += pDirection->v[1] * scale;
-            pPoint->v[2] += pDirection->v[2] * scale;
-            pPoint->v[0] += pDirection->v[0] * scale;
+            BrVector3Scale(&tv, pDirection, scale);
+            BrVector3Accumulate(pPoint, &tv);
         }
     }
     if (DRVector3TestForNan(pPoint)) {
@@ -2408,11 +2410,11 @@ inline void C2_HOOK_FASTCALL CrushCollisionShapes(tCar_spec* pCar, tSpam_userdat
     int axis;
     int positive;
     int max_index;
+    const tCar_crush_limits* limits;
     int i;
     int j;
 
-    direction.v[1] = pContext->crush->field_0x44.v[1] * pContext->scale;
-    direction.v[2] = pContext->crush->field_0x44.v[2] * pContext->scale;
+    BrVector3Scale(&direction, &pContext->crush->field_0x44, pContext->scale);
     direction.v[0] = 0.0f;
     if (direction.v[1] > 0.0f) {
         direction.v[1] = 0.0f;
@@ -2421,7 +2423,9 @@ inline void C2_HOOK_FASTCALL CrushCollisionShapes(tCar_spec* pCar, tSpam_userdat
     if (length < 1e-5f) {
         return;
     }
-    BrVector3InvScale(&direction, &direction, length);
+    direction.v[0] /= length;
+    direction.v[1] /= length;
+    direction.v[2] /= length;
     crush_spec = pCar->car_crush_spec;
     axis = NearestAxis(&direction);
     if (direction.v[axis] > 0.0f) {
@@ -2429,15 +2433,16 @@ inline void C2_HOOK_FASTCALL CrushCollisionShapes(tCar_spec* pCar, tSpam_userdat
     } else {
         positive = 0;
     }
+    limits = &crush_spec->field_0xbc;
     max_index = 0;
     for (i = 0; i < crush_spec->field_0xa4.counts[axis][positive]; i++) {
         if (positive) {
-            if (crush_spec->field_0xbc.limits[axis][1].values[i] > pContext->crush->field_0x34.v[axis]) {
+            if (limits->limits[axis][1].values[i] > pContext->crush->field_0x34.v[axis]) {
                 max_index = i;
                 break;
             }
         } else {
-            if (crush_spec->field_0xbc.limits[axis][0].values[i] < pContext->crush->field_0x34.v[axis]) {
+            if (limits->limits[axis][0].values[i] < pContext->crush->field_0x34.v[axis]) {
                 max_index = i;
                 break;
             }
@@ -2449,8 +2454,8 @@ inline void C2_HOOK_FASTCALL CrushCollisionShapes(tCar_spec* pCar, tSpam_userdat
             for (j = 0; j < shape_info->count_points; j++) {
                 point = &shape_info->field_0x18[j];
                 CrushPoint(&point->field_0x18, pContext->crush->count, pContext->crush->vectors, &direction,
-                    length * point->field_0x24, point->field_0x28, &crush_spec->field_0xbc, max_index);
-                ClipPointToLimits(&shape_info->field_0x18[j].field_0x18, shape_info->field_0x18[j].field_0x28, &crush_spec->field_0xbc);
+                    length * point->field_0x24, point->field_0x28, limits, max_index);
+                ClipPointToLimits(&shape_info->field_0x18[j].field_0x18, shape_info->field_0x18[j].field_0x28, limits);
             }
         }
     }
