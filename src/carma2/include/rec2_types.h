@@ -5584,6 +5584,8 @@ typedef enum {
     // FIXME: complete NetGetContentsSize when adding a new member
     eNet_message_chunk_type_5 = 0x5,
     eNet_message_chunk_poll_car_details = 0x6,
+    eNet_message_chunk_type_leave = 0x8,
+    eNet_message_chunk_type_hosticide = 0x9,
     eNet_message_chunk_type_race_over = 0xa,
     eNet_message_chunk_type_status_report = 0xb,
     eNet_message_chunk_type_start_race = 0xc,
@@ -5924,9 +5926,19 @@ typedef struct {
     tSmoke_fire_chance smoke_fire_chance;
 } tNet_message_chunk_smash_shraps;
 
+typedef struct {
+    tNet_message_chunk_header header;
+    undefined field_0x2[2];
+    int number_of_players;
+    int this_index;
+    int batch_number;
+    tNet_game_player_info player;
+} tNet_message_chunk_player_list;
+
 typedef union {
     // FIXME: complete NetGetContentsSize when adding a new member
     tNet_message_chunk_raw raw;
+    tNet_message_chunk_player_list player_list; /* type = 0x3 */
     tNet_message_chunk_race_over race_over; /* type = 0xa */
     tNet_message_chunk_status_report status_report; /* type = 0xb */
     tNet_message_chunk_start_race start_race; /* type = 0xc */
@@ -6030,6 +6042,7 @@ enum {
     eMiscString_playing = 70,
     eMiscString_closed = 71,
     eMiscString_open = 72,
+    eMiscString_has_left_the_game = 74,
     eMiscString_status_unknown = 77,
     eMiscString_status_ready = 78,
     eMiscString_status_loading = 79,
@@ -6042,6 +6055,8 @@ enum {
     eMiscString_status_in_action_replay = 86,
     eMiscString_host_abandoned_race = 87,
     eMiscString_host = 88,
+    eMiscString_is_no_longer_responding = 90,
+    eMiscString_host_has_disappeared = 91,
     eMiscString_cant_afford_to_recover = 96,
     eMiscString_recovery_in = 97,
     eMiscString_second = 98,
