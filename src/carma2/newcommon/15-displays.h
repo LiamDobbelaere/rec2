@@ -98,6 +98,8 @@ extern void C2_HOOK_FASTCALL DoFancyHeadup(int pIndex);
 
 extern void C2_HOOK_FASTCALL MoveHeadupKeepingOffset(int pHeadup_index, int pNew_x, int pNew_y);
 
+extern void C2_HOOK_FASTCALL AdjustHeadups(void);
+
 extern void C2_HOOK_FASTCALL MoveHeadupTo(int pHeadup_index, int pNew_x, int pNew_y);
 
 extern void C2_HOOK_FASTCALL ChangeHeadupText(int pHeadup_index, char* pNew_text);
