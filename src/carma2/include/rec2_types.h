@@ -3994,8 +3994,8 @@ typedef struct {
     tPed_move* move;
 } tPed_form_move;
 
-typedef struct {
-    undefined field_0x0[0x30];
+typedef struct tPed_form_dismembered_character {
+    br_matrix34 bone_matrices[1]; /* FIXME: one per bone of the form */
 } tPed_form_dismembered_character;
 
 typedef struct {
