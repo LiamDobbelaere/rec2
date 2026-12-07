@@ -112,6 +112,56 @@ tSmashable_initial_position_spec gGiblet_initial_position;
 // GLOBAL: CARMA2_CHEAT 0x0069bc94
 float gGiblet_scrape_start;
 
+// GLOBAL: CARMA2_HW 0x00694118
+// GLOBAL: CARMA2_SW 0x0068e170
+// GLOBAL: CARMA2_CHEAT 0x0069bc90
+float gPed_process_distance;
+
+// GLOBAL: CARMA2_HW 0x0069bc1c
+// GLOBAL: CARMA2_SW 0x00695c74
+// GLOBAL: CARMA2_CHEAT 0x006a3794
+float gPed_process_distance_inner;
+
+// GLOBAL: CARMA2_HW 0x006944bc
+// GLOBAL: CARMA2_SW 0x0068e514
+// GLOBAL: CARMA2_CHEAT 0x0069c034
+float gPed_popup_distance;
+
+// GLOBAL: CARMA2_HW 0x00694128
+// GLOBAL: CARMA2_SW 0x0068e180
+// GLOBAL: CARMA2_CHEAT 0x0069bca0
+float gPed_popup_distance_inner;
+
+// GLOBAL: CARMA2_HW 0x0069413c
+// GLOBAL: CARMA2_SW 0x0068e194
+// GLOBAL: CARMA2_CHEAT 0x0069bcb4
+float gPed_reach_squared;
+
+// GLOBAL: CARMA2_HW 0x00694300
+// GLOBAL: CARMA2_SW 0x0068e358
+// GLOBAL: CARMA2_CHEAT 0x0069be78
+float gPed_min_dist_avoid_collisions_squared;
+
+// GLOBAL: CARMA2_HW 0x007447fc
+// GLOBAL: CARMA2_SW 0x0073b2bc
+// GLOBAL: CARMA2_CHEAT 0x0074be9c
+float gPed_buoyancy_factor;
+
+// GLOBAL: CARMA2_HW 0x0069bc20
+// GLOBAL: CARMA2_SW 0x00695c78
+// GLOBAL: CARMA2_CHEAT 0x006a3798
+float gPed_damage_per_force;
+
+// GLOBAL: CARMA2_HW 0x0069bc28
+// GLOBAL: CARMA2_SW 0x00695c80
+// GLOBAL: CARMA2_CHEAT 0x006a37a0
+tExplosion_animation gNapalmed_ped_animation;
+
+// GLOBAL: CARMA2_HW 0x0069fdb8
+// GLOBAL: CARMA2_SW 0x00699e10
+// GLOBAL: CARMA2_CHEAT 0x006a7930
+char gPed_animal_names[50][32];
+
 // GLOBAL: CARMA2_HW 0x00694140
 // GLOBAL: CARMA2_SW 0x0068e198
 // GLOBAL: CARMA2_CHEAT 0x0069bcb8
@@ -141,6 +191,11 @@ int gPed_spurting_period;
 // GLOBAL: CARMA2_SW 0x0068e4b8
 // GLOBAL: CARMA2_CHEAT 0x0069bfd8
 br_material* gPed_smear_material;
+
+// GLOBAL: CARMA2_HW 0x00694464
+// GLOBAL: CARMA2_SW 0x0068e4bc
+// GLOBAL: CARMA2_CHEAT 0x0069bfdc
+float gPed_cos_max_slope;
 
 // GLOBAL: CARMA2_HW 0x00694478
 // GLOBAL: CARMA2_SW 0x0068e4d0
@@ -490,6 +545,20 @@ const char* gNapalm_bolt_texture_names[7] = {
     "Ex00006",
 };
 
+// GLOBAL: CARMA2_HW 0x0065e5d8
+// GLOBAL: CARMA2_SW 0x00658f10
+// GLOBAL: CARMA2_CHEAT 0x00665c90
+const tU16 gPed_plane_tested_bits[8] = {
+    0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80,
+};
+
+// GLOBAL: CARMA2_HW 0x0065e5e8
+// GLOBAL: CARMA2_SW 0x00658f20
+// GLOBAL: CARMA2_CHEAT 0x00665ca0
+const tU16 gPed_plane_side_bits[8] = {
+    0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000, 0x4000, 0x8000,
+};
+
 // GLOBAL: CARMA2_HW 0x0069412c
 // GLOBAL: CARMA2_SW 0x0068e184
 // GLOBAL: CARMA2_CHEAT 0x0069bca4
@@ -550,6 +619,11 @@ int gPed_score_multiplier;
 // GLOBAL: CARMA2_CHEAT 0x006a3870
 int gPed_points[3];
 
+// GLOBAL: CARMA2_HW 0x0069bd08
+// GLOBAL: CARMA2_SW 0x00695d60
+// GLOBAL: CARMA2_CHEAT 0x006a3880
+tPed_vertex_side_cache gPed_vertex_side_caches[16];
+
 // GLOBAL: CARMA2_HW 0x006a0418
 // GLOBAL: CARMA2_SW 0x0069a470
 // GLOBAL: CARMA2_CHEAT 0x006a7f90
@@ -586,6 +660,26 @@ int gPed_cache_sizes_2[4] = { 5, 10, 40, 75 };
 br_matrix34 gPed_identity_matrix = {
     { { 1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, 0.0f, 0.0f } }
 };
+
+// GLOBAL: CARMA2_HW 0x0065d778
+// GLOBAL: CARMA2_SW 0x006580b0
+// GLOBAL: CARMA2_CHEAT 0x00664e30
+tPedForms_vtable gPed_forms_vtable = {
+    CBPassiveCollision,
+    CBActiveHalted,
+    CBMovedByPhysics,
+    CBMoveCompleted,
+    CBFillInObject,
+    CBLoadForm,
+    CBDisposeForm,
+    CBLoadPersonality,
+    CBDisposePersonality,
+};
+
+// GLOBAL: CARMA2_HW 0x0065d7a8
+// GLOBAL: CARMA2_SW 0x006580e0
+// GLOBAL: CARMA2_CHEAT 0x00664e60
+int gPed_cache_sizes_2[4] = { 5, 10, 40, 75 };
 
 // GLOBAL: CARMA2_HW 0x0065d7b8
 // GLOBAL: CARMA2_SW 0x006580f0
@@ -646,6 +740,26 @@ tPed_movement_spec* gPed_movements;
 // FUNCTION: CARMA2_HW 0x00403eb0
 // FUNCTION: CARMA2_SW 0x00403eb0
 // FUNCTION: CARMA2_CHEAT 0x00403eb0
+// GLOBAL: CARMA2_HW 0x00694130
+// GLOBAL: CARMA2_SW 0x0068e188
+// GLOBAL: CARMA2_CHEAT 0x0069bca8
+tU32 gPed_last_munging;
+
+// GLOBAL: CARMA2_HW 0x006a042c
+// GLOBAL: CARMA2_SW 0x0069a484
+// GLOBAL: CARMA2_CHEAT 0x006a7fa4
+tU32 gLast_scare_time;
+
+// GLOBAL: CARMA2_HW 0x006a0428
+// GLOBAL: CARMA2_SW 0x0069a480
+// GLOBAL: CARMA2_CHEAT 0x006a7fa0
+tU32 gLast_bleed_giblet_time;
+
+// GLOBAL: CARMA2_HW 0x00694328
+// GLOBAL: CARMA2_SW 0x0068e380
+// GLOBAL: CARMA2_CHEAT 0x0069bea0
+tPed_cache_006944c0 gPed_cache_00694328;
+
 inline void C2_HOOK_FASTCALL ClearOutMorphs(void) {
     int i;
 
@@ -2794,6 +2908,21 @@ void C2_HOOK_FASTCALL StopCharacterMorphing(tPed_character_instance* pCharacter)
     }
 }
 
+// MorphCharacterBonePositions
+
+// StopCharacterMove
+
+// STUB: CARMA2_HW 0x00409ca0
+// STUB: CARMA2_SW 0x00409ca0
+// STUB: CARMA2_CHEAT 0x00409d10
+void C2_HOOK_FASTCALL MungeCharacterAnimation(tPed_character_instance* pCharacter, tU32 pTime, int pArg3) {
+    NOT_IMPLEMENTED();
+}
+
+// SetOnGroundVector
+
+// ResetAnimation
+
 #ifdef REC2_MATCHING
 #pragma auto_inline(off)
 #endif
@@ -3925,6 +4054,10 @@ void C2_HOOK_FASTCALL EnableOverallMovement(void) {
     gPed_overall_movement_disabled = 0;
 }
 
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
 // FUNCTION: CARMA2_HW 0x0040c620
 // FUNCTION: CARMA2_SW 0x0040c610
 // FUNCTION: CARMA2_CHEAT 0x0040c6c0
@@ -3952,3 +4085,7 @@ void C2_HOOK_FASTCALL FUN_0040c640(void) {
 void C2_HOOK_FASTCALL FUN_0040c650(void) {
 
 }
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
