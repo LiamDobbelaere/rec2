@@ -203,7 +203,7 @@ int C2_HOOK_FASTCALL PFgetc(FILE* pFile) {
         return EOF;
     }
     twtFile->error = 0;
-    result = *twtFile->pos;
+    result = (tS8)*twtFile->pos;
     twtFile->pos++;
     return result;
 }
@@ -220,20 +220,20 @@ char* C2_HOOK_FASTCALL PFfgets(char* buffer, br_size_t size, FILE* pFile) {
     if ((intptr_t)pFile >= REC2_ASIZE(gTwatVfsFiles)) {
         return fgets(buffer, size, pFile);
     }
-    writePtr = buffer;
     twtFile = &gTwatVfsFiles[(uintptr_t)pFile];
+    writePtr = buffer;
     for (i = 0; i < (int)size - 1; i++) {
-        c = (char)*twtFile->pos++;
+        c = (int)*twtFile->pos++;
         if (c == -1) {
             *writePtr = '\0';
             twtFile->error = -1;
             return NULL;
         }
         *writePtr++ = c;
-        if ((char)c == '\n') {
+        if (c == '\n') {
             break;
         }
-        if (PFfeof(pFile)) {
+        if (twtFile->pos >= twtFile->end) {
             break;
         }
     }

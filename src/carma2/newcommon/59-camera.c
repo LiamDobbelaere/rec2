@@ -35,6 +35,7 @@
 #include "rec2_macros.h"
 
 #include <string.h>
+#include "16-graphics1.h"
 
 // GLOBAL: CARMA2_HW 0x0058f5e8
 // GLOBAL: CARMA2_SW 0x0058a5e8

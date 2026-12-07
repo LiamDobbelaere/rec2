@@ -30,6 +30,7 @@
 #include "platform.h"
 
 #include "rec2_macros.h"
+#include "02-init.h"
 
 // GLOBAL: CARMA2_HW 0x0074d3b0
 // GLOBAL: CARMA2_SW 0x00743910

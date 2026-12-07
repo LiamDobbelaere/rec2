@@ -62,6 +62,7 @@
 
 #include <limits.h>
 #include <math.h>
+#include "72-interface-loadgame.h"
 
 // GLOBAL: CARMA2_HW 0x0079ef2c
 // GLOBAL: CARMA2_SW 0x007954cc

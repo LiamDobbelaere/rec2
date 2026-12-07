@@ -30,6 +30,7 @@
 
 #include <stddef.h>
 #include "72-interface-startgame.h"
+#include "73-istring.h"
 
 /* FIXME: name is a guess; nothing in the exe writes it. */
 // GLOBAL: CARMA2_HW 0x006923d8
@@ -5926,9 +5927,9 @@ void C2_HOOK_FASTCALL ApplyTorque(tPhysics_object* pObject, const br_vector3* pT
 
     BrVector3Scale(&torque, pTorque, 1.0f / REC2_SQR(WORLD_SCALE));
     BrVector3Copy(&inertia, &pObject->I);
+    pObject->omega.v[0] += torque.v[0] / inertia.v[0];
     pObject->omega.v[1] += torque.v[1] / inertia.v[1];
     pObject->omega.v[2] += torque.v[2] / inertia.v[2];
-    pObject->omega.v[0] += torque.v[0] / inertia.v[0];
 }
 
 // FUNCTION: CARMA2_HW 0x004c2c90

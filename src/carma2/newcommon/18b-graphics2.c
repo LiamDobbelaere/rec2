@@ -12,6 +12,7 @@
 #include "platform.h"
 
 #include <string.h>
+#include "38-flicplay.h"
 
 // FUNCTION: CARMA2_HW 0x0047b450
 // FUNCTION: CARMA2_CHEAT 0x0047b7d0
