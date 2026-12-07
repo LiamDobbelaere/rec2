@@ -45,7 +45,7 @@
 
 #include <ctype.h>
 #include <stdlib.h>
-#include "45-cutscene.h"
+#include "26-oppoproc.h"
 
 // GLOBAL: CARMA2_HW 0x0058f808
 // GLOBAL: CARMA2_SW 0x0058a808
@@ -1152,11 +1152,13 @@ void C2_HOOK_FASTCALL SetUpShapeLimitingStuff(tCar_crush_spec* pCar_crush, tCar_
     br_model* wheel_model;
     tCar_crush_shape_info* shape_info;
     int failed;
+    tCar_crush_limits* limits;
+    tCar_crush_count_limits* counts;
     int i;
     int j;
 
     BrVector3Copy(&wheel_bounds.min, &pCar_spec->wpos[0]);
-    BrVector3Copy(&wheel_bounds.max, &wheel_bounds.min);
+    BrVector3Copy(&wheel_bounds.max, &pCar_spec->wpos[0]);
     for (i = 1; i < 4; i++) {
         for (j = 0; j < 3; j++) {
             if (pCar_spec->wpos[i].v[j] < wheel_bounds.min.v[j]) {
@@ -1166,27 +1168,27 @@ void C2_HOOK_FASTCALL SetUpShapeLimitingStuff(tCar_crush_spec* pCar_crush, tCar_
             }
         }
     }
-    for (i = 0; i < 3; i++) {
 #if defined(_MSC_VER) && _MSC_VER >= 1400
 #pragma warning(push)
 #pragma warning(disable : 4244) // '=' : conversion from 'double ' to 'br_scalar ', possible loss of data
 #endif
-        wheel_bounds.min.v[i] = wheel_bounds.min.v[i] / WORLD_SCALE_D;
-        wheel_bounds.max.v[i] = wheel_bounds.max.v[i] / WORLD_SCALE_D;
+    wheel_bounds.min.v[1] = wheel_bounds.min.v[1] / WORLD_SCALE_D;
+    wheel_bounds.min.v[0] = wheel_bounds.min.v[0] / WORLD_SCALE_D;
+    wheel_bounds.min.v[2] = wheel_bounds.min.v[2] / WORLD_SCALE_D;
+    wheel_bounds.max.v[0] = wheel_bounds.max.v[0] / WORLD_SCALE_D;
+    wheel_bounds.max.v[1] = wheel_bounds.max.v[1] / WORLD_SCALE_D;
+    wheel_bounds.max.v[2] = wheel_bounds.max.v[2] / WORLD_SCALE_D;
 #if defined(_MSC_VER) && _MSC_VER >= 1400
 #pragma warning(pop)
 #endif
-    }
     for (i = 0; i < (int)REC2_ASIZE(pCar_spec->wheel_actors); i++) {
         wheel_actor = pCar_spec->wheel_actors[i];
         if (wheel_actor == NULL || (user_crush = wheel_actor->user) == NULL || (wheel_model = user_crush->models[0]) == NULL) {
             continue;
         }
         BrActorToActorMatrix34(&wheel_to_car, wheel_actor, pCar_spec->car_model_actor);
-        for (j = 0; j < 3; j++) {
-            bounds.min.v[j] = wheel_model->bounds.min.v[j] + wheel_to_car.m[3][j];
-            bounds.max.v[j] = wheel_model->bounds.max.v[j] + wheel_to_car.m[3][j];
-        }
+        BrVector3Add(&bounds.min, &wheel_model->bounds.min, (br_vector3*)wheel_to_car.m[3]);
+        BrVector3Add(&bounds.max, &wheel_model->bounds.max, (br_vector3*)wheel_to_car.m[3]);
         for (j = 0; j < 3; j++) {
             if (bounds.min.v[j] < wheel_bounds.min.v[j]) {
                 wheel_bounds.min.v[j] = bounds.min.v[j];
@@ -1195,26 +1197,28 @@ void C2_HOOK_FASTCALL SetUpShapeLimitingStuff(tCar_crush_spec* pCar_crush, tCar_
             }
         }
     }
+    limits = &pCar_crush->field_0xbc;
+    counts = counts;
     for (i = 0; i < 3; i++) {
         for (j = 0; j < pCar_crush->count_limits.counts[i][0]; j++) {
-            pCar_crush->field_0xbc.limits[i][0].values[j] = pCar_crush->limits.limits[i][0].values[j];
+            limits->limits[i][0].values[j] = pCar_crush->limits.limits[i][0].values[j];
         }
-        pCar_crush->field_0xbc.limits[i][0].values[j] = wheel_bounds.max.v[i];
-        pCar_crush->field_0xa4.counts[i][0] = j + 1;
+        limits->limits[i][0].values[j] = wheel_bounds.max.v[i];
+        counts->counts[i][0] = j + 1;
         for (j = 0; j < pCar_crush->count_limits.counts[i][1]; j++) {
-            pCar_crush->field_0xbc.limits[i][1].values[j] = pCar_crush->limits.limits[i][1].values[j];
+            limits->limits[i][1].values[j] = pCar_crush->limits.limits[i][1].values[j];
         }
-        pCar_crush->field_0xbc.limits[i][1].values[j] = wheel_bounds.min.v[i];
-        pCar_crush->field_0xa4.counts[i][1] = j + 1;
+        limits->limits[i][1].values[j] = wheel_bounds.min.v[i];
+        counts->counts[i][1] = j + 1;
     }
     for (i = 0; i < 3; i++) {
-        qsort(pCar_crush->field_0xbc.limits[i][0].values, pCar_crush->field_0xa4.counts[i][0], sizeof(float), DecreasingCompare);
-        qsort(pCar_crush->field_0xbc.limits[i][1].values, pCar_crush->field_0xa4.counts[i][1], sizeof(float), IncreasingCompare);
+        qsort(limits->limits[i][0].values, counts->counts[i][0], sizeof(float), DecreasingCompare);
+        qsort(limits->limits[i][1].values, counts->counts[i][1], sizeof(float), IncreasingCompare);
     }
     for (i = 0; i < pCar_crush->count_shapes; i++) {
         shape_info = &pCar_crush->field_0x4[i];
         for (j = 0; j < shape_info->count_points; j++) {
-            shape_info->field_0x18[j].field_0x28 = CrushLimitNumber(&shape_info->field_0x18[j].field_0x0, &pCar_crush->field_0xbc, &pCar_crush->field_0xa4, &failed);
+            shape_info->field_0x18[j].field_0x28 = CrushLimitNumber(&shape_info->field_0x18[j].field_0x0, limits, counts, &failed);
             if (failed == 0) {
                 shape_info->field_0x18[j].field_0x24 = SoftnessOfNearestPoint(pCar_spec, &shape_info->field_0x18[j].field_0x0);
             } else {
@@ -6559,7 +6563,7 @@ void C2_HOOK_FASTCALL RandomlyXZSplitCar(tCar_spec* pCar) {
 #pragma auto_inline(on)
 #endif
 
-inline void C2_HOOK_FASTCALL RandomlyBendCar(tCar_spec* pCar) {
+void C2_HOOK_FASTCALL RandomlyBendCar(tCar_spec* pCar) {
     br_vector3 pivot;
 
     switch (IRandomBetween(1, 8)) {
