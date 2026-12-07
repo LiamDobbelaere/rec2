@@ -273,7 +273,7 @@ extern int C2_HOOK_FASTCALL ShitMine(tPowerup* pPowerup, tCar_spec* pCar);
 
 extern int C2_HOOK_FASTCALL MineExplode(tShit_mine* pMine);
 
-extern void C2_HOOK_FASTCALL TiggerMineToExplode(tCar_spec* pCar);
+extern void C2_HOOK_FASTCALL TiggerMineToExplode(tShit_mine* pMine);
 
 extern void C2_HOOK_FASTCALL HitAShatOutMine(tPhysics_object* pObject1, tPhysics_object* pObject2, br_scalar pImpulse);
 

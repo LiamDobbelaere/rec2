@@ -2496,9 +2496,14 @@ void C2_HOOK_FASTCALL TranslateObject(tPhysics_object* pObject, br_scalar pDelta
 #pragma auto_inline(off)
 #endif
 
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
 // FUNCTION: CARMA2_HW 0x004c2060
 // FUNCTION: CARMA2_SW 0x004be790
 // FUNCTION: CARMA2_CHEAT 0x004c7b80
+// STUB: CARMA2_CHEAT 0x004c7b80
 // STUB: CARMA2_CHEAT 0x004c7b80
 void C2_HOOK_FASTCALL GetFacesNearObject(tPhysics_object *pObject, tWorld_callbacks *pCallbacks) {
     br_bounds3 bb;

@@ -2489,6 +2489,16 @@ void C2_HOOK_FASTCALL PositionMine(tShit_mine* pMine, tCar_spec* pCar) {
 inline void C2_HOOK_FASTCALL MineSound(tShit_mine* pMine) {
 
     if (pMine->flags & 0x40) {
+        DRS3StartSound3D(gCar_outlet, 5405, &pMine->collision_info->actor->t.t.translate.t, &gZero_v__car, 1, 255, 0x10000, 0x10000);
+    } else {
+        DRS3StartSound3D(gCar_outlet, 5404, &pMine->collision_info->actor->t.t.translate.t, &gZero_v__car, 1, 255, 0x10000, 0x10000);
+    }
+    if (pMine->field_0x30 != NULL && pMine->field_0x30->driver == eDriver_local_human) {
+        PlayExclusiveFFBEffect("Mine_Shit", 0);
+    }
+}
+
+    if (pMine->flags & 0x40) {
         DRS3StartSound3D(gCar_outlet, eSOundId_MortarLaunch_Sonic, &pMine->collision_info->actor->t.t.translate.t, &gZero_v__car, 1, 255, S3_FIXED_INT(1), S3_FIXED_INT(1));
     } else {
         DRS3StartSound3D(gCar_outlet, eSOundId_MineShit_Mine, &pMine->collision_info->actor->t.t.translate.t, &gZero_v__car, 1, 255, S3_FIXED_INT(1), S3_FIXED_INT(1));
@@ -2668,20 +2678,80 @@ int C2_HOOK_FASTCALL MineExplode(tShit_mine* pMine) {
 // FUNCTION: CARMA2_HW 0x004ddc10
 // FUNCTION: CARMA2_SW 0x004da110
 // FUNCTION: CARMA2_CHEAT 0x004e37d0
-void C2_HOOK_FASTCALL TiggerMineToExplode(tCar_spec* pCar) {
+void C2_HOOK_FASTCALL TiggerMineToExplode(tShit_mine* pMine) {
 
-    pCar->index |= 0x20;
+    pMine->flags |= 0x20;
 }
 
 #ifdef REC2_MATCHING
 #pragma auto_inline(off)
 #endif
 
-// STUB: CARMA2_HW 0x004ddc20
-// STUB: CARMA2_SW 0x004da120
-// STUB: CARMA2_CHEAT 0x004e37e0
+// FUNCTION: CARMA2_HW 0x004ddc20
+// FUNCTION: CARMA2_SW 0x004da120
+// FUNCTION: CARMA2_CHEAT 0x004e37e0
 void C2_HOOK_FASTCALL HitAShatOutMine(tPhysics_object* pObject1, tPhysics_object* pObject2, br_scalar pImpulse) {
-    NOT_IMPLEMENTED();
+    tShit_mine* mine;
+    tPhysics_object* other;
+    tNon_car_spec* non_car;
+    tCar_spec* car;
+
+    mine = NULL;
+    other = NULL;
+    if (gNet_mode == eNet_mode_client) {
+        return;
+    }
+    if (pObject1 != NULL && pObject1->flags_0x238 == 0x40) {
+        mine = pObject1->owner;
+        other = pObject2;
+        if (mine->flags & 0x20) {
+            return;
+        }
+    } else if (pObject2 != NULL && pObject2->flags_0x238 == 0x40) {
+        mine = pObject2->owner;
+        other = pObject1;
+        if (mine->flags & 0x20) {
+            return;
+        }
+    }
+    if (mine != NULL && other != NULL) {
+        if (other->owner != NULL && other->flags_0x238 == 1) {
+            non_car = other->owner;
+        } else {
+            non_car = NULL;
+        }
+        if (non_car == NULL
+            || non_car->driver == eDriver_non_car_unused_slot
+            || (non_car->driver != eDriver_4 && non_car->driver != eDriver_detached_bit && non_car->driver != eDriver_split_car)
+            || !(non_car->flags & 0x10000)) {
+            if (other->flags_0x238 == 0x40) {
+                TiggerMineToExplode(other->owner);
+                return;
+            }
+            car = other->owner;
+            if (car != NULL && other->flags_0x238 == 1
+                && (car->driver == eDriver_non_car_unused_slot || (car->driver != eDriver_detached_bit && car->driver != eDriver_split_car))
+                && car->driver > eDriver_5) {
+                if (car->field_0x4c8 <= 1.0
+                    && !(gNet_mode != eNet_mode_none && NetPlayerFromCar(car) != NULL && NetPlayerFromCar(car)->field_0x80 != 0)) {
+                    mine->car = car;
+                    mine->max_damage = (br_scalar)(car->softness_factor / 0.7);
+                    mine->flags |= 0x80;
+                }
+            } else {
+                ThisObjectHitAMineSoSpamItUpUsingThisPowerupsSettings(other, 0);
+            }
+            TiggerMineToExplode(mine);
+            return;
+        }
+    }
+    if (pImpulse <= mine->field_0x1c || gPinball_factor != 0.0f) {
+        if (pImpulse > 0.025f) {
+            DRS3StartSound3D(gCar_outlet, 5403, &mine->collision_info->actor->t.t.translate.t, &gZero_v__car, 1, 255, 0x10000, 0x10000);
+        }
+    } else {
+        TiggerMineToExplode(mine);
+    }
 }
 
 #ifdef REC2_MATCHING
