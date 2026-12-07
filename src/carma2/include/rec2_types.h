@@ -4415,7 +4415,9 @@ typedef struct tCar_bit_spec {
 } tCar_bit_spec;
 
 typedef struct {
-    undefined field_0x0[0x20];
+    br_bounds3 bounds;
+    float field_0x18;
+    float field_0x1c;
     float field_0x20;
     br_vector3 field_0x24;
     br_vector3 field_0x30;
@@ -4429,7 +4431,7 @@ typedef struct {
 } tBend_point_spec;
 
 typedef struct tBend_point_context {
-    undefined4 field_0x0;
+    tCar_spec* car;
     br_matrix34 field_0x4;
     tBend_point_spec* field_0x34;
 } tBend_point_context;
@@ -4460,7 +4462,8 @@ typedef struct tCar_crush_spec {
     float bend_z_max;
     tBend_point_spec field_0x154;
     tCar_crush_vertex_data* field_0x1cc;
-    undefined field_0x1d0[28];
+    int field_0x1d0;
+    undefined field_0x1d4[24];
     br_vector3 field_0x1ec[6];
     br_vector3 field_0x234[4];
     br_vector3 field_0x264;
@@ -4981,7 +4984,7 @@ typedef struct {
 } tQueued_drone_crush_item;
 
 typedef struct {
-    undefined4* field_0x0;
+    tPhysics_object* object; /* FIXME: type is a guess, passed on to GetDroneCrushData */
     int count;
     tQueued_drone_crush_item items[2];
 } tQueued_drone_crush;
