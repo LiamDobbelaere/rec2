@@ -220,6 +220,8 @@ void C2_HOOK_STDCALL InsertOrderTableList(br_order_table* order_table) {
 void C2_HOOK_STDCALL SetOrderTableBounds(br_bounds* bounds, br_order_table* order_table) {
     br_uint_32 i;
     br_scalar element;
+    br_scalar a;
+    br_scalar b;
     br_scalar min_z;
     br_scalar max_z;
     br_vector3* min;
@@ -229,18 +231,19 @@ void C2_HOOK_STDCALL SetOrderTableBounds(br_bounds* bounds, br_order_table* orde
         min = &bounds->min;
         max = &bounds->max;
         BrModelToScreenQuery(&v1db.model_to_screen);
-        min_z = v1db.model_to_screen.m[3][3];
-        max_z = v1db.model_to_screen.m[3][3];
+        min_z = max_z = v1db.model_to_screen.m[3][3];
 
         for (i = 0; i < 3; i++) {
             element = v1db.model_to_screen.m[i][3];
             if (element > 0.0f) {
-                max_z += element * max->v[i];
-                min_z += element * min->v[i];
+                a = max->v[i];
+                b = min->v[i];
             } else {
-                max_z += element * min->v[i];
-                min_z += element * max->v[i];
+                a = min->v[i];
+                b = max->v[i];
             }
+            min_z += element * b;
+            max_z += element * a;
         }
         order_table->min_z = min_z;
         order_table->max_z = max_z;
