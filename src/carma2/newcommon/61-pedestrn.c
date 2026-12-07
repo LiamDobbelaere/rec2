@@ -2638,6 +2638,9 @@ inline tPhysics_object* C2_HOOK_FASTCALL TurnPhysicsOn(tPed_character_instance* 
     return object;
 }
 
+// FUNCTION: CARMA2_HW 0x004091e0
+// FUNCTION: CARMA2_SW 0x004091e0
+// FUNCTION: CARMA2_CHEAT 0x00409220
 inline int C2_HOOK_FASTCALL MakeCharacterPhysicworthy(tPed_character_instance* pCharacter) {
 
     if (pCharacter->field_0x14 & 0x4) {
