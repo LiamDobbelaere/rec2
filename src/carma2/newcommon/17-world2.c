@@ -570,6 +570,38 @@ br_material* C2_HOOK_FASTCALL WallUntexToLinear(br_model* pModel, tU16 pFace) {
     return new_mat;
 }
 
+inline br_material* C2_HOOK_FASTCALL SuffixedMaterial(br_material* pOld, const char* pSuffix) {
+    br_material* new_mat;
+    char* new_id;
+
+    new_id = BrMemAllocate(strlen(pOld->identifier) + strlen(pSuffix) + 1, kMem_new_mat_id);
+    sprintf(new_id, "%s%s", pOld->identifier, pSuffix);
+    new_mat = BrMaterialFind(new_id);
+    if (new_mat != NULL) {
+        BrMemFree(new_id);
+    } else {
+        new_mat = BrMaterialAllocate(NULL);
+        MaterialCopy(new_mat, pOld);
+        new_mat->identifier = new_id;
+        BrMaterialAdd(new_mat);
+    }
+    return new_mat;
+}
+
+// FUNCTION: CARMA2_HW 0x00447ef0
+// FUNCTION: CARMA2_SW 0x00448310
+// FUNCTION: CARMA2_CHEAT 0x00448400
+int C2_HOOK_FASTCALL FaceIsRoad(br_model* pModel, tU16 pFace) {
+    br_vector3 v0;
+    br_vector3 v1;
+    br_vector3 cross;
+
+    BrVector3Sub(&v0, &pModel->vertices[pModel->faces[pFace].vertices[0]].p, &pModel->vertices[pModel->faces[pFace].vertices[1]].p);
+    BrVector3Sub(&v1, &pModel->vertices[pModel->faces[pFace].vertices[1]].p, &pModel->vertices[pModel->faces[pFace].vertices[2]].p);
+    BrVector3Cross(&cross, &v0, &v1);
+    return 0.7f * cross.v[1] > sqrt(cross.v[0] * cross.v[0] + cross.v[2] * cross.v[2]);
+}
+
 // FUNCTION: CARMA2_HW 0x004481d0
 // FUNCTION: CARMA2_SW 0x004485f0
 // FUNCTION: CARMA2_CHEAT 0x004486e0
@@ -679,6 +711,22 @@ tRoad_texturing_level C2_HOOK_FASTCALL GetRoadTexturingLevel(void) {
 void C2_HOOK_FASTCALL SetRoadTexturingLevel(tRoad_texturing_level pLevel) {
 
     gRoad_texturing_level = pLevel;
+}
+
+// FUNCTION: CARMA2_HW 0x00448790
+// FUNCTION: CARMA2_SW 0x00448bb0
+// FUNCTION: CARMA2_CHEAT 0x00448ca0
+void C2_HOOK_FASTCALL ReallySetRoadTexturingLevel(tRoad_texturing_level pLevel) {
+    tPMFMCB* callback;
+
+    if (pLevel != gRoad_texturing_level) {
+        if (pLevel != eRTL_none) {
+            callback = RoadUntexToPersp;
+        } else {
+            callback = RoadPerspToUntex;
+        }
+        ProcessFaceMaterials(gProgram_state.track_spec.the_actor, callback);
+    }
 }
 
 // FUNCTION: CARMA2_HW 0x004488f0

@@ -85,6 +85,8 @@ extern int C2_HOOK_FASTCALL FaceIsRoad(br_model* pModel, tU16 pFace);
 
 extern br_material* C2_HOOK_FASTCALL WallUntexToLinear(br_model* pModel, tU16 pFace);
 
+
+
 extern br_material* C2_HOOK_FASTCALL WallUntexToPersp(br_model* pModel, tU16 pFace);
 
 extern br_material* C2_HOOK_FASTCALL WallLinearToPersp(br_model* pModel, tU16 pFace);
@@ -98,6 +100,8 @@ extern br_material* C2_HOOK_FASTCALL WallPerspToUntex(br_model* pModel, tU16 pFa
 extern tRoad_texturing_level C2_HOOK_FASTCALL GetRoadTexturingLevel(void);
 
 extern void C2_HOOK_FASTCALL SetRoadTexturingLevel(tRoad_texturing_level pLevel);
+
+extern void C2_HOOK_FASTCALL ReallySetRoadTexturingLevel(tRoad_texturing_level pLevel);
 
 extern tWall_texturing_level C2_HOOK_FASTCALL GetWallTexturingLevel(void);
 
