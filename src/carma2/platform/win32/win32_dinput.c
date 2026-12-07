@@ -1052,6 +1052,106 @@ void C2_HOOK_FASTCALL ResetDInputJoystickFFB(int pIndex) {
 #pragma auto_inline(on)
 #endif
 
+// FUNCTION: CARMA2_HW 0x00458150
+// FUNCTION: CARMA2_SW 0x00457ee0
+// FUNCTION: CARMA2_CHEAT 0x004585d0
+int C2_HOOK_FASTCALL FUN_00458150(int pIndex, int pPlay, int* pDirection, DWORD* pDuration, DWORD* pGain, void* pType_specific_params, int* pTrigger_button, DWORD* pEnvelope) {
+    DWORD flags;
+    DWORD trigger_button;
+
+    flags = 0;
+    if (pDirection != NULL) {
+        if (*pDirection > 360) {
+            *pDirection = 360;
+        } else if (*pDirection < 0) {
+            *pDirection = 0;
+        }
+        *pDirection *= 100;
+        if (gJoystick_effects[pIndex].field_0x60 != *pDirection) {
+            flags = DIEP_DIRECTION;
+            gJoystick_effects[pIndex].field_0x60 = *pDirection;
+        }
+    }
+    if (pDuration != NULL) {
+        if (*pDuration == 0xffffff) {
+            *pDuration = INFINITE;
+        } else {
+            if (*pDuration > 1500) {
+                *pDuration = 1500;
+            }
+            *pDuration *= 1000;
+        }
+        if (gJoystick_effects[pIndex].di_effect.dwDuration != *pDuration) {
+            flags |= DIEP_DURATION;
+            gJoystick_effects[pIndex].di_effect.dwDuration = *pDuration;
+        }
+    }
+    if (pGain != NULL) {
+        if (*pGain > 10000) {
+            *pGain = 10000;
+        }
+        if (gJoystick_effects[pIndex].di_effect.dwGain != *pGain) {
+            flags |= DIEP_GAIN;
+            gJoystick_effects[pIndex].di_effect.dwGain = *pGain;
+        }
+    }
+    if (pType_specific_params != NULL) {
+        if (memcmp(gJoystick_effects[pIndex].type_specific_params, pType_specific_params, gJoystick_effects[pIndex].di_effect.cbTypeSpecificParams) != 0) {
+            memcpy(gJoystick_effects[pIndex].type_specific_params, pType_specific_params, gJoystick_effects[pIndex].di_effect.cbTypeSpecificParams);
+            flags |= DIEP_TYPESPECIFICPARAMS;
+        }
+    }
+    if (pTrigger_button != NULL && *pTrigger_button < 32) {
+        if (*pTrigger_button == -1) {
+            trigger_button = DIEB_NOTRIGGER;
+        } else {
+            trigger_button = *pTrigger_button + 0x30;
+        }
+        gJoystick_effects[pIndex].di_effect.dwTriggerButton = trigger_button;
+        flags |= DIEP_TRIGGERBUTTON;
+    }
+    if (pEnvelope != NULL) {
+        if (gJoystick_effects[pIndex].envelope.dwAttackLevel != pEnvelope[0]
+            || gJoystick_effects[pIndex].envelope.dwAttackTime != pEnvelope[1]
+            || gJoystick_effects[pIndex].envelope.dwFadeLevel != pEnvelope[2]
+            || gJoystick_effects[pIndex].envelope.dwFadeTime != pEnvelope[3]) {
+            gJoystick_effects[pIndex].envelope.dwAttackLevel = pEnvelope[0];
+            gJoystick_effects[pIndex].envelope.dwAttackTime = pEnvelope[1];
+            gJoystick_effects[pIndex].envelope.dwFadeLevel = pEnvelope[2];
+            gJoystick_effects[pIndex].envelope.dwFadeTime = pEnvelope[3];
+            flags |= DIEP_ENVELOPE;
+        }
+    }
+    if (flags == 0) {
+        if (pPlay == 1) {
+            StartDinputEffect(pIndex);
+        }
+        return 0;
+    }
+    if (gDirectInputEffects[pIndex] != NULL) {
+        IDirectInputEffect_SetParameters(gDirectInputEffects[pIndex], &gJoystick_effects[pIndex].di_effect, flags);
+    }
+    if (pPlay) {
+        StartDinputEffect(pIndex);
+    }
+    return 1;
+}
+
+// FUNCTION: CARMA2_HW 0x004583a0
+// FUNCTION: CARMA2_SW 0x00458130
+// FUNCTION: CARMA2_CHEAT 0x00458820
+int C2_HOOK_FASTCALL FUN_004583a0(const char* pEffect_name, int pTrigger_button) {
+    int i;
+
+    for (i = 0; i < gCount_joystick_effects; i++) {
+        if (strcmp(gJoystick_effects[i].name, pEffect_name) == 0) {
+            FUN_00458150(i, 0, NULL, NULL, NULL, NULL, &pTrigger_button, NULL);
+            return 1;
+        }
+    }
+    return 0;
+}
+
 // FUNCTION: CARMA2_HW 0x00458520
 // FUNCTION: CARMA2_SW 0x004582b0
 // FUNCTION: CARMA2_CHEAT 0x004589a0
