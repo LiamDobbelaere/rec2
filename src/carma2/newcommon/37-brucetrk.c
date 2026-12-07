@@ -12,6 +12,7 @@
 #include "41-utility.h"
 #include "51-smash.h"
 #include "52-errors.h"
+#include "61-pedestrn-phys.h"
 #include "67-lighting.h"
 
 #include "globvars.h"
@@ -42,6 +43,11 @@ br_material* gDefault_track_material;
 // GLOBAL: CARMA2_SW 0x006739d0
 // GLOBAL: CARMA2_CHEAT 0x00680b10
 int gCount_track_non_cars;
+
+// GLOBAL: CARMA2_HW 0x00679264
+// GLOBAL: CARMA2_SW 0x006739d4
+// GLOBAL: CARMA2_CHEAT 0x00680b14
+br_actor* gMr_blendy;
 
 // GLOBAL: CARMA2_HW 0x00679268
 // GLOBAL: CARMA2_SW 0x006739d8
@@ -143,6 +149,10 @@ br_uint_8 C2_HOOK_CDECL ActorToActorMatrix34(br_matrix34* m, br_actor* a, br_act
     return transform_type_combine[a_type][b_type];
 }
 
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
 // FUNCTION: CARMA2_HW 0x0040ca40
 // FUNCTION: CARMA2_SW 0x0040ca30
 // FUNCTION: CARMA2_CHEAT 0x0040cae0
@@ -155,6 +165,10 @@ void C2_HOOK_CDECL ActorRelink(br_actor* parent, br_actor* a) {
         BrActorAdd(parent, BrActorRemove(a));
     }
 }
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 // FUNCTION: CARMA2_HW 0x0040ca90
 // FUNCTION: CARMA2_SW 0x0040ca80
@@ -281,9 +295,138 @@ intptr_t C2_HOOK_CDECL FindNonCarsCB(br_actor* pActor, void* pData) {
     return BrActorEnum(pActor, FindNonCarsCB, pTrack_spec);
 }
 
-// MungeFaces
+// FUNCTION: CARMA2_HW 0x0040d530
+// FUNCTION: CARMA2_SW 0x0040d520
+// FUNCTION: CARMA2_CHEAT 0x0040d5d0
+void C2_HOOK_FASTCALL MungeFaces(br_actor* pActor, br_model* pModel) {
+    int i;
+    int j;
+    int k;
+    br_face* face;
+    br_face* blendy_face;
+    br_vertex* vertex;
+    br_vertex* blendy_vertex;
+    int changed_one;
 
-// ProcessModelsCB
+    changed_one = 0;
+    face = pModel->faces;
+    for (i = 0; i < pModel->nfaces; i++, face++) {
+
+        SpawnPedsOnFace(face, pModel);
+        if (SmashFaceMustBeUpdateable(face->material, pModel)) {
+            if (gMr_blendy == NULL) {
+                gMr_blendy = BrActorAllocate(BR_ACTOR_MODEL, NULL);
+                gMr_blendy->render_style = BR_RSTYLE_FACES;
+                gMr_blendy->model = BrModelAllocate(NULL, 2000, 2000);
+                gMr_blendy->model->nfaces = 0;
+                gMr_blendy->model->nvertices = 0;
+                gMr_blendy->model->flags |= BR_MODF_UPDATEABLE;
+            }
+#ifdef REC2_V101A
+            if (gMr_blendy->model->nfaces >= 2000) {
+                PDFatalError("Huge explosion killing everybody in the vincinity");
+            }
+#endif
+            blendy_face = &gMr_blendy->model->faces[gMr_blendy->model->nfaces];
+            gMr_blendy->model->nfaces++;
+            *blendy_face = *face;
+            for (j = 0; j < 3; j++) {
+                vertex = &pModel->vertices[face->vertices[j]];
+                blendy_vertex = gMr_blendy->model->vertices;
+                for (k = 0; k < gMr_blendy->model->nvertices; k++, blendy_vertex++) {
+                    if (Vector3Equals(&blendy_vertex->p, &vertex->p)
+                            && Vector2Equals(&blendy_vertex->map, &vertex->map)) {
+                        blendy_face->vertices[j] = k;
+                        vertex = NULL;
+                        break;
+                    }
+                }
+                if (vertex != NULL) {
+                    blendy_face->vertices[j] = gMr_blendy->model->nvertices;
+                    gMr_blendy->model->vertices[gMr_blendy->model->nvertices] = *vertex;
+                    gMr_blendy->model->nvertices++;
+                }
+            }
+            if (i < pModel->nfaces - 1) {
+                memmove(&pModel->faces[i], &pModel->faces[i + 1], (pModel->nfaces - i - 1) * sizeof(br_face));
+            }
+            pModel->nfaces--;
+            i--;
+            changed_one = 1;
+            face = &pModel->faces[i];
+
+        }
+    }
+    if (changed_one) {
+        if (pModel->nfaces != 0) {
+            BrModelUpdate(pModel, BR_MODU_ALL);
+        } else {
+            pActor->model = NULL;
+            pActor->render_style = BR_RSTYLE_NONE;
+        }
+    }
+}
+
+// FUNCTION: CARMA2_HW 0x0040cf10
+// FUNCTION: CARMA2_SW 0x0040cf00
+// FUNCTION: CARMA2_CHEAT 0x0040cfb0
+intptr_t C2_HOOK_CDECL ProcessModelsCB(br_actor* pActor, void* pContext) {
+    unsigned int x;
+    unsigned int z;
+    int area_1;
+    int area_2;
+    tTrack_spec* track_spec;
+    br_actor* child;
+    br_model* model;
+    br_vertex* new_vertices;
+    br_face* new_faces;
+    int nvertices;
+    int nfaces;
+
+    track_spec = pContext;
+    if (sscanf(pActor->identifier, "%u%u", &x, &z) == 2 && x < track_spec->ncolumns_x && z < track_spec->ncolumns_z) {
+        pActor->material = gDefault_track_material;
+        track_spec->columns[z][x].actor_0x0 = BrActorAllocate(BR_ACTOR_NONE, NULL);
+        BrActorAdd(pActor->parent, track_spec->columns[z][x].actor_0x0);
+        track_spec->columns[z][x].actor_0x4 = pActor;
+        track_spec->columns[z][x].actor_0x8 = NULL;
+        ActorRelink(track_spec->columns[z][x].actor_0x0, pActor);
+        gMr_blendy = NULL;
+        if (pActor->model != NULL && !gAusterity_mode) {
+            MungeFaces(pActor, pActor->model);
+        } else {
+            for (child = pActor->children; child != NULL && child->identifier[0] == '&'; child = child->next) {
+            }
+            if (child != NULL) {
+                MungeFaces(child, child->model);
+            }
+        }
+        BrActorEnum(pActor, FindNonCarsCB, track_spec);
+        if (gMr_blendy != NULL) {
+            model = gMr_blendy->model;
+            BrActorAdd(track_spec->columns[z][x].actor_0x0, gMr_blendy);
+            gMr_blendy->model->flags |= BR_MODF_UPDATEABLE;
+            BrModelAdd(gMr_blendy->model);
+            DetermineTilitudinality(gMr_blendy->model, &area_1, &area_2);
+            nvertices = model->nvertices + area_2;
+            nfaces = model->nfaces + area_1;
+            new_vertices = BrResAllocate(gMr_blendy->model, nvertices * sizeof(br_vertex), BR_MEMORY_VERTICES);
+            memcpy(new_vertices, gMr_blendy->model->vertices, gMr_blendy->model->nvertices * sizeof(br_vertex));
+            BrResFree(gMr_blendy->model->vertices);
+            gMr_blendy->model->vertices = new_vertices;
+            new_faces = BrResAllocate(gMr_blendy->model, nfaces * sizeof(br_face), BR_MEMORY_FACES);
+            memcpy(new_faces, gMr_blendy->model->faces, gMr_blendy->model->nfaces * sizeof(br_face));
+            BrResFree(gMr_blendy->model->faces);
+            gMr_blendy->model->faces = new_faces;
+            DRModelUpdateAndKevificateMaterials(gMr_blendy->model, BR_MODU_ALL);
+            track_spec->columns[z][x].actor_0x8 = gMr_blendy;
+        }
+    } else {
+        BrActorEnum(pActor, ProcessModelsCB, track_spec);
+    }
+    SetSmashableModel(pActor);
+    return 0;
+}
 
 // ProcessModels
 

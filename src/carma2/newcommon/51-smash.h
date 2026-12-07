@@ -314,7 +314,7 @@ extern float C2_HOOK_FASTCALL BashObject(tPhysics_object* pObject, br_actor* pAc
 
 extern void C2_HOOK_FASTCALL NonCarSnapSmashCallback(tPhysics_object* pObject, br_vector3* pPosition, br_vector3* pNormal, br_vector3* pForce);
 
-extern int C2_HOOK_FASTCALL SmashFaceMustBeUpdateable(br_material* pMaterial);
+extern int C2_HOOK_FASTCALL SmashFaceMustBeUpdateable(br_material* pMaterial, br_model*);
 
 extern intptr_t C2_HOOK_CDECL MungeMaterialCB(br_actor* pActor, void* pData);
 
