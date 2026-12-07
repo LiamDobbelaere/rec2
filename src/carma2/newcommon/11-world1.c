@@ -115,6 +115,11 @@ int gDropped_powerup_index;
 // GLOBAL: CARMA2_CHEAT 0x006b2fdc
 char* gDrop_actor_name;
 
+// GLOBAL: CARMA2_HW 0x006ab94c
+// GLOBAL: CARMA2_SW 0x006a539c
+// GLOBAL: CARMA2_CHEAT 0x006b2fdc
+char* gDrop_actor_name;
+
 // GLOBAL: CARMA2_HW 0x006ab948
 // GLOBAL: CARMA2_SW 0x006a5398
 // GLOBAL: CARMA2_CHEAT 0x006b2fd8
@@ -1388,6 +1393,20 @@ void C2_HOOK_FASTCALL MoveZAccR3(void) {
 void C2_HOOK_FASTCALL MoveZAccR4(void) {
 
     MoveAccessory(0.0f, 0.0f, -0.002f);
+}
+
+// STUB: CARMA2_HW 0x005076a0
+// STUB: CARMA2_SW 0x00502af0
+// STUB: CARMA2_CHEAT 0x0050d090
+void C2_HOOK_FASTCALL DropActor(int pIndex, int pPowerup) {
+    NOT_IMPLEMENTED();
+}
+
+// STUB: CARMA2_HW 0x005088b0
+// STUB: CARMA2_SW 0x00503d00
+// STUB: CARMA2_CHEAT 0x0050e2a0
+void C2_HOOK_FASTCALL DeleteAcc(void) {
+    NOT_IMPLEMENTED();
 }
 
 // FUNCTION: CARMA2_HW 0x0050c980
