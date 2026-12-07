@@ -289,7 +289,7 @@ extern void C2_HOOK_FASTCALL AddTransformTypeToPipingSession(br_actor* pActor, t
 
 extern void C2_HOOK_FASTCALL AddOppoRenderageToPipingSession(tOpponent_spec* pOpponent_spec, int pEnable);
 
-// PipeSingleCrush
+extern void C2_HOOK_FASTCALL PipeSingleCrush(br_model* pModel, const br_vector3* pVector, const float* pValues);
 
 extern void C2_HOOK_FASTCALL PipeSingleSpark(int pSpark_index, const br_vector3* pPos, const br_vector3* pV);
 
