@@ -110,6 +110,7 @@ br_error C2_HOOK_CDECL BrDevCheckAdd(br_device** pdev, const char* name, const c
 }
 
 // FUNCTION: CARMA2_HW 0x005286d0
+// FUNCTION: CARMA2_SW 0x00523d50
 // FUNCTION: CARMA2_CHEAT 0x0052e2c0
 br_error C2_HOOK_CDECL BrDevAddConfig(const char* config) {
     const char* end;
