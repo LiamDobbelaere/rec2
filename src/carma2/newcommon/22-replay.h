@@ -51,15 +51,15 @@ extern void C2_HOOK_FASTCALL PostProcess(int pFrame_period);
 
 extern void C2_HOOK_FASTCALL DoActionReplay(tU32 pFrame_period);
 
-// MoveToEndOfReplay
+extern void C2_HOOK_FASTCALL MoveToEndOfReplay(void);
 
-// MoveToStartOfReplay
+extern void C2_HOOK_FASTCALL MoveToStartOfReplay(void);
 
 extern void C2_HOOK_FASTCALL PollActionReplayControls(tU32* pFrame_period, tU32* pAverage_frame_period);
 
 extern void C2_HOOK_FASTCALL CheckReplayTurnOn(void);
 
-// InitializeActionReplayPix
+extern void C2_HOOK_FASTCALL InitializeActionReplayPix(void);
 
 extern void C2_HOOK_FASTCALL FreeActionReplayPix(void);
 
@@ -73,7 +73,7 @@ extern void C2_HOOK_FASTCALL AfterActionReplay(void);
 
 extern void C2_HOOK_FASTCALL ToggleReplay(tU32* pFrame_period, tU32* pFrame_period_2);
 
-// DisplayMovieStatusPanel
+extern void C2_HOOK_FASTCALL DisplayMovieStatusPanel(int pCam_text_shown);
 
 extern void C2_HOOK_FASTCALL ApplyTime(tU32 pTime);
 
