@@ -60,6 +60,8 @@ extern void C2_HOOK_FASTCALL PDInitTimer(void);
 
 extern tU32 C2_HOOK_FASTCALL PDGetTotalTime(void);
 
+extern int C2_HOOK_FASTCALL PDGetASCIIFromKey(int pKey);
+
 extern int C2_HOOK_FASTCALL PDGetMicroseconds(void);
 
 extern int C2_HOOK_FASTCALL PDstricmp(const char* str1, const char* str2);
