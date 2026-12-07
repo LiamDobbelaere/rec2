@@ -60,7 +60,7 @@ extern void C2_HOOK_FASTCALL SpherePolyFaceCollide(const tCollision_shape_sphere
 
 extern void C2_HOOK_FASTCALL SphereBoxFaceCollide(const tCollision_shape_sphere_data* pSphere, const tCollision_shape_box* pBox, const br_vector3* pStart, const br_vector3* pEnd, br_vector3* pPoint, br_vector3* pNormal, br_scalar* pCollision_t);
 
-// SphereFaceCollide
+extern void C2_HOOK_FASTCALL SphereFaceCollide(tFace_ref* pFace, const br_vector3* pStart, const br_vector3* pEnd, br_scalar pRadius, br_vector3* pPoint, br_vector3* pNormal, br_scalar* pT);
 
 extern void C2_HOOK_FASTCALL CheckSingleFace(tFace_ref* pFace, br_vector3* ray_pos, br_vector3* ray_dir, br_vector3* normal, br_scalar* rt, br_vector3* coll_pos);
 

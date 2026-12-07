@@ -4817,6 +4817,22 @@ typedef struct {
     tPolyhedron_edge_indexes* edges;
 } tPhysics_wall_workspace;
 
+typedef struct tPhysics_quick_hinge {
+    tU32 field_0x0;
+    tPhysics_object* partner;
+    br_matrix34 field_0x8;
+    br_matrix34 field_0x38;
+} tPhysics_quick_hinge;
+
+/* FIXME: name and layout are guesses. */
+typedef struct tForce_group {
+    int count;
+    tPhysics_joint_force* forces;
+    undefined field_0x8[12];
+    br_scalar* orthogonal;
+    br_scalar* matrix;
+} tForce_group;
+
 typedef struct tPhysics_object {
     br_actor* actor;
     float M;
@@ -4862,22 +4878,22 @@ typedef struct tPhysics_object {
     br_vector3 rotate_omega;
     br_vector3 field_0x1cc;
     tPhysics_object* field183_0x1d8;
-    undefined field_0x1dc;
+    tS8 field_0x1dc;
     undefined collision_flag;
     undefined field_0x1de;
     undefined field_0x1df;
     tU8 field_0x1e0;
     undefined field_0x1e1[3];
-    undefined4 field_0x1e4;
+    tPhysics_quick_hinge* field_0x1e4;
     br_matrix34 field_0x1e8;
-    struct tPhysics_workspace* field_0x218;
+    tForce_group* field_0x218;
     float field_0x21c;
     tPhysics_object* next;
     tPhysics_object* child;
     tPhysics_object* parent;
     tPhysics_object* prev;
     tPhysics_object* field_0x230;
-    void* field_0x234;
+    tPhysics_object* field_0x234;
     tU8 flags_0x238;
     tU8 field_0x239;
     undefined field_0x23a[2];
@@ -4980,15 +4996,6 @@ typedef struct {
     int field_0x8;
     tDriver driver;
 } tCrush_info_buffer;
-
-/* FIXME: name and layout are guesses. */
-typedef struct tForce_group {
-    int count;
-    tPhysics_joint_force* forces;
-    undefined field_0x8[12];
-    br_scalar* orthogonal;
-    br_scalar* matrix;
-} tForce_group;
 
 typedef struct {
     int count;
@@ -6070,7 +6077,7 @@ typedef struct {
 
 typedef struct tWorld_callbacks {
     int (C2_HOOK_FASTCALL * process_forces)(tPhysics_joint_force*, br_scalar*, int);
-    int (C2_HOOK_FASTCALL * process_joint_forces)(void*, void*, void*);
+    int (C2_HOOK_FASTCALL * process_joint_forces)(tPhysics_joint_force** pForces, br_scalar* pImpulses, int pCount);
     void (C2_HOOK_FASTCALL * new_face_list)(tPhysics_object*, tFace_ref *);
     int (C2_HOOK_FASTCALL * find_faces_in_box)(tBounds*, tFace_ref*, int, struct tWorld_callbacks*);
     tNon_car_spec* (C2_HOOK_FASTCALL * pull_actor_from_world)(br_actor*);
@@ -6707,6 +6714,7 @@ typedef enum {
     ePhysicsError_OutOfMemory = 6,
     ePhysicsError_error7 = 7, /* FIXME: name (ConstructTetrahedron: all points lie in one plane) */
     ePhysicsError_error9 = 9,
+    ePhysicsError_CorruptGroup = 10,
     ePhysicsError_InsufficientSizedBuffer = 12
 } tPhysicsError;
 

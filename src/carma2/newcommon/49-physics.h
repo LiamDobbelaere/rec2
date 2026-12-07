@@ -22,13 +22,17 @@ extern undefined4 gDAT_006940b8;
 
 extern int gPrepared_objects;
 
+extern int gJoint_limit_10_hit;
+
 extern int gCount_friction_forces;
-
 extern tPhysics_joint_force gFriction_forces[50];
-
 extern int gPHIL_collision_group;
-
 extern int gInter_group_hit_count;
+extern tPhysics_object** gReduced_object_list;
+extern int gReduced_object_not_moving;
+extern undefined4 gDAT_006940b8;
+
+extern undefined4 gDAT_0065d014;
 
 extern tPhysicsError_cbfn* gPhysics_error_cb;
 extern br_scalar* gPhysics_buffer1_ptr;
@@ -71,13 +75,13 @@ extern tFace_ref* C2_HOOK_FASTCALL FUN_004227a0(br_vector3* pPosition, br_vector
 
 extern tFace_ref* C2_HOOK_FASTCALL RayCastInBox(br_vector3* pPosition, br_vector3* pDirection, br_vector3* pNormal, br_scalar* pT, br_vector3* pCollision_position, tPhysics_object* pObject);
 
-// FaceOffCount2
+extern void C2_HOOK_FASTCALL FaceOffCount2(void);
 
-// FaceOffCount
+extern void C2_HOOK_FASTCALL FaceOffCount(void);
 
-// FaceOnCount
+extern void C2_HOOK_FASTCALL FaceOnCount(void);
 
-// EliminateFaces
+extern int C2_HOOK_FASTCALL EliminateFaces(tPhysics_object* pObject, tPhysics_shape* pShape, br_matrix34* pMat);
 
 // GetShapePoint
 
@@ -85,7 +89,7 @@ extern int C2_HOOK_FASTCALL GetObjectObjectEdgeIntersections(tPhysics_object* pO
 
 extern int C2_HOOK_FASTCALL GetFaceEdgeIntersection(tPhysics_object* pObject, tPhysics_shape* pShape, tPhysics_joint_force* pForces, int pCount, int pMax_count, tPhysics_wall_workspace* pWorkspace, void* pUnused, int* pTouched);
 
-// GetSphereToFacePoints
+extern int C2_HOOK_FASTCALL GetSphereToFacePoints(tPhysics_object* pObject, tCollision_shape_sphere_data* pSphere, tPhysics_joint_force* pForces, int pCount, int pMax_count, br_vector3* pSphere_start, br_vector3* pSphere_end, br_matrix34* pMatrix);
 
 extern int C2_HOOK_FASTCALL CheckSingleEdgeWithSphere(br_vector3* pEdge_start, br_vector3* pEdge_end, tPhysics_object* pObject, tCollision_shape_sphere_data* pSphere, tPhysics_joint_force* pForces, int pCount, br_vector3* pSphere_start, br_vector3* pSphere_end, tFace_ref* pFace);
 
@@ -101,9 +105,9 @@ extern int C2_HOOK_FASTCALL WorldPointCollision(const br_vector3* pPoint, tPhysi
 
 extern int C2_HOOK_FASTCALL CheckSingleEdgeWithObjectEdges(br_vector3* pEdge_start, br_vector3* pEdge_end, tPhysics_object* pObject, tPhysics_shape* pShape, tPhysics_joint_force* pForces, int pCount, tFace_ref* pFace, tPhysics_wall_workspace* pWorkspace);
 
-extern int C2_HOOK_FASTCALL GetEdgeToEdgePoints(tPhysics_object* pObject, tPhysics_shape* pShape, tPhysics_joint_force* pForces, int pCount, int pMax_count, tPhysics_wall_workspace* pWorkspace, undefined4 pUnused);
+extern int C2_HOOK_FASTCALL GetEdgeToEdgePoints(tPhysics_object* pObject, tPhysics_shape* pShape, tPhysics_joint_force* pForces, int pCount, int pMax_count, tPhysics_wall_workspace* pWorkspace, void* pUnused);
 
-// SetUpWorkspace
+extern void C2_HOOK_FASTCALL SetUpWorkspace(tPhysics_object* pObject, tPhysics_shape* pShape, tPhysics_wall_workspace* pWorkspace);
 
 extern int C2_HOOK_FASTCALL GetObjectWallForceInfo(tPhysics_object* pObject, tPhysics_joint_force* pForces, int pCount);
 
@@ -147,7 +151,7 @@ extern int C2_HOOK_FASTCALL FUN_00429900(const br_vector3* pStart_1, const br_ve
 
 extern br_scalar C2_HOOK_FASTCALL HierarchyCalcEnergy(tPhysics_object* pObject);
 
-// CheckCollisionList
+extern void C2_HOOK_FASTCALL CheckCollisionList(tPhysics_object* pObject);
 
 extern void C2_HOOK_FASTCALL MakeJointVelocitiesVector(br_scalar* pVelocities, tPhysics_joint_force** pForces, int pCount);
 
@@ -155,39 +159,39 @@ extern void C2_HOOK_FASTCALL ApplySingleForce(tPhysics_joint_force* pForce, br_s
 
 extern void C2_HOOK_FASTCALL ApplyJointForces(tPhysics_joint_force** pForces, br_scalar* pAmounts, int pCount);
 
-// SkipForces
+extern void C2_HOOK_FASTCALL SkipForces(tPhysics_joint_force* pForce, int* pIndex);
 
-// ScaleUpObjectMI
+extern void C2_HOOK_FASTCALL ScaleUpObjectMI(tPhysics_object* pObject, br_scalar pFactor);
 
-// CheckForTwang
+extern void C2_HOOK_FASTCALL CheckForTwang(tPhysics_joint_force** pForces, br_scalar* pImpulses, int pCount, tWorld_callbacks* pCallbacks);
 
 extern void C2_HOOK_FASTCALL CreateJointForce(tPhysics_object* pObject, tPhysics_object* pPartner, tPhysics_joint_force* pForce, const br_vector3* pDirection);
 
 extern void C2_HOOK_FASTCALL CreateJointTorque(tPhysics_object* pObject, tPhysics_object* pPartner, tPhysics_joint_force* pForce, const br_vector3* pDirection);
 
-extern tPhysics_workspace* C2_HOOK_FASTCALL AllocateObjectWorkspace(int pCount);
+extern tForce_group* C2_HOOK_FASTCALL AllocateObjectWorkspace(int pCount);
 
-// RedoQuickHingeVelocities
+extern void C2_HOOK_FASTCALL RedoQuickHingeVelocities(tPhysics_object* pObject);
 
 extern int C2_HOOK_FASTCALL GetJointForces(tPhysics_object* pObject, tPhysics_joint_force* pForces);
 
-// GetUniversalRotationAngle
+extern void C2_HOOK_FASTCALL GetUniversalRotationAngle(br_matrix34* pMat_1, br_matrix34* pMat_2, br_vector3* pV1, br_vector3* pV2, br_vector3* pV3, br_vector3* pV4, br_vector3* pOut, br_vector3* pAxis);
 
-// GetObjectsParent
+extern tPhysics_object* C2_HOOK_FASTCALL GetObjectsParent(tPhysics_object* pObject);
 
-// GetJointLimits
+extern int C2_HOOK_FASTCALL GetJointLimits(tPhysics_object* pObject, tPhysics_joint_force* pForces, int pCount, int pMax_count);
 
-// GetListJointLimits
+extern int C2_HOOK_FASTCALL GetListJointLimits(tPhysics_object* pObject, tPhysics_joint_force* pForces, int pCount, int pMax_count);
 
-// GetGroupJointLimits
+extern int C2_HOOK_FASTCALL GetGroupJointLimits(tPhysics_object* pObject, tPhysics_joint_force* pForces, int pCount, int pMax_count, tWorld_callbacks* pCallbacks);
 
-// LimitOmega
+extern int C2_HOOK_FASTCALL LimitOmega(tPhysics_object* pObject);
 
 extern void C2_HOOK_FASTCALL CapOmega(tPhysics_object* pObject);
 
-// ListLimitOmega
+extern int C2_HOOK_FASTCALL ListLimitOmega(tPhysics_object* pObject);
 
-// GroupLimitOmega
+extern int C2_HOOK_FASTCALL GroupLimitOmega(tPhysics_object* pObject);
 
 extern void C2_HOOK_FASTCALL PositionWorldJointedObject(tPhysics_object* pObject, br_scalar pDelta_time);
 
@@ -231,7 +235,7 @@ extern void C2_HOOK_FASTCALL SetGroup(tPhysics_object* pObject, int pGroup);
 
 // GroupTogether
 
-// GetPreCalculatedJointForces
+extern int C2_HOOK_FASTCALL GetPreCalculatedJointForces(tPhysics_joint_force** pForces, tPhysics_object* pObject, tForce_group** pGroups, int* pCount_groups);
 
 extern void C2_HOOK_FASTCALL MakeObjectListDoSomething(tPhysics_object* pObject);
 
@@ -243,27 +247,27 @@ extern void C2_HOOK_FASTCALL MakeObjectListDoSomething(tPhysics_object* pObject)
 
 // CheckForObjectHierachyTouchingObjectList
 
-// MakeObjectDoSomething
+extern void C2_HOOK_FASTCALL MakeObjectDoSomething(tPhysics_object* pObject, tPhysics_object* pList);
 
-// GetReducedList
+extern tPhysics_object** C2_HOOK_FASTCALL GetReducedList(tPhysics_object* pObject, tPhysics_object* pList, tPhysics_object** pTail);
 
-// ReduceReducedList
+extern tPhysics_object** C2_HOOK_FASTCALL ReduceReducedList(tPhysics_object* pObject, tPhysics_object** pList);
 
 extern void C2_HOOK_FASTCALL SetObjectTrialPositionType(tPhysics_object* pObject, int pType);
 
-// FillInTrialWorkspace
+extern void C2_HOOK_FASTCALL FillInTrialWorkspace(tPhysics_object* pObject, tPhysics_object* pOther, tWorld_callbacks* pCallbacks);
 
 extern int C2_HOOK_FASTCALL FlagsAreGo(tPhysics_object* pCollision_1, tPhysics_object* pCollision_2);
 
-// CollideObjectWithReducedObjectList
+extern int C2_HOOK_FASTCALL CollideObjectWithReducedObjectList(tPhysics_object* pObject, tPhysics_object* pList, tPhysics_joint_force* pForces, int pCount, tPhysics_object* pDo_something_list, tWorld_callbacks* pCallbacks);
 
-// AddObjectToReducedList
+extern void C2_HOOK_FASTCALL AddObjectToReducedList(tPhysics_object* pObject, tPhysics_object** pList);
 
-// ReducedFindObjectCollisions
+extern int C2_HOOK_FASTCALL ReducedFindObjectCollisions(tPhysics_object* pObject, tPhysics_object** pList, tPhysics_joint_force* pForces, int pCount, tWorld_callbacks* pCallbacks, tPhysics_object* pDo_something_list);
 
-// FindObjectCollisions
+extern int C2_HOOK_FASTCALL FindObjectCollisions(tPhysics_object* pObject, tPhysics_object* pList, tPhysics_joint_force* pForces, int pCount, tWorld_callbacks* pCallbacks);
 
-// DoRigidJoints
+extern void C2_HOOK_FASTCALL DoRigidJoints(tPhysics_joint_force* pForces, int pCount);
 
 extern int C2_HOOK_FASTCALL DoInterGroupCollisions(tPhysics_object** pObject_list, tPhysics_object* pObject, tPhysics_joint_force* pForces, tPhysics_joint_force* pOld_forces, int pCount_old_forces, tWorld_callbacks* pCallbacks);
 
@@ -271,37 +275,37 @@ extern int C2_HOOK_FASTCALL ReduceEffectOfForces(tPhysics_joint_force* pForces, 
 
 extern void C2_HOOK_FASTCALL DoCollisions(tPhysics_object** pObject_list, tWorld_callbacks* pCallbacks);
 
-// AddDoubleTorqueToMatrix
+extern void C2_HOOK_FASTCALL AddDoubleTorqueToMatrix(br_scalar* pMatrix, int pRows, int pIndex, tPhysics_joint_force** pForces, int pColumns);
 
-// DRMatrix33Inverse
+extern void C2_HOOK_FASTCALL DRMatrix33Inverse(br_scalar* pResult, const br_scalar* pInput);
 
-// SetUpQuickHingeData
+extern void C2_HOOK_FASTCALL SetUpQuickHingeData(tPhysics_object* pObject, tPhysics_object* pPartner, br_vector3* pAxis);
 
-// InitQuickHinge
+extern void C2_HOOK_FASTCALL InitQuickHinge(tPhysics_object* pObject);
 
-// CalcQuickHingeData
+extern void C2_HOOK_FASTCALL CalcQuickHingeData(tPhysics_object* pObject);
 
 extern void C2_HOOK_FASTCALL SetUpForce(br_vector3* pAngular, br_vector3* pLinear, const br_vector3* pPoint, const br_vector3* pDirection, tPhysics_object* pObject);
 
-// SetUpTorqueHingePartners
+extern tPhysics_object* C2_HOOK_FASTCALL SetUpTorqueHingePartners(br_vector3* pAngular, br_vector3* pLinear, br_vector3* pPartner_angular, br_vector3* pPartner_linear, const br_vector3* pTorque, tPhysics_object* pObject);
 
-// SetUpHingePartners
+extern tPhysics_object* C2_HOOK_FASTCALL SetUpHingePartners(br_vector3* pAngular, br_vector3* pLinear, br_vector3* pPartner_angular, br_vector3* pPartner_linear, tPhysics_object* pObject);
 
 extern void C2_HOOK_FASTCALL MakeMatrix(br_scalar* pMatrix, int pRows, tPhysics_joint_force** pForces, int pColumns);
 
 extern void C2_HOOK_FASTCALL RestoreListOmega(tPhysics_object* pObject);
 
-// RestoreGroupOmegas
+extern void C2_HOOK_FASTCALL RestoreGroupOmegas(tPhysics_object* pObject);
 
-// MakeVelocitiesVector2
+extern int C2_HOOK_FASTCALL MakeVelocitiesVector2(br_scalar* pOutput, tPhysics_joint_force** pForces, int pCapacity, int pCount);
 
-// MakeVelocitiesVector
+extern int C2_HOOK_FASTCALL MakeVelocitiesVector(br_scalar* pVelocities, tPhysics_joint_force** pForces, int pCapacity, int pCount);
 
 extern void C2_HOOK_FASTCALL NewAddFrictionObjectObject(tPhysics_joint_force* pForce);
 
 extern void C2_HOOK_FASTCALL NewAddFriction(tPhysics_joint_force* pForce, tWorld_callbacks* pCallbacks);
 
-// ApplyForces
+extern void C2_HOOK_FASTCALL ApplyForces(tPhysics_joint_force* pForces, br_scalar* pImpulses, int pCount);
 
 // DoJointFriction
 
@@ -323,7 +327,7 @@ extern void C2_HOOK_FASTCALL ResetObjectAndChildren(tPhysics_object* pObject);
 
 extern void C2_HOOK_FASTCALL ResetObjectList(tPhysics_object* pObjects);
 
-// RepositionObjectGroup
+extern int C2_HOOK_FASTCALL RepositionObjectGroup(tPhysics_object** pObject_list, tPhysics_object* pObject, tWorld_callbacks* pCallbacks);
 
 extern void C2_HOOK_FASTCALL SimpleRotate(tPhysics_object* pObject, br_scalar pDt);
 
@@ -353,9 +357,9 @@ extern int C2_HOOK_FASTCALL FUN_004c2d60(tPhysics_object* pObject, tWorld_callba
 
 extern void OrderObjectListOnX(tPhysics_object** pObject_list);
 
-// SwapPair
+extern void C2_HOOK_FASTCALL SwapPair(tPhysics_object* pObject_1, tPhysics_object* pObject_2);
 
-// CheckObjectsPostionInList
+extern void C2_HOOK_FASTCALL CheckObjectsPostionInList(tPhysics_object* pObject, tPhysics_object** pList);
 
 extern int C2_HOOK_FASTCALL TestForWrongAnswer(const br_scalar* pOriginal, const br_scalar* pRhs, const br_scalar* pResult, int pSize);
 

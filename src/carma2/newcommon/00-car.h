@@ -183,7 +183,7 @@ extern int C2_HOOK_FASTCALL DoEnvironmentSmashes(tPhysics_joint_force* pForces, 
 
 extern int C2_HOOK_FASTCALL ProcessForcesCallback(tPhysics_joint_force* pForces, br_scalar* pImpulses, int pCount);
 
-extern int C2_HOOK_FASTCALL ProcessJointForcesCallBack(void* pArg1, void* pArg2, void* pArg3);
+extern int C2_HOOK_FASTCALL ProcessJointForcesCallBack(tPhysics_joint_force** pForces, br_scalar* pImpulses, int pCount);
 
 extern int C2_HOOK_FASTCALL FUN_0041e320(void);
 
