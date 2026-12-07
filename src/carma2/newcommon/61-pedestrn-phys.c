@@ -87,6 +87,13 @@ const tPed_anim_seq gScare_ped_anim_sequence = {
     4, { 1, 2, 1, 99 },
 };
 
+// GLOBAL: CARMA2_HW 0x0065e4e4
+// GLOBAL: CARMA2_SW 0x00658e1c
+// GLOBAL: CARMA2_CHEAT 0x00665b9c
+const tPed_anim_seq gCalm_ped_anim_sequence = {
+    2, { 0, 99 },
+};
+
 // GLOBAL: CARMA2_HW 0x0065e560
 // GLOBAL: CARMA2_SW 0x00658e98
 // GLOBAL: CARMA2_CHEAT 0x00665c18

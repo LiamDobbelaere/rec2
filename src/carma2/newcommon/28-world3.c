@@ -74,20 +74,10 @@ tU8* gTrack_flic_buffer;
 // GLOBAL: CARMA2_CHEAT 0x006b25e0
 tFlic_descriptor gTrack_flic_descriptor;
 
-// GLOBAL: CARMA2_HW 0x006aaf40
-// GLOBAL: CARMA2_SW 0x006a4990
-// GLOBAL: CARMA2_CHEAT 0x006b25d8
-tU8* gTrack_flic_buffer;
-
 // GLOBAL: CARMA2_HW 0x006aaf48
 // GLOBAL: CARMA2_SW 0x006a4998
 // GLOBAL: CARMA2_CHEAT 0x006b25dc
 tU32 gTrack_flic_buffer_size;
-
-// GLOBAL: CARMA2_HW 0x006aaf50
-// GLOBAL: CARMA2_SW 0x006a49a0
-// GLOBAL: CARMA2_CHEAT 0x006b25e0
-tFlic_descriptor gTrack_flic_descriptor;
 
 // FUNCTION: CARMA2_HW 0x00504b30
 // FUNCTION: CARMA2_SW 0x005002f0

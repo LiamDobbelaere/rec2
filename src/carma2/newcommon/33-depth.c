@@ -415,33 +415,6 @@ void C2_HOOK_FASTCALL InstantDepthChange(tDepth_effect_type pType, br_pixelmap* 
 #endif
 #else
 inline void C2_HOOK_FASTCALL InstantDepthChange(tDepth_effect_type pType, br_pixelmap* pSky_texture, int pStart, int pEnd, int pRed, int pGreen, int pBlue, int pParam_8) {
-#else
-inline void C2_HOOK_FASTCALL InstantDepthChange(tDepth_effect_type pType, br_pixelmap* pSky_texture, int pStart, int pEnd, int pRed, int pGreen, int pBlue, int pParam_8) {
-
-    if (pType == eDepth_effect_none) {
-        pStart = 3;
-        pEnd = 3;
-    }
-    /* FIXME: pSky_texture and pParam_8 are unused on SW */
-    gHorizon_material->colour_map = gProgram_state.current_depth_effect.sky_texture;
-    BrMaterialUpdate(gHorizon_material, BR_MATU_ALL);
-    MungeSkyVs(gForward_sky_model, gHorizon_material);
-
-    gProgram_state.current_depth_effect.type = pType;
-    gProgram_state.current_depth_effect.start = pStart;
-    gProgram_state.current_depth_effect.end = pEnd;
-    gProgram_state.current_depth_effect.colour.red = pRed;
-    gProgram_state.current_depth_effect.colour.green = pGreen;
-    gProgram_state.current_depth_effect.colour.blue = pBlue;
-
-    gProgram_state.default_depth_effect.type = pType;
-    gProgram_state.default_depth_effect.start = pStart;
-    gProgram_state.default_depth_effect.end = pEnd;
-    gProgram_state.default_depth_effect.colour.red = pRed;
-    gProgram_state.default_depth_effect.colour.green = pGreen;
-    gProgram_state.default_depth_effect.colour.blue = pBlue;
-}
-#endif
 
     if (pType == eDepth_effect_none) {
         pStart = 3;
@@ -610,7 +583,7 @@ inline void C2_HOOK_FASTCALL DoHorizon(br_pixelmap* pRender_buffer, br_pixelmap*
         gHorizon_material->map_transform.m[2][1] = 0.0f;
         BrMaterialUpdate(gHorizon_material, BR_MATU_ALL);
         actor->render_style = BR_RSTYLE_FACES;
-        BrZbsSceneRenderAdd(actor);
+        BrZsbSceneRenderAdd(actor);
         actor->render_style = BR_RSTYLE_NONE;
     }
 }

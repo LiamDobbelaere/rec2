@@ -66,14 +66,6 @@ tNon_car_spec* gActive_non_car_list[99];
 tS8 gNon_car_spec_indices[100];
 
 // GLOBAL: CARMA2_HW 0x00676854
-int gStop_opponents_moving;
-
-// GLOBAL: CARMA2_HW 0x0079ef40
-// GLOBAL: CARMA2_SW 0x007954e0
-// GLOBAL: CARMA2_CHEAT 0x007a65e0
-tS8 gNon_car_spec_indices[100];
-
-// GLOBAL: CARMA2_HW 0x00676854
 // GLOBAL: CARMA2_SW 0x00670fc4
 // GLOBAL: CARMA2_CHEAT 0x0067e104
 int gStop_opponents_moving;
@@ -1685,13 +1677,6 @@ int C2_HOOK_FASTCALL FindFloorInBoxBU(br_vector3* pPosition, br_vector3* pDirect
 // FUNCTION: CARMA2_SW 0x0041e5a0
 // FUNCTION: CARMA2_CHEAT 0x0041e7d0
 void C2_HOOK_FASTCALL FUN_0041e570(void) {
-}
-
-// FUNCTION: CARMA2_HW 0x0041e570
-// FUNCTION: CARMA2_SW 0x0041e5a0
-// FUNCTION: CARMA2_CHEAT 0x0041e7d0
-void C2_HOOK_FASTCALL FUN_0041e570(void) {
-
 }
 
 // FUNCTION: CARMA2_HW 0x0041e580

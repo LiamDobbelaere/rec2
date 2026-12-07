@@ -177,18 +177,15 @@ tSmashable_environment_name* gSmashable_noncars;
 // GLOBAL: CARMA2_CHEAT 0x006bef2c
 int gCount_smashable_noncars;
 
-#ifdef REC2_HW
 #ifdef REC2_SW
 // GLOBAL: CARMA2_SW 0x006a3fe8
 int gOffset;
 #endif
 
 // GLOBAL: CARMA2_HW 0x006a8718
-// GLOBAL: CARMA2_CHEAT 0x006b0290
 // GLOBAL: CARMA2_SW 0x006a26e8
 // GLOBAL: CARMA2_CHEAT 0x006b0290
 br_matrix4 gCameraToScreen;
-#endif
 
 // GLOBAL: CARMA2_HW 0x006a82b0
 // GLOBAL: CARMA2_SW 0x006a2310

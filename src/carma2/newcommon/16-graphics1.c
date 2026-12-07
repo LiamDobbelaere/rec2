@@ -497,7 +497,7 @@ void C2_HOOK_FASTCALL ProcessShadow(tCar_spec* pCar, br_actor* pWorld, tTrack_sp
         }
         if (f_num != 0) {
             DisableLights();
-            BrZbsSceneRenderBegin(gUniverse_actor, gCamera, gRender_screen, gDepth_buffer);
+            BrZsbSceneRenderBegin(gUniverse_actor, gCamera, gRender_screen, gDepth_buffer);
             EnableLights();
             BrSetScreenZOffset(2);
             gShadow_model->vertices = verts;
@@ -506,7 +506,7 @@ void C2_HOOK_FASTCALL ProcessShadow(tCar_spec* pCar, br_actor* pWorld, tTrack_sp
             gShadow_model->nvertices = 3 * f_num;
             gShadow_actor->render_style = BR_RSTYLE_FACES;
             BrModelAdd(gShadow_model);
-            BrZbsSceneRenderAdd(gShadow_actor);
+            BrZsbSceneRenderAdd(gShadow_actor);
             BrModelRemove(gShadow_model);
             if (pCar->shadow_intersection_flags != 0) {
                 oily_count = GetOilSpillCount();
@@ -515,13 +515,13 @@ void C2_HOOK_FASTCALL ProcessShadow(tCar_spec* pCar, br_actor* pWorld, tTrack_sp
                         GetOilSpillDetails(i, &oily_actor, &oily_size);
                         if (oily_actor != NULL) {
                             MungeIndexedOilsHeightAboveGround(i);
-                            BrZbsSceneRenderAdd(oily_actor);
+                            BrZsbSceneRenderAdd(oily_actor);
                         }
                     }
                 }
             }
             BrSetScreenZOffset(0);
-            BrZbsSceneRenderEnd();
+            BrZsbSceneRenderEnd();
             for (i = 0; i < f_num; i++) {
                 if (gFancy_shadow) {
                     material = gShadow_model->faces[i].material;

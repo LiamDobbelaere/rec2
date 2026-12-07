@@ -78,11 +78,6 @@ int gLast_it_change;
 // GLOBAL: CARMA2_CHEAT 0x006951d8
 int gWinner_declared;
 
-// GLOBAL: CARMA2_HW 0x00659c00
-// GLOBAL: CARMA2_SW 0x00654598
-// GLOBAL: CARMA2_CHEAT 0x00660520
-int gGame_scores[12] = { 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20 };
-
 // GLOBAL: CARMA2_HW 0x0068d92c
 // GLOBAL: CARMA2_SW 0x00687984
 // GLOBAL: CARMA2_CHEAT 0x006951cc
@@ -112,11 +107,6 @@ int gNet_ped_headup;
 // GLOBAL: CARMA2_SW 0x00795048
 // GLOBAL: CARMA2_CHEAT 0x007a6188
 int gNet_cash_headup;
-
-// GLOBAL: CARMA2_HW 0x0068d934
-// GLOBAL: CARMA2_SW 0x0068798c
-// GLOBAL: CARMA2_CHEAT 0x006951d4
-int gNot_shown_race_type_headup;
 
 // SendShapeNumbers
 

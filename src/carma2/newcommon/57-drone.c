@@ -213,11 +213,6 @@ int gSelected_drone_path_index = -1;
 // GLOBAL: CARMA2_CHEAT 0x00689974
 tU32 gNext_drone_edit_path_munge;
 
-// GLOBAL: CARMA2_HW 0x005947b0
-// GLOBAL: CARMA2_SW 0x0058f710
-// GLOBAL: CARMA2_CHEAT 0x0059b108
-int gSelected_drone_path_node_index = -1;
-
 // GLOBAL: CARMA2_HW 0x005947bc
 // GLOBAL: CARMA2_SW 0x0058f71c
 // GLOBAL: CARMA2_CHEAT 0x0059b114
@@ -228,16 +223,6 @@ int gSelected_drone_form_index = -1;
 // GLOBAL: CARMA2_SW 0x0067eab8
 // GLOBAL: CARMA2_CHEAT 0x0068bc20
 char gDrone_edit_message[256];
-
-// GLOBAL: CARMA2_HW 0x005947b8
-// GLOBAL: CARMA2_SW 0x0058f718
-// GLOBAL: CARMA2_CHEAT 0x0059b110
-int gSelected_drone_path_index = -1;
-
-// GLOBAL: CARMA2_HW 0x006820cc
-// GLOBAL: CARMA2_SW 0x0067c80c
-// GLOBAL: CARMA2_CHEAT 0x00689974
-tU32 gNext_drone_edit_path_munge;
 
 // GLOBAL: CARMA2_HW 0x0068452c
 // GLOBAL: CARMA2_SW 0x0067ec6c
@@ -266,15 +251,6 @@ const char* gDrone_type_names[4] = {
     "CHOPPER",
 };
 
-// GLOBAL: CARMA2_HW 0x00594780
-// GLOBAL: CARMA2_SW 0x0058f6e0
-// GLOBAL: CARMA2_CHEAT 0x0059b0d8
-const char* gGroove_funk_type_names[3] = {
-    "spinnyGroove",
-    "steeringGroove",
-    "spinnyFunk",
-};
-
 // GLOBAL: CARMA2_HW 0x00594738
 // GLOBAL: CARMA2_SW 0x0058f698
 // GLOBAL: CARMA2_CHEAT 0x0059b090
@@ -296,11 +272,6 @@ int gCount_active_drones;
 // GLOBAL: CARMA2_SW 0x0067ec40
 // GLOBAL: CARMA2_CHEAT 0x0068bda8
 int gCount_rendered_drones;
-
-// GLOBAL: CARMA2_HW 0x0068452c
-// GLOBAL: CARMA2_SW 0x0067ec6c
-// GLOBAL: CARMA2_CHEAT 0x0068bdd4
-int gShow_drone_paths;
 
 // GLOBAL: CARMA2_HW 0x006820d8
 // GLOBAL: CARMA2_SW 0x0067c818

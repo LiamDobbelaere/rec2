@@ -274,24 +274,6 @@ const char* gEdit_mode_names[12] = {
     "Crush Test",
 };
 
-// GLOBAL: CARMA2_HW 0x005904c0
-// GLOBAL: CARMA2_SW 0x0058b4b8
-// GLOBAL: CARMA2_CHEAT 0x00595768
-const char* gEdit_mode_names[12] = {
-    "Options",
-    "Cheat",
-    "Accessories",
-    "Powerups",
-    "Special Volumes",
-    "Pedestrians",
-    "Drones",
-    "Opponents",
-    "Prat-cam",
-    "Depth effects",
-    "Damage",
-    "Crush Test",
-};
-
 // Each entry holds the two hashes that KevKeyService() computes for a typed cheat
 // GLOBAL: CARMA2_HW 0x00590970
 // GLOBAL: CARMA2_SW 0x0058b968
