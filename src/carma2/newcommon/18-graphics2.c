@@ -318,16 +318,30 @@ void C2_HOOK_FASTCALL DRSetPalette(br_pixelmap* pThe_palette) {
     DRSetPalette2(pThe_palette, 1);
 }
 
+#ifdef REC2_SW
 // FUNCTION: CARMA2_SW 0x004b1720
 br_pixelmap* C2_HOOK_FASTCALL CreateBlendTable(const br_pixelmap* pPalette, const char* pName, float pF) {
-    float inv_f = 1.0f - pF;
+    float inv_f = 1.0 - pF;
     br_pixelmap* blend_table;
-    const br_colour* palette_pixels;
+    br_colour* colour_i;
+    br_colour* colour_j;
+    br_colour* colour_k;
     br_uint_8* blend_pixels;
     tPath_name path;
     int i;
     int j;
     int k;
+    br_colour value_i;
+    br_colour value_j;
+    int r;
+    int g;
+    int b;
+    int best_index;
+    int min_error;
+    int dr;
+    int dg;
+    int db;
+    int error;
 
     blend_table = BrPixelmapAllocate(BR_PMT_INDEX_8, 256, 256, NULL, 0);
     if (blend_table->identifier != NULL) {
@@ -336,19 +350,22 @@ br_pixelmap* C2_HOOK_FASTCALL CreateBlendTable(const br_pixelmap* pPalette, cons
     blend_table->identifier = BrResStrDup(blend_table, pName);
     BrTableAdd(blend_table);
     blend_pixels = blend_table->pixels;
-    palette_pixels = pPalette->pixels;
-    for (i = 0; i < 256; i++) {
-        for (j = 0; j < 256; j++) {
-            int r = (int)(pF * BR_COLOUR_RED(palette_pixels[i]) + inv_f * BR_COLOUR_RED(palette_pixels[j]));
-            int g = (int)(pF * BR_COLOUR_GRN(palette_pixels[i]) + inv_f * BR_COLOUR_GRN(palette_pixels[j]));
-            int b = (int)(pF * BR_COLOUR_BLU(palette_pixels[i]) + inv_f * BR_COLOUR_BLU(palette_pixels[j]));
-            int best_index = -1;
-            int min_error = INT_MAX;
-            for (k = 0; k < 256; k++) {
-                int dr = BR_COLOUR_RED(palette_pixels[k]) - r;
-                int dg = BR_COLOUR_GRN(palette_pixels[k]) - g;
-                int db = BR_COLOUR_BLU(palette_pixels[k]) - b;
-                int error = dr * dr + dg * dg + db * db;
+    colour_i = pPalette->pixels;
+    for (i = 0; i < 256; i++, colour_i++) {
+        colour_j = pPalette->pixels;
+        for (j = 0; j < 256; j++, colour_j++) {
+            value_j = *colour_j;
+            value_i = *colour_i;
+            r = (int)(pF * BR_COLOUR_RED(value_i) + inv_f * BR_COLOUR_RED(value_j));
+            g = (int)(pF * BR_COLOUR_GRN(value_i) + inv_f * BR_COLOUR_GRN(value_j));
+            b = (int)(pF * BR_COLOUR_BLU(value_i) + inv_f * BR_COLOUR_BLU(value_j));
+            best_index = -1;
+            min_error = INT_MAX;
+            for (k = 0, colour_k = pPalette->pixels; k < 256; k++, colour_k++) {
+                dr = BR_COLOUR_RED(*colour_k) - r;
+                dg = BR_COLOUR_GRN(*colour_k) - g;
+                db = BR_COLOUR_BLU(*colour_k) - b;
+                error = dr * dr + dg * dg + db * db;
                 if (error < min_error) {
                     best_index = k;
                     min_error = error;
@@ -362,6 +379,7 @@ br_pixelmap* C2_HOOK_FASTCALL CreateBlendTable(const br_pixelmap* pPalette, cons
     BrPixelmapSave(path, blend_table);
     return blend_table;
 }
+#endif
 
 // FUNCTION: CARMA2_HW 0x004b5090
 // FUNCTION: CARMA2_SW 0x004b11e0
