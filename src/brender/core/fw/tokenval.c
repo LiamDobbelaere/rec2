@@ -45,11 +45,11 @@ void C2_HOOK_STDCALL templateResolveNames(br_tv_template* template) {
     br_tv_template_entry* tp;
     int n;
 
-    for (n = 0; n < template->n_map_entries; n++) {
-        tp = &template->entries[n];
-        if (tp->name != NULL) {
-            tp->token = BrTokenCreate(tp->name, BR_NULL_TOKEN);
+    for (n = 0, tp = template->entries; n < template->n_entries; tp++, n++) {
+        if (tp->name == NULL) {
+            continue;
         }
+        tp->token = BrTokenCreate(tp->name, BR_NULL_TOKEN);
     }
 }
 
@@ -58,6 +58,7 @@ void C2_HOOK_STDCALL templateResolveNames(br_tv_template* template) {
 // FUNCTION: CARMA2_CHEAT 0x005333e0
 void C2_HOOK_STDCALL templateMakeMap(br_tv_template* template) {
     br_tv_template_entry* tp;
+    char* map;
     br_int_32 min;
     br_int_32 max;
     int i;
@@ -67,9 +68,12 @@ void C2_HOOK_STDCALL templateMakeMap(br_tv_template* template) {
     if (!template->names_resolved) {
         templateResolveNames(template);
     }
-    max = min = template->entries[0].token;
-    for (i = 0; i < template->n_entries; i++) {
-        tp = &template->entries[i];
+    min = max = template->entries->token;
+    tp = template->entries;
+    for (n = 0; n < template->n_entries; tp++, n++) {
+        if (tp->token == BR_NULL_TOKEN) {
+            continue;
+        }
         if (tp->token < min) {
             min = tp->token;
         }
@@ -77,19 +81,24 @@ void C2_HOOK_STDCALL templateMakeMap(br_tv_template* template) {
             max = tp->token;
         }
     }
-    n = max - min + 1;
+    n = (max - min) + 1;
     template->map_base = min;
     template->n_map_entries = n;
 
-    template->map_query_entry = BrResAllocate(template->res, 2 * n * sizeof(br_tv_template_entry*), BR_MEMORY_TOKEN_MAP);
-    template->map_set_entry = &template->map_query_entry[n];
+    map = BrResAllocate(template->res, n * (sizeof(*template->map_query_entry) + sizeof(*template->map_set_entry)), BR_MEMORY_TOKEN_MAP);
+    template->map_query_entry = (void*)map;
+    map += n * sizeof(*template->map_query_entry);
+    template->map_set_entry = (void*)map;
+
     for (i = 0; i < n; i++) {
         template->map_query_entry[i] = NULL;
         template->map_set_entry[i] = NULL;
     }
 
-    for (i = 0; i < template->n_entries; i++) {
-        tp = &template->entries[i];
+    for (n = 0, tp = template->entries; n < template->n_entries; tp++, n++) {
+        if (tp->token == BR_NULL_TOKEN) {
+            continue;
+        }
         e = tp->token - template->map_base;
         if (tp->flags & 0x1) {
             template->map_query_entry[e] = tp;
@@ -126,14 +135,12 @@ br_float* C2_HOOK_STDCALL ConvertFixedToFloat(br_float** pextra, br_fixed_ls* sr
         return NULL;
     }
     ret = *pextra;
-    if (*pextra_space < sizeof(float) * count) {
-        return 0;
+    if (count * sizeof(**pextra) > *pextra_space) {
+        return NULL;
     }
-    *pextra_space -= sizeof(float) * count;
-    for (; count != 0; count--) {
-        **pextra = (float)*src / 65536.f;
-        (*pextra)++;
-        src++;
+    *pextra_space -= count * sizeof(**pextra);
+    while (count-- != 0) {
+        *(*pextra)++ = (float)(*src++ / 65536.0);
     }
     return ret;
 }
@@ -145,14 +152,12 @@ br_uint_32* C2_HOOK_STDCALL ConvertLongCopy(br_uint_32** pextra, br_uint_32* src
         return NULL;
     }
     ret = *pextra;
-    if (*pextra_space < sizeof(uint32_t) * count) {
+    if (count * sizeof(**pextra) > *pextra_space) {
         return NULL;
     }
-    *pextra_space -= sizeof(uint32_t) * count;
-    for (; count != 0; count--) {
-        **pextra = *src;
-        (*pextra)++;
-        src++;
+    *pextra_space -= count * sizeof(**pextra);
+    while (count-- != 0) {
+        *(*pextra)++ = *src++;
     }
     return ret;
 }
@@ -175,184 +180,157 @@ br_error C2_HOOK_STDCALL ValueQuery(br_token_value* tv, void** pextra, br_size_t
     }
 
     switch (tep->conv) {
-    case 1:
-        /* const */
-        tv->v.u32 = (br_uint_32)tep->conv_arg;
-        break;
-    case 2:
-        /* custom */
-        custp = (br_tv_custom*)tep->conv_arg;
-        if (custp == NULL || custp->query == NULL) {
-            return 0x1001;
-        }
-        return custp->query(&tv->v.u32, pextra, pextra_size, block, tep);
     case 3:
-        /* void* */
-        tv->v.u32 = *(br_uint_32*)mem;
+        tv->v.i32 = *(br_int_32*)mem;
         break;
-    case 4:
-        /* vec2 (default=float) */
-        tv->v.p = ConvertLongCopy((br_uint_32**)pextra, (br_uint_32*)mem, 2, pextra_size);
-        if (tv->v.p == NULL) {
-            return 0x1004;
-        }
-        break;
-    case 5:
-        /* vec3 (default=float) */
-        tv->v.p = ConvertLongCopy((br_uint_32**)pextra, (br_uint_32*)mem, 3, pextra_size);
-        if (tv->v.p == NULL) {
-            return 0x1004;
-        }
-        break;
-    case 6:
-        /* vec4 (default=float) */
-        tv->v.p = ConvertLongCopy((br_uint_32**)pextra, (br_uint_32*)mem, 4, pextra_size);
-        if (tv->v.p == NULL) {
-            return 0x1004;
-        }
-        break;
-    case 7:
-        /* mat23 (default=float) */
-        tv->v.p = ConvertLongCopy((br_uint_32**)pextra, (br_uint_32*)mem, 6, pextra_size);
-        if (tv->v.p == NULL) {
-            return 0x1004;
-        }
-        break;
-    case 8:
-        /* mat34 (default=float) */
-        tv->v.p = ConvertLongCopy((br_uint_32**)pextra, (br_uint_32*)mem, 12, pextra_size);
-        if (tv->v.p == NULL) {
-            return 0x1004;
-        }
-        break;
-    case 9:
-        /* mat4 (default=float) */
-        tv->v.p = ConvertLongCopy((br_uint_32**)pextra, (br_uint_32*)mem, 16, pextra_size);
-        if (tv->v.p == NULL) {
-            return 0x1004;
-        }
+    case 1:
+        tv->v.i32 = (br_int_32)tep->conv_arg;
         break;
     case 10:
-        /* i8 */
-        tv->v.i8 = *(br_int_8*)mem;
+        tv->v.i32 = *(br_int_8*)mem;
         break;
     case 11:
-        /* i16 */
-        tv->v.i16 = *(br_int_16*)mem;
+        tv->v.i32 = *(br_int_16*)mem;
         break;
     case 12:
-        /* u8 */
-        tv->v.u8 = *(br_uint_8*)mem;
+        tv->v.i32 = *(br_uint_8*)mem;
         break;
     case 13:
-        /* u16 */
-        tv->v.u16 = *(br_uint_16*)mem;
+        tv->v.i32 = *(br_uint_16*)mem;
+        break;
+    case 31:
+        tv->v.i32 = (*(br_uint_32*)mem & tep->conv_arg) != 0;
+        break;
+    case 32:
+        tv->v.i32 = (*(br_uint_32*)mem & tep->conv_arg) == 0;
         break;
     case 14:
-        /* fixed */
-        tv->v.x = (br_fixed_ls)(65536.f * *(float*)mem);
+        tv->v.x = (br_fixed_ls)(65536.0f * *(float*)mem);
         break;
     case 15:
-        /* float */
-        tv->v.s = (br_fixed_ls)*(br_fixed_ls*)mem / 65536.f;
+        tv->v.f = (float)(*(br_fixed_ls*)mem / 65536.0);
         break;
     case 16:
-        /* vec2f_to_x */
         tv->v.p = ConvertFloatToFixed((br_fixed_ls**)pextra, (float*)mem, 2, pextra_size);
         if (tv->v.p == NULL) {
             return 0x1004;
         }
         break;
     case 17:
-        /* vec2x_to_f */
         tv->v.p = ConvertFixedToFloat((float**)pextra, (br_fixed_ls*)mem, 2, pextra_size);
         if (tv->v.p == NULL) {
             return 0x1004;
         }
         break;
     case 18:
-        /* vec3f_to_x */
         tv->v.p = ConvertFloatToFixed((br_fixed_ls**)pextra, (float*)mem, 3, pextra_size);
         if (tv->v.p == NULL) {
             return 0x1004;
         }
         break;
     case 19:
-        /* vec3x_to_f */
         tv->v.p = ConvertFixedToFloat((float**)pextra, (br_fixed_ls*)mem, 3, pextra_size);
         if (tv->v.p == NULL) {
             return 0x1004;
         }
         break;
     case 20:
-        /* vec4f_to_x */
         tv->v.p = ConvertFloatToFixed((br_fixed_ls**)pextra, (float*)mem, 4, pextra_size);
         if (tv->v.p == NULL) {
             return 0x1004;
         }
         break;
     case 21:
-        /* vec4x_to_f */
         tv->v.p = ConvertFixedToFloat((float**)pextra, (br_fixed_ls*)mem, 4, pextra_size);
         if (tv->v.p == NULL) {
             return 0x1004;
         }
         break;
     case 22:
-        /* mat23f_to_x */
         tv->v.p = ConvertFloatToFixed((br_fixed_ls**)pextra, (float*)mem, 6, pextra_size);
         if (tv->v.p == NULL) {
             return 0x1004;
         }
         break;
     case 23:
-        /* mat23x_to_f */
         tv->v.p = ConvertFixedToFloat((float**)pextra, (br_fixed_ls*)mem, 6, pextra_size);
         if (tv->v.p == NULL) {
             return 0x1004;
         }
         break;
-    case 24:
-        /* mat34f_to_x */
-        tv->v.p = ConvertFloatToFixed((br_fixed_ls**)pextra, (float*)mem, 12, pextra_size);
-        if (tv->v.p == NULL) {
-            return 0x1004;
-        }
-        break;
-    case 25:
-        /* mat34x_to_f */
-        tv->v.p = ConvertFixedToFloat((float**)pextra, (br_fixed_ls*)mem, 12, pextra_size);
-        if (tv->v.p == NULL) {
-            return 0x1004;
-        }
-        break;
     case 26:
-        /* mat4f_to_x */
         tv->v.p = ConvertFloatToFixed((br_fixed_ls**)pextra, (float*)mem, 16, pextra_size);
         if (tv->v.p == NULL) {
             return 0x1004;
         }
         break;
     case 27:
-        /* mat4x_to_f */
         tv->v.p = ConvertFixedToFloat((float**)pextra, (br_fixed_ls*)mem, 16, pextra_size);
         if (tv->v.p == NULL) {
             return 0x1004;
         }
         break;
+    case 24:
+        tv->v.p = ConvertFloatToFixed((br_fixed_ls**)pextra, (float*)mem, 12, pextra_size);
+        if (tv->v.p == NULL) {
+            return 0x1004;
+        }
+        break;
+    case 25:
+        tv->v.p = ConvertFixedToFloat((float**)pextra, (br_fixed_ls*)mem, 12, pextra_size);
+        if (tv->v.p == NULL) {
+            return 0x1004;
+        }
+        break;
+    case 4:
+        tv->v.p = ConvertLongCopy((br_uint_32**)pextra, (br_uint_32*)mem, 2, pextra_size);
+        if (tv->v.p == NULL) {
+            return 0x1004;
+        }
+        break;
+    case 5:
+        tv->v.p = ConvertLongCopy((br_uint_32**)pextra, (br_uint_32*)mem, 3, pextra_size);
+        if (tv->v.p == NULL) {
+            return 0x1004;
+        }
+        break;
+    case 6:
+        tv->v.p = ConvertLongCopy((br_uint_32**)pextra, (br_uint_32*)mem, 4, pextra_size);
+        if (tv->v.p == NULL) {
+            return 0x1004;
+        }
+        break;
+    case 7:
+        tv->v.p = ConvertLongCopy((br_uint_32**)pextra, (br_uint_32*)mem, 6, pextra_size);
+        if (tv->v.p == NULL) {
+            return 0x1004;
+        }
+        break;
+    case 9:
+        tv->v.p = ConvertLongCopy((br_uint_32**)pextra, (br_uint_32*)mem, 16, pextra_size);
+        if (tv->v.p == NULL) {
+            return 0x1004;
+        }
+        break;
+    case 8:
+        tv->v.p = ConvertLongCopy((br_uint_32**)pextra, (br_uint_32*)mem, 12, pextra_size);
+        if (tv->v.p == NULL) {
+            return 0x1004;
+        }
+        break;
     case 28:
-        /* string */
-        tv->v.cstr = (char*)ConvertLongCopy((br_uint_32**)pextra, (br_uint_32*)*(char**)mem, (BrStrLen(*(const char**)mem) + 1 + sizeof(br_uint_32)) / sizeof(br_uint_32), pextra_size);
-        if (tv->v.cstr == NULL) {
+        t = BrStrLen(*(char**)mem) + 1;
+        t = (t + (sizeof(br_uint_32) - 1)) / sizeof(br_uint_32);
+        tv->v.p = ConvertLongCopy((br_uint_32**)pextra, *(br_uint_32**)mem, t, pextra_size);
+        if (tv->v.p == NULL) {
             return 0x1004;
         }
         break;
     case 29:
-        /* null terminated array */
         lp = *(br_uint_32**)mem;
         t = 0;
         if (lp != NULL) {
-            while (*lp++) {
+            while (*lp++ != 0) {
                 t++;
             }
             tv->v.p = ConvertLongCopy((br_uint_32**)pextra, *(br_uint_32**)mem, t + 1, pextra_size);
@@ -360,24 +338,21 @@ br_error C2_HOOK_STDCALL ValueQuery(br_token_value* tv, void** pextra, br_size_t
                 return 0x1004;
             }
         } else {
-            tv->v.p = ConvertLongCopy((br_uint_32**)pextra, (br_uint_32*)&mem, 1, pextra_size);
+            tv->v.p = ConvertLongCopy((br_uint_32**)pextra, (br_uint_32*)&lp, 1, pextra_size);
             if (tv->v.p == NULL) {
                 return 0x1004;
             }
         }
         break;
     case 30:
-        /* Invert Boolean */
-        tv->v.b = (*(br_uint_32*)mem) != 0x1;
+        tv->v.b = *(br_token*)mem != BRT_NONE;
         break;
-    case 31:
-        /* Boolean mask */
-        tv->v.b = !!((*(br_uint_32*)mem) & tep->conv_arg);
-        break;
-    case 32:
-        /* Boolean not mask */
-        tv->v.b = !((*(br_uint_32*)mem) & tep->conv_arg);
-        break;
+    case 2:
+        custp = (br_tv_custom*)tep->conv_arg;
+        if (custp != NULL && custp->query != NULL) {
+            return custp->query(&tv->v.u32, pextra, pextra_size, block, tep);
+        }
+        return 0x1001;
     default:
         return 0x1001;
     }
@@ -533,67 +508,58 @@ br_size_t C2_HOOK_STDCALL ValueExtraSize(void* block, br_tv_template_entry* tep)
     br_tv_custom* custp;
 
     if (tep->flags & 0x8) {
-        mem = (void*)&tep->offset;
+        /* FIXME: BRender 1.3.2 uses &tep->offset here */
+        mem = (void*)tep->offset;
     } else {
         mem = (br_uint_8*)block + tep->offset;
     }
     switch (tep->conv) {
-    case 2:
-        custp = (br_tv_custom*)tep->conv_arg;
-        if (custp == NULL || custp->extra_size == NULL) {
-            return 0;
-        }
-        return custp->extra_size(block, tep);
-    case 4:
-        return 2 * sizeof(int);
-    case 5:
-        return 3 * sizeof(int);
-    case 6:
-        return 4 * sizeof(int);
-    case 7:
-        return 6 * sizeof(int);
-    case 8:
-        return 12 * sizeof(int);
-    case 9:
-        return 16 * sizeof(int);
     case 16:
-        return 2 * sizeof(float);
     case 17:
-        return 2 * sizeof(br_fixed_ls);
+    case 4:
+        return 2 * sizeof(br_uint_32);
     case 18:
-        return 3 * sizeof(float);
     case 19:
-        return 3 * sizeof(br_fixed_ls);
+    case 5:
+        return 3 * sizeof(br_uint_32);
     case 20:
-        return 4 * sizeof(float);
     case 21:
-        return 4 * sizeof(br_fixed_ls);
+    case 6:
+        return 4 * sizeof(br_uint_32);
     case 22:
-        return 6 * sizeof(float);
     case 23:
-        return 6 * sizeof(br_fixed_ls);
-    case 24:
-        return 12 * sizeof(float);
-    case 25:
-        return 12 * sizeof(br_fixed_ls);
+    case 7:
+        return 6 * sizeof(br_uint_32);
     case 26:
-        return 16 * sizeof(float);
     case 27:
-        return 16 * sizeof(br_fixed_ls);
+    case 9:
+        return 16 * sizeof(br_uint_32);
+    case 24:
+    case 25:
+    case 8:
+        return 12 * sizeof(br_uint_32);
     case 28:
-        return (BrStrLen(*(char**)mem) + 1 + sizeof(int) - 1) / sizeof(int);
+        t = BrStrLen(*(char**)mem) + 1;
+        t = (t + (sizeof(br_uint_32) - 1)) / sizeof(br_uint_32);
+        return t * sizeof(br_uint_32);
     case 29:
-        t = 1;
         lp = *(br_uint_32**)mem;
+        t = 1;
         if (lp != NULL) {
             while (*lp++ != 0) {
                 t++;
             }
         }
-        return t * sizeof(int);
-    default:
-        return 0;
+        return t * sizeof(br_uint_32);
+    case 2:
+        custp = (br_tv_custom*)tep->conv_arg;
+        if (custp != NULL && custp->extra_size != NULL) {
+            return custp->extra_size(block, tep);
+        } else {
+            return 0;
+        }
     }
+    return 0;
 }
 
 // FUNCTION: CARMA2_HW 0x0052d780
@@ -689,33 +655,30 @@ br_error C2_HOOK_CDECL BrTokenValueQueryAll(br_token_value* buffer, br_size_t bu
     br_size_t extra_size;
     br_error r;
 
+    tv = buffer;
     if (!template->names_resolved) {
         templateResolveNames(template);
     }
-
     n = 1;
-    for (e = 0; e < template->n_entries; e++) {
-        tp = &template->entries[e];
+    for (e = 0, tp = template->entries; e < template->n_entries; tp++, e++) {
         if (tp->token != BR_NULL_TOKEN && (tp->flags & 0x4)) {
             n++;
         }
     }
-    extra = (char *)(buffer + n);
+    extra = (char*)(buffer + n);
     if (buffer_size < sizeof(*buffer) * n) {
         return 0x1004;
     }
-    tv = buffer;
     extra_size = buffer_size - sizeof(*buffer) * n;
-    for (e = 0; e < template->n_entries; e++) {
-        tp = &template->entries[e];
+    for (e = 0, tp = template->entries; e < template->n_entries; tp++, e++) {
         if (tp->token == BR_NULL_TOKEN) {
             continue;
         }
-        if ((tp->flags & 4) == 0) {
+        if (!(tp->flags & 0x4)) {
             continue;
         }
         tv->t = tp->token;
-        r = ValueQuery(tv, (void*)&extra, &extra_size, block, tp);
+        r = ValueQuery(tv, (void**)&extra, &extra_size, block, tp);
         if (r != 0) {
             return r;
         }
@@ -1210,7 +1173,7 @@ static br_error parseTokenValue(br_lexer* l, br_token_value* tv, br_size_t size)
     int len;
     char name[40];
     br_token type;
-    br_error r;
+    br_error r = 0;
 
     if (size < sizeof(br_token_value)) {
         return 0x1004;
@@ -1233,13 +1196,13 @@ static br_error parseTokenValue(br_lexer* l, br_token_value* tv, br_size_t size)
         BrStrNCpy(name, l->current.v.string, BR_ASIZE(name) - 1);
         l->advance(l);
         if (name[1] == '\0') {
-            if (name[0] == 'w' || name [0] == 'W') {
+            if (name[0] == 'w' || name[0] == 'W') {
                 BrStrCpy(name, "width");
-            } else if(name[0] == 'h' || name [0] == 'H') {
+            } else if (name[0] == 'h' || name[0] == 'H') {
                 BrStrCpy(name, "height");
-            } else if(name[0] == 'b' || name [0] == 'B') {
+            } else if (name[0] == 'b' || name[0] == 'B') {
                 BrStrCpy(name, "pixel_bits");
-            } else if(name[0] == 'm' || name [0] == 'M') {
+            } else if (name[0] == 'm' || name[0] == 'M') {
                 BrStrCpy(name, "mode");
             }
         }
@@ -1249,35 +1212,22 @@ static br_error parseTokenValue(br_lexer* l, br_token_value* tv, br_size_t size)
             l->advance(l);
 
             switch ((int)l->current.id) {
-            case T_IDENT: {
-                // GLOBAL: CARMA2_HW 0x00667ed0
-                static br_token ident_types[] = { BRT_TOKEN };
-                tv->t = BrTokenFindType(&type, name, ident_types, BR_ASIZE(ident_types));
+            case T_REAL: {
+                // GLOBAL: CARMA2_HW 0x00667e88
+                static br_token real_types[] = { BRT_FLOAT, BRT_FIXED };
+
+                tv->t = BrTokenFindType(&type, name, real_types, BR_ASIZE(real_types));
                 if (tv->t == BR_NULL_TOKEN) {
                     break;
                 }
-                tv->v.t = BrTokenFind(l->current.v.string);
-                if (tv->v.t == BR_NULL_TOKEN) {
-                    tv->t = BR_NULL_TOKEN;
-                }
-                break;
-            }
-            case T_STRING: {
-                // GLOBAL: CARMA2_HW 0x00667ed8
-                static br_token string_types[] = { BRT_STRING, BRT_CONSTANT_STRING };
-                tv->t = BrTokenFindType(&type, name, string_types, BR_ASIZE(string_types));
-                if (tv->t == BR_NULL_TOKEN) {
+                switch (type) {
+                case BRT_FLOAT:
+                    tv->v.f = l->current.v.real;
+                    break;
+                case BRT_FIXED:
+                    tv->v.x = (br_fixed_ls)(l->current.v.real * 65536.0f);
                     break;
                 }
-                len = BrStrLen(l->current.v.string) + 1;
-                if (len > (int)size) {
-                    tv->t = BR_NULL_TOKEN;
-                    r = 0x1004;
-                    break;
-                }
-                size -= len;
-                tv->v.str = (char *)tv + size;
-                BrMemCpy(tv->v.str, l->current.v.string, len);
                 break;
             }
             case T_INTEGER: {
@@ -1291,23 +1241,20 @@ static br_error parseTokenValue(br_lexer* l, br_token_value* tv, br_size_t size)
                     BRT_INT_32, BRT_INT_16, BRT_INT_8,
                     BRT_FLOAT, BRT_FIXED, BRT_BOOLEAN };
 
-                if (l->current.v.integer < 0) {
-                    tv->t = BrTokenFindType(&type, name, neg_int_types, BR_ASIZE(neg_int_types));
-                } else {
+                if (l->current.v.integer >= 0) {
                     tv->t = BrTokenFindType(&type, name, pos_int_types, BR_ASIZE(pos_int_types));
+                } else {
+                    tv->t = BrTokenFindType(&type, name, neg_int_types, BR_ASIZE(neg_int_types));
                 }
                 if (tv->t == BR_NULL_TOKEN) {
                     break;
                 }
                 switch (type) {
-                case BRT_BOOLEAN:
-                    tv->v.b = l->current.v.integer != 0;
+                case BRT_INT_32:
+                    tv->v.i32 = l->current.v.integer;
                     break;
-                case BRT_INT_8:
-                    tv->v.i8 = (br_int_8)l->current.v.integer;
-                    break;
-                case BRT_UINT_8:
-                    tv->v.u8 = (br_uint_8)l->current.v.integer;
+                case BRT_UINT_32:
+                    tv->v.u32 = (br_uint_32)l->current.v.integer;
                     break;
                 case BRT_INT_16:
                     tv->v.i16 = (br_int_16)l->current.v.integer;
@@ -1315,47 +1262,40 @@ static br_error parseTokenValue(br_lexer* l, br_token_value* tv, br_size_t size)
                 case BRT_UINT_16:
                     tv->v.u16 = (br_uint_16)l->current.v.integer;
                     break;
-                case BRT_INT_32:
-                    tv->v.i32 = l->current.v.integer;
+                case BRT_INT_8:
+                    tv->v.i8 = (br_int_8)l->current.v.integer;
                     break;
-                case BRT_UINT_32:
-                    tv->v.u32 = (br_uint_32)l->current.v.integer;
-                    break;
-                case BRT_FIXED:
-                    tv->v.x = l->current.v.integer << 16;
+                case BRT_UINT_8:
+                    tv->v.u8 = (br_uint_8)l->current.v.integer;
                     break;
                 case BRT_FLOAT:
                     tv->v.f = (float)l->current.v.integer;
                     break;
-                default:
-                    abort();
+                case BRT_FIXED:
+                    tv->v.x = l->current.v.integer << 16;
+                    break;
+                case BRT_BOOLEAN:
+                    tv->v.b = l->current.v.integer != 0;
                     break;
                 }
                 break;
             }
-            case T_REAL: {
-                // GLOBAL: CARMA2_HW 0x00667e88
-                static br_token real_types[] = { BRT_FLOAT, BRT_FIXED };
+            case T_IDENT: {
+                // GLOBAL: CARMA2_HW 0x00667ed0
+                static br_token ident_types[] = { BRT_TOKEN };
 
-                tv->t = BrTokenFindType(&type, name, real_types, BR_ASIZE(real_types));
+                tv->t = BrTokenFindType(&type, name, ident_types, BR_ASIZE(ident_types));
                 if (tv->t == BR_NULL_TOKEN) {
                     break;
                 }
-                switch (type) {
-                case BRT_FIXED:
-                    tv->v.x = (br_fixed_ls)(l->current.v.real * 65536.f);
-                    break;
-                case BRT_FLOAT:
-                    tv->v.f = l->current.v.real;
-                    break;
-                default:
-                    abort();
-                    break;
+                tv->v.t = BrTokenFind(l->current.v.string);
+                if (tv->v.t == BR_NULL_TOKEN) {
+                    tv->t = BR_NULL_TOKEN;
                 }
                 break;
             }
-            case T_FALSE:
-            case T_TRUE: {
+            case T_TRUE:
+            case T_FALSE: {
                 // GLOBAL: CARMA2_HW 0x00667ed4
                 static br_token bool_types[] = { BRT_BOOLEAN };
 
@@ -1363,7 +1303,26 @@ static br_error parseTokenValue(br_lexer* l, br_token_value* tv, br_size_t size)
                 if (tv->t == BR_NULL_TOKEN) {
                     break;
                 }
-                tv->v.b = l->current.id == T_TRUE;;
+                tv->v.b = l->current.id == T_TRUE;
+                break;
+            }
+            case T_STRING: {
+                // GLOBAL: CARMA2_HW 0x00667ed8
+                static br_token string_types[] = { BRT_STRING, BRT_CONSTANT_STRING };
+
+                tv->t = BrTokenFindType(&type, name, string_types, BR_ASIZE(string_types));
+                if (tv->t == BR_NULL_TOKEN) {
+                    break;
+                }
+                len = BrStrLen(l->current.v.string) + 1;
+                if (len > (int)size) {
+                    tv->t = BR_NULL_TOKEN;
+                    r = 0x1004;
+                    break;
+                }
+                size -= len;
+                tv->v.str = (char*)tv + size;
+                BrMemCpy(tv->v.str, l->current.v.string, len);
                 break;
             }
             default:
@@ -1383,7 +1342,7 @@ static br_error parseTokenValue(br_lexer* l, br_token_value* tv, br_size_t size)
 
         if (tv->t != BR_NULL_TOKEN) {
             tv++;
-            size -= sizeof(br_token_value);
+            size -= sizeof(*tv);
         } else {
             l->error(l, "unknown token");
         }
