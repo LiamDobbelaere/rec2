@@ -13,7 +13,7 @@
 #include "rec2_types.h"
 
 extern const char* gGroove_funk_type_names[3];
-extern const char* gAxis_names[3];
+extern const char* gDrone_axis_names[3];
 extern const char* gFunk_speed_control_names[2];
 extern const char* gReverseness_type_names[2];
 extern br_vector3 gRender_bounds_centre;

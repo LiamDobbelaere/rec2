@@ -179,16 +179,6 @@ int gAcid_shade_table_power;
 // GLOBAL: CARMA2_CHEAT 0x007a62c8
 br_pixelmap* gWater_shade_table;
 
-// GLOBAL: CARMA2_HW 0x0079ec2c
-// GLOBAL: CARMA2_SW 0x0079518c
-// GLOBAL: CARMA2_CHEAT 0x007a62cc
-br_angle gSky_image_height;
-
-// GLOBAL: CARMA2_HW 0x0079ec30
-// GLOBAL: CARMA2_SW 0x00795190
-// GLOBAL: CARMA2_CHEAT 0x007a62d0
-br_angle gSky_image_underground;
-
 // GLOBAL: CARMA2_HW 0x0067c4cc
 // GLOBAL: CARMA2_SW 0x00676c44
 // GLOBAL: CARMA2_CHEAT 0x00683d74

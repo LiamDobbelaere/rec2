@@ -126,14 +126,6 @@ br_pixelmap* gLit_op_stat_bloc;
 // GLOBAL: CARMA2_CHEAT 0x00753d70
 undefined4 gDAT_0074c6d0;
 
-// GLOBAL: CARMA2_HW 0x00655e58
-// GLOBAL: CARMA2_SW 0x00650d40
-float gForce_feedback_upper_limit = 2.7f;
-
-// GLOBAL: CARMA2_HW 0x00655e5c
-// GLOBAL: CARMA2_SW 0x00650d44
-float gForce_feedback_lower_limit = 1.5f;
-
 
 // FUNCTION: CARMA2_HW 0x0047d880
 // FUNCTION: CARMA2_SW 0x0047da40

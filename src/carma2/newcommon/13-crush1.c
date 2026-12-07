@@ -135,6 +135,16 @@ br_scalar gDistortion_factor;
 // GLOBAL: CARMA2_CHEAT 0x00680f60
 br_scalar gForce_to_movement_factor;
 
+// GLOBAL: CARMA2_HW 0x006796ac
+// GLOBAL: CARMA2_SW 0x00673e1c
+// GLOBAL: CARMA2_CHEAT 0x00680f5c
+tDriver gDetached_bit_driver;
+
+// GLOBAL: CARMA2_HW 0x0067b7c4
+// GLOBAL: CARMA2_SW 0x00675f34
+// GLOBAL: CARMA2_CHEAT 0x00683074
+tDriver gSplit_car_driver;
+
 // GLOBAL: CARMA2_HW 0x00679550
 // GLOBAL: CARMA2_SW 0x00673cc0
 // GLOBAL: CARMA2_CHEAT 0x00680e00
@@ -959,7 +969,7 @@ inline void C2_HOOK_FASTCALL InitModelMasterCrushData(tCar_spec* pCar_spec) {
         context.bens_z_min = car_crush->bend_z_min;
         context.bens_z_max = car_crush->bend_z_max;
         DRActorEnumRecurse(pCar_spec->car_model_actor, AccumulateSquashVertices, &context);
-        car_crush->field_0x1cc = BrMemAllocate(context.count_vertices * sizeof(tCar_crush_vertex_data), kMem_crush_data);
+        car_crush->field_0x154.field_0x78 = BrMemAllocate(context.count_vertices * sizeof(tCar_crush_vertex_data), kMem_crush_data);
         BrMatrix34Copy(&car_crush->model_actor->t.t.mat, &pCar_spec->car_model_actor->t.t.mat);
     }
 }
@@ -5190,7 +5200,7 @@ int C2_HOOK_FASTCALL IsOnNonCarHalf(tCar_spec* pCar, const br_vector3* pPos) {
     tCar_crush_spec* crush;
 
     crush = pCar->car_crush_spec;
-    if (crush != NULL && crush->field_0x4b8 != 0 && BrVector3Dot(&crush->field_0x548, pPos) - crush->field_0x554 < 0.0f) {
+    if (crush != NULL && crush->field_0x4b8 != 0 && BrVector3Dot(&crush->field_0x548, pPos) - crush->field_0x548.v[3] < 0.0f) {
         return 1;
     } else {
         return 0;
@@ -6543,10 +6553,6 @@ void C2_HOOK_FASTCALL RandomlyXZSplitCar(tCar_spec* pCar) {
 #pragma auto_inline(on)
 #endif
 
-#ifdef REC2_MATCHING
-#pragma auto_inline(on)
-#endif
-
 inline void C2_HOOK_FASTCALL RandomlyBendCar(tCar_spec* pCar) {
     br_vector3 pivot;
 
@@ -6754,9 +6760,6 @@ void C2_HOOK_FASTCALL CrushBendFlapRend(void) {
     DoFullyDetaching();
     DoBending();
     ClearCrushLists();
-}
-
-    NOT_IMPLEMENTED();
 }
 
 inline void C2_HOOK_FASTCALL SphericizeModel(br_model* pModel, br_vector3* pCenter, br_scalar pRadius) {

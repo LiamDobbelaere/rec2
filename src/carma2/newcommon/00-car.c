@@ -83,16 +83,6 @@ tS8 gNon_car_spec_indices[100];
 // GLOBAL: CARMA2_CHEAT 0x0067e104
 int gStop_opponents_moving;
 
-// GLOBAL: CARMA2_HW 0x0079ef40
-// GLOBAL: CARMA2_SW 0x007954e0
-// GLOBAL: CARMA2_CHEAT 0x007a65e0
-tS8 gNon_car_spec_indices[100];
-
-// GLOBAL: CARMA2_HW 0x00676854
-// GLOBAL: CARMA2_SW 0x00670fc4
-// GLOBAL: CARMA2_CHEAT 0x0067e104
-int gStop_opponents_moving;
-
 // GLOBAL: CARMA2_HW 0x006793c0
 // GLOBAL: CARMA2_SW 0x00673b30
 // GLOBAL: CARMA2_CHEAT 0x00680c70
@@ -130,11 +120,6 @@ tPhysics_callbacks gCar_physics_callbacks = {
 // GLOBAL: CARMA2_SW 0x007410b4
 // GLOBAL: CARMA2_CHEAT 0x00751c94
 int gOver_shoot;
-
-// GLOBAL: CARMA2_HW 0x0079ef40
-// GLOBAL: CARMA2_SW 0x007954e0
-// GLOBAL: CARMA2_CHEAT 0x007a65e0
-tS8 gNon_car_spec_indices[100];
 
 // GLOBAL: CARMA2_HW 0x0058f698
 // GLOBAL: CARMA2_SW 0x0058a698
@@ -1803,16 +1788,6 @@ void C2_HOOK_FASTCALL TumbleObjectWithV(tPhysics_object* pObject, br_vector3* pV
     }
 }
 
-// STUB: CARMA2_HW 0x00417fb0
-// STUB: CARMA2_SW 0x00417fe0
-// STUB: CARMA2_CHEAT 0x00418210
-void C2_HOOK_FASTCALL TumbleObjectWithV(tPhysics_object* pObject, br_vector3* pV, float pArg3, float pArg4) {
-    NOT_IMPLEMENTED();
-}
-
-#ifdef REC2_MATCHING
-#pragma auto_inline(on)
-#endif
 
 inline void C2_HOOK_FASTCALL TumbleObject(tPhysics_object* pObject, float pTumble_factor, float pTumble_threshold) {
 
@@ -2718,16 +2693,6 @@ void C2_HOOK_FASTCALL CalcForce(tCar_spec* c, br_scalar dt) {
     c->curvature -= c->field_0x1260;
 }
 
-// STUB: CARMA2_HW 0x00418850
-// STUB: CARMA2_SW 0x00418880
-// STUB: CARMA2_CHEAT 0x00418ab0
-void C2_HOOK_FASTCALL CalcForce(tCar_spec* pCar, br_scalar pDt) {
-    NOT_IMPLEMENTED();
-}
-
-#ifdef REC2_MATCHING
-#pragma auto_inline(on)
-#endif
 
 inline void C2_HOOK_FASTCALL DoRevs(tCar_spec* pCar, br_scalar pDt) {
     br_scalar wheel_spin_force;

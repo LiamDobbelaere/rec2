@@ -122,11 +122,6 @@ tQuick_time_option gDefault_quick_time_compressor[8] = {
 // GLOBAL: CARMA2_CHEAT 0x00666700
 CodecQ gQuicktime_quality = (CodecQ)-1;
 
-// GLOBAL: CARMA2_HW 0x006a0af0
-// GLOBAL: CARMA2_SW 0x0069ab48
-// GLOBAL: CARMA2_CHEAT 0x006a8668
-short gQuicktime_movie_file;
-
 // GLOBAL: CARMA2_HW 0x006a0af4
 // GLOBAL: CARMA2_SW 0x0069ab4c
 // GLOBAL: CARMA2_CHEAT 0x006a866c
@@ -142,20 +137,10 @@ long gQuicktime_max_compressed_size;
 // GLOBAL: CARMA2_CHEAT 0x006a8674
 Media gQuicktime_media;
 
-// GLOBAL: CARMA2_HW 0x006a0b08
-// GLOBAL: CARMA2_SW 0x0069ab60
-// GLOBAL: CARMA2_CHEAT 0x006a8680
-FSSpec gQt_file_spec;
-
 // GLOBAL: CARMA2_HW 0x006a0c10
 // GLOBAL: CARMA2_SW 0x0069ac68
 // GLOBAL: CARMA2_CHEAT 0x006a8788
 Track gQuicktime_track;
-
-// GLOBAL: CARMA2_HW 0x006a0c18
-// GLOBAL: CARMA2_SW 0x0069ac70
-// GLOBAL: CARMA2_CHEAT 0x006a8790
-Rect gQuicktime_rect;
 
 // GLOBAL: CARMA2_HW 0x006a0c28
 // GLOBAL: CARMA2_SW 0x0069ac80
@@ -166,11 +151,6 @@ int gQuicktime_paused;
 // GLOBAL: CARMA2_SW 0x0069ac84
 // GLOBAL: CARMA2_CHEAT 0x006a87a4
 int gQuicktime_movie_counter;
-
-// GLOBAL: CARMA2_HW 0x006a0c30
-// GLOBAL: CARMA2_SW 0x0069ac88
-// GLOBAL: CARMA2_CHEAT 0x006a87a8
-Movie gQuicktime_movie;
 
 // GLOBAL: CARMA2_HW 0x006a0c34
 // GLOBAL: CARMA2_SW 0x0069ac8c

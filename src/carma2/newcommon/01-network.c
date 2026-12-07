@@ -3135,9 +3135,6 @@ int C2_HOOK_FASTCALL SampleFailNotifier(tU32 pAge, tNet_message* pMessage) {
     }
 }
 
-#ifdef REC2_MATCHING
-#pragma auto_inline(on)
-#endif
 
 // FUNCTION: CARMA2_HW 0x004a64c0
 // FUNCTION: CARMA2_SW 0x004a2640

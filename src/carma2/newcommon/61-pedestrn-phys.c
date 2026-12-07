@@ -1320,16 +1320,6 @@ void C2_HOOK_FASTCALL SetPedXZDirection(tPedestrian* pPed, br_vector3* pDir, flo
     }
 }
 
-// STUB: CARMA2_HW 0x004cc2c0
-// STUB: CARMA2_SW 0x004c89c0
-// STUB: CARMA2_CHEAT 0x004d1e30
-void C2_HOOK_FASTCALL SetPedXZDirection(tPedestrian* pPed, br_vector3* pDir, float pSpeed, tU32 pTime) {
-    NOT_IMPLEMENTED();
-}
-
-#ifdef REC2_MATCHING
-#pragma auto_inline(on)
-#endif
 
 inline void C2_HOOK_FASTCALL StopPedNoise(tPedestrian* pPed) {
 
@@ -1647,7 +1637,7 @@ int C2_HOOK_FASTCALL CBMoveCompleted(tPed_character_instance* pCharacter) {
     case 6:
     case 10:
     case 11:
-        if (ped->field_0x0c != NULL && ped->field_0x0c->field_0x20[0] != 0) {
+        if (ped->field_0x0c != NULL && (tU8)ped->field_0x0c->field_0x20 != 0) {
             StopPedNoise(ped);
         }
         if (!gPeds_suicidal) {
@@ -2292,11 +2282,17 @@ void C2_HOOK_FASTCALL SetLastHitter(tPedestrian* pPed, tPhysics_object* pObject)
     }
 }
 
-// STUB: CARMA2_HW 0x004cdeb0
-// STUB: CARMA2_SW 0x004ca5b0
-// STUB: CARMA2_CHEAT 0x004d3a40
-void C2_HOOK_FASTCALL SetLastHitter(tPedestrian* pPed, tPhysics_object* pObject) {
-    NOT_IMPLEMENTED();
+inline void C2_HOOK_FASTCALL MakePedVanish(tPedestrian* pPed) {
+
+    if (!(pPed->flags & 0x80)) {
+        PipeSinglePedPos(pPed, &pPed->pos, &gZero_v__car);
+        pPed->flags |= 0x80;
+        gPipe_halted_ped_status = 1;
+        SetCharacterPhysicsLevelAR(pPed->character, 0);
+        CharacterNoLongerRenderable(pPed->character);
+        gPipe_halted_ped_status = 0;
+        OneLessPed(pPed);
+    }
 }
 
 // FUNCTION: CARMA2_HW 0x004cdc00

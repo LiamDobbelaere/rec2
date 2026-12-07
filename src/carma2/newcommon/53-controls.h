@@ -47,8 +47,6 @@ extern tEdit_func* gEdit_funcs[eEdit_mode_count][18][8];
 extern tToggle_element gToggle_array[];
 extern const char* gEdit_mode_names[12];
 extern int gLast_demo;
-extern tToggle_element gToggle_array[44];
-extern char* gEdit_mode_names[12];
 
 extern void C2_HOOK_FASTCALL CompleteRace(void);
 
@@ -210,7 +208,6 @@ extern void C2_HOOK_FASTCALL ToggleMap(void);
 
 extern void C2_HOOK_FASTCALL ToggleArrow(void);
 
-extern void C2_HOOK_FASTCALL FUN_004446e0(void);
 
 extern int C2_HOOK_FASTCALL GetRecoverVoucherCount(void);
 

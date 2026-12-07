@@ -690,24 +690,6 @@ typedef struct {
 
 typedef struct {
     undefined4 field_0x0;
-    br_vector3 field_0x4;
-    br_vector3 field_0x10;
-    br_vector3 field_0x1c;
-    br_vector3 field_0x28;
-    br_vector3 field_0x34;
-    undefined4 field_0x40;
-    undefined4 field_0x44;
-    undefined4 field_0x48;
-    undefined4 field_0x4c;
-    br_matrix34 field_0x50;
-    undefined4 field_0x80;
-    br_bounds3 field_0x84;
-    int field_0x9c;
-    br_matrix34 field_0xa0;
-} tPipe_chunk_shrapnel_shower;
-
-typedef struct {
-    undefined4 field_0x0;
     tU32 uid;
     tU32 time;
     float force;
@@ -1058,7 +1040,6 @@ typedef struct tPipe_chunk {
         tPipe_chunk_repulse_ray repulse_ray;
         tPipe_chunk_oil_spill oil_spill;
         tPipe_chunk_crush crush;
-        tPipe_chunk_shrapnel_shower shrapnel_shower;
         tPipe_chunk_extended_splash extended_splash;
         tPipe_single_graphical_wheel_stuff graphical_wheel_stuff;
         char raw_data[0];
@@ -5589,18 +5570,6 @@ typedef struct tDrone_path_node {
     undefined field_0x132[2];
 } tDrone_path_node;
 
-typedef struct tFace_ref {
-    br_material* material;
-    br_vector3 v[3];
-    br_vector2* map[3];
-    br_vector3 normal;
-    int flags;
-    br_scalar d;
-    br_actor* a;
-    tS16 g;
-    tU16 f;
-} tFace_ref;
-
 typedef struct {
     tSmoke_column_core core;
     tU32 time;
@@ -5765,9 +5734,6 @@ typedef enum {
     eNet_message_chunk_type_start_race = 0xc,
     eNet_message_chunk_type_headup = 0xd,
     eNet_message_chunk_type_netsynch = 0xe,
-    eNet_message_chunk_type_mechanics = 0x10,
-    eNet_message_chunk_type_non_car = 0x11,
-    eNet_message_chunk_type_time_sync = 0x12,
     eNet_message_chunk_type_host_reply = 0xf,
     eNet_message_chunk_type_mechanics = 0x10,
     eNet_message_chunk_type_non_car = 0x11,
@@ -5779,27 +5745,19 @@ typedef enum {
     eNet_message_chunk_type_recover = 0x17,
     eNet_message_chunk_type_player_scores = 0x18,
     eNet_message_chunk_type_wasted = 0x19,
-    eNet_message_chunk_type_wasted = 0x19,
     eNet_message_chunk_type_pedestrian = 0x1a,
     eNet_message_chunk_type_gameplay = 0x1b,
     eNet_message_chunk_type_non_car_position = 0x1c,
     eNet_message_chunk_type_cop_info = 0x1d,
     eNet_message_chunk_type_game_scores = 0x1e,
-    eNet_message_chunk_type_non_car_position = 0x1c,
     eNet_message_chunk_type_oil_spill = 0x1f,
     eNet_message_chunk_type_car_crush = 0x20,
-    eNet_message_chunk_type_repulse = 0x23,
-    eNet_message_chunk_type_smash = 0x21,
     eNet_message_chunk_type_smash = 0x21,
     eNet_message_chunk_type_smash_shraps = 0x22,
     eNet_message_chunk_type_repulse = 0x23,
-    eNet_message_chunk_type_smash_shraps = 0x22,
     eNet_message_chunk_type_semi_detach_bit = 0x24,
     eNet_message_chunk_type_fully_detach_bit = 0x25,
     eNet_message_chunk_type_reattach_bit = 0x26,
-    eNet_message_chunk_type_db_non_car = 0x27,
-    eNet_message_chunk_type_sh_non_car = 0x29,
-    eNet_message_chunk_type_shape_numbers = 0x2a,
     eNet_message_chunk_type_db_non_car = 0x27,
     eNet_message_chunk_type_db_non_car_position = 0x28,
     eNet_message_chunk_type_sh_non_car = 0x29,
@@ -5808,11 +5766,9 @@ typedef enum {
     eNet_message_chunk_type_toggle_doors = 0x2c,
     eNet_message_chunk_type_simple_car_pos = 0x2d,
     eNet_message_chunk_type_group_status = 0x2e,
-    eNet_message_chunk_type_simple_car_pos = 0x2d,
     eNet_message_chunk_type_view_car = 0x2f,
     eNet_message_chunk_type_activate_lift = 0x30,
     eNet_message_chunk_type_mine_explosion = 0x31,
-    eNet_message_chunk_type_detach_bit = 0x33,
     eNet_message_chunk_type_reposition = 0x32,
     eNet_message_chunk_type_reposition_car = 0x32,
     eNet_message_chunk_type_detach_bit = 0x33,
@@ -6190,15 +6146,6 @@ typedef struct {
 typedef struct {
     tNet_message_chunk_header header;
     undefined field_0x2[2];
-    undefined4 field_0x4;
-    int index;
-    br_matrix34 mat;
-    tU16 field_0x3c;
-} tNet_message_chunk_non_car_position;
-
-typedef struct {
-    tNet_message_chunk_header header;
-    undefined field_0x2[2];
     int player_id;
     tU8 count;
     undefined field_0x9[3];
@@ -6222,12 +6169,6 @@ typedef struct {
     tPlayer_ID player;
     int powerup_index;
 } tNet_message_chunk_repulse;
-
-typedef struct {
-    tNet_message_chunk_header header;
-    undefined field_0x2[2];
-    tU32 race_start_time;
-} tNet_message_chunk_time_sync;
 
 typedef struct {
     tNet_message_chunk_header header;
@@ -6283,20 +6224,6 @@ typedef struct {
 typedef struct {
     tNet_message_chunk_header header;
     undefined field_0x2[2];
-    tPlayer_ID victim;
-    tPlayer_ID culprit;
-} tNet_message_chunk_wasted;
-
-typedef struct {
-    tNet_message_chunk_header header;
-    undefined field_0x2[2];
-    tPlayer_ID victim;
-    tPlayer_ID culprit;
-} tNet_message_chunk_wasted;
-
-typedef struct {
-    tNet_message_chunk_header header;
-    undefined field_0x2[2];
     tNet_game_player_info player_info;
 } tNet_message_chunk_join;
 
@@ -6317,7 +6244,6 @@ typedef union {
     tNet_message_chunk_non_car non_car; /* type = 0x11 */
     tNet_message_chunk_time_sync time_sync; /* type = 0x12 */
     tNet_message_chunk_host_reply host_reply; /* type = 0xf */
-    tNet_message_chunk_time_sync time_sync; /* type = 0x12 */
     tNet_message_chunk_confirm confirm; /* type = 0x13 */
     tNet_message_chunk_powerup powerup; /* type = 0x16 */
     tNet_message_chunk_scores scores; /* type = 0x18 */
@@ -6330,7 +6256,6 @@ typedef union {
     tNet_message_chunk_repulse repulse; /* type = 0x23 */
     tQueued_net_smash smash; /* type = 0x21 */
     tNet_message_chunk_smash_shraps smash_shraps;
-    tQueued_net_smash smash; /* type = 0x21 */
     tNet_message_chunk_semi_detach_bit semi_detach_bit; /* type = 0x24 */
     tNet_message_chunk_semi_detach_bit fully_detach_bit; /* type = 0x25, value unused */
     tNet_message_chunk_reattach_bit reattach_bit; /* type = 0x26 */
@@ -6342,13 +6267,11 @@ typedef union {
     tNet_message_chunk_view_car view_car; /* type = 0x2f */
     tNet_message_chunk_activate_lift activate_lift; /* type = 0x30 */
     tNet_message_chunk_mine_explode mine_explode; /* type = 0x31 */
-    tNet_message_chunk_non_car_position non_car_position;
     tNet_message_chunk_reposition reposition; /* type = 0x32 */
     tNet_message_chunk_simple_car_pos simple_car_pos;
     tNet_message_chunk_shape_numbers shape_numbers;
     tNet_message_chunk_reposition_car reposition_car; /* type = 0x32 */
     tNet_message_chunk_recover recover; /* type = 0x17 */
-    tNet_message_chunk_detach_bit detach_bit; /* type = 0x33 */
     tNet_message_chunk_detach_bit detach_bit; /* type = 0x33 */
     tNet_message_chunk_db_non_car_position db_non_car_position; /* FIXME: type unknown */
 } tNet_message_chunk;

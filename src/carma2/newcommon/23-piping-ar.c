@@ -50,6 +50,7 @@ tU8* gPipe_buffer_working_end;
 
 // GLOBAL: CARMA2_HW 0x006768c8
 // GLOBAL: CARMA2_SW 0x00671038
+// GLOBAL: CARMA2_CHEAT 0x0067e178
 tU8* gEnd_of_session = NULL;
 
 #ifdef REC2_MATCHING
@@ -142,6 +143,7 @@ int gPipe_count_callbacks;
 
 // FUNCTION: CARMA2_HW 0x00402300
 // FUNCTION: CARMA2_SW 0x00402300
+// FUNCTION: CARMA2_CHEAT 0x00402300
 int C2_HOOK_FASTCALL ARReplayForwards(void) {
     if (gPipe_play_ptr == gPipe_record_ptr) {
         return 0;
@@ -169,6 +171,7 @@ int C2_HOOK_FASTCALL ARReplayIsReallyPaused(void) {
 
 // FUNCTION: CARMA2_HW 0x00402380
 // FUNCTION: CARMA2_SW 0x00402380
+// FUNCTION: CARMA2_CHEAT 0x00402380
 int C2_HOOK_FASTCALL ARReplayPauseState(void) {
 
     return gPaused;
@@ -289,6 +292,7 @@ tU32 C2_HOOK_FASTCALL LengthOfSession(tPipe_session* pSession) {
 
 // FUNCTION: CARMA2_HW 0x004024e0
 // FUNCTION: CARMA2_SW 0x004024e0
+// FUNCTION: CARMA2_CHEAT 0x004024e0
 void C2_HOOK_FASTCALL ARAdvanceChunkPtr(tU8** pChunk, int pType) {
     tU8* old_chunk;
 
@@ -420,6 +424,7 @@ void C2_HOOK_FASTCALL AREndPipingSession(void) {
 
 // FUNCTION: CARMA2_HW 0x004028a0
 // FUNCTION: CARMA2_SW 0x004028a0
+// FUNCTION: CARMA2_CHEAT 0x004028a0
 void C2_HOOK_FASTCALL ARAddDataToSession(int pType, uintptr_t pOwner, void* pData, tU32 pSize) {
     tU32 new_size;
 
@@ -560,12 +565,14 @@ void C2_HOOK_CDECL ARDoSingleVariedSession(int pType, uintptr_t pOwner, int pCou
 
 // FUNCTION: CARMA2_HW 0x00402df0
 // FUNCTION: CARMA2_SW 0x00402df0
+// FUNCTION: CARMA2_CHEAT 0x00402df0
 tU8* C2_HOOK_FASTCALL ARGetPipePlayPtr(void) {
     return gPipe_play_ptr;
 }
 
 // FUNCTION: CARMA2_HW 0x00402e00
 // FUNCTION: CARMA2_SW 0x00402e00
+// FUNCTION: CARMA2_CHEAT 0x00402e00
 void C2_HOOK_FASTCALL ARSetPipePlayPtr(tU8* pPtr) {
     gPipe_play_ptr = pPtr;
 }
@@ -574,6 +581,7 @@ void C2_HOOK_FASTCALL ARSetPipePlayPtr(tU8* pPtr) {
 
 // FUNCTION: CARMA2_HW 0x004037c0
 // FUNCTION: CARMA2_SW 0x004037c0
+// FUNCTION: CARMA2_CHEAT 0x004037c0
 int C2_HOOK_FASTCALL MoveSessionPointerBackOne(tU8** pPtr) {
     if (*pPtr == gPipe_buffer_oldest && *pPtr != gPipe_record_ptr) {
         return 1;
@@ -617,6 +625,7 @@ int C2_HOOK_FASTCALL SoundTimeout(tU32 pTime) {
 
 // FUNCTION: CARMA2_HW 0x00403020
 // FUNCTION: CARMA2_SW 0x00403020
+// FUNCTION: CARMA2_CHEAT 0x00403020
 tU32 C2_HOOK_FASTCALL ARGetStartTime(void) {
     tPipe_session* session;
 
@@ -657,21 +666,6 @@ void C2_HOOK_FASTCALL AREnableAdvance(void) {
 #endif
 
 // FindNextChunk
-
-#ifdef REC2_MATCHING
-#pragma auto_inline(off)
-#endif
-
-// STUB: CARMA2_HW 0x00403260
-// STUB: CARMA2_SW 0x00403260
-// STUB: CARMA2_CHEAT 0x00403260
-void C2_HOOK_FASTCALL MoveReplayBuffer(int pFrames, tReplay_session_callback* pBetween_sessions, tPreprocess_AR_callback* pBefore_frame, tPostProcess_AR_callback* pAfter_frame) {
-    NOT_IMPLEMENTED();
-}
-
-#ifdef REC2_MATCHING
-#pragma auto_inline(on)
-#endif
 
 // FUNCTION: CARMA2_HW 0x00403210
 // FUNCTION: CARMA2_SW 0x00403210

@@ -64,33 +64,6 @@ tU32 gTrack_flic_buffer_size;
 // GLOBAL: CARMA2_CHEAT 0x006b25e0
 tFlic_descriptor gTrack_flic_descriptor;
 
-// GLOBAL: CARMA2_HW 0x0079ec2e
-// GLOBAL: CARMA2_SW 0x0079518e
-// GLOBAL: CARMA2_CHEAT 0x007a62ce
-br_angle gSky_image_width;
-
-// GLOBAL: CARMA2_HW 0x0079ec2c
-// GLOBAL: CARMA2_SW 0x0079518c
-// GLOBAL: CARMA2_CHEAT 0x007a62cc
-br_angle gSky_image_height;
-
-// GLOBAL: CARMA2_HW 0x0079ec30
-// GLOBAL: CARMA2_SW 0x00795190
-// GLOBAL: CARMA2_CHEAT 0x007a62d0
-br_angle gSky_image_underground;
-
-// GLOBAL: CARMA2_HW 0x0074caa8
-// GLOBAL: CARMA2_CHEAT 0x00754148
-int gTrack_depth_colour_red;
-
-// GLOBAL: CARMA2_HW 0x0074cf2c
-// GLOBAL: CARMA2_CHEAT 0x007545cc
-int gTrack_depth_colour_green;
-
-// GLOBAL: CARMA2_HW 0x0074cad0
-// GLOBAL: CARMA2_CHEAT 0x00754170
-int gTrack_depth_colour_blue;
-
 // GLOBAL: CARMA2_HW 0x006b75c0
 // GLOBAL: CARMA2_SW 0x006ae2a0
 // GLOBAL: CARMA2_CHEAT 0x006bec60
@@ -125,21 +98,6 @@ br_model* gDuplicate_model;
 // GLOBAL: CARMA2_SW 0x0065b62c
 // GLOBAL: CARMA2_CHEAT 0x00668500
 tRendererShadingType gMaterial_shading_for_callback = kRendererShadingType_Undefined;
-
-// GLOBAL: CARMA2_HW 0x006aaf40
-// GLOBAL: CARMA2_SW 0x006a4990
-// GLOBAL: CARMA2_CHEAT 0x006b25d8
-tU8* gTrack_flic_buffer;
-
-// GLOBAL: CARMA2_HW 0x006aaf50
-// GLOBAL: CARMA2_SW 0x006a49a0
-// GLOBAL: CARMA2_CHEAT 0x006b25e0
-tFlic_descriptor gTrack_flic_descriptor;
-
-// GLOBAL: CARMA2_HW 0x006aaf48
-// GLOBAL: CARMA2_SW 0x006a4998
-// GLOBAL: CARMA2_CHEAT 0x006b25dc
-tU32 gTrack_flic_buffer_size;
 
 // FUNCTION: CARMA2_HW 0x00504b30
 // FUNCTION: CARMA2_SW 0x005002f0

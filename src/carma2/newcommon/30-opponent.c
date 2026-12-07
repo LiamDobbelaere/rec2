@@ -4883,14 +4883,6 @@ int C2_HOOK_FASTCALL FUN_004ae9b0(const tOpponent_spec* pOpponent_spec) {
 #pragma auto_inline(off)
 #endif
 
-#ifdef REC2_MATCHING
-#pragma auto_inline(off)
-#endif
-
-#ifdef REC2_MATCHING
-#pragma auto_inline(off)
-#endif
-
 // FUNCTION: CARMA2_HW 0x004ae9e0
 // FUNCTION: CARMA2_SW 0x004aab50
 // FUNCTION: CARMA2_CHEAT 0x004afef0

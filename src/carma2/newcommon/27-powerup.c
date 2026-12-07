@@ -83,21 +83,6 @@ undefined4 gDAT_006a0958;
 // GLOBAL: CARMA2_CHEAT 0x006a85e0
 tU32 gNext_pissed_sound_time; /* FIXME: name is a guess */
 
-// GLOBAL: CARMA2_HW 0x006a0a64
-// GLOBAL: CARMA2_SW 0x0069aabc
-// GLOBAL: CARMA2_CHEAT 0x006a85dc
-tPowerup_respawn_spec* gPowerup_respawn_specs;
-
-// GLOBAL: CARMA2_HW 0x006a0aec
-// GLOBAL: CARMA2_SW 0x0069ab44
-// GLOBAL: CARMA2_CHEAT 0x006a8664
-tU32 gNext_goody_time;
-
-// GLOBAL: CARMA2_HW 0x006a0958
-// GLOBAL: CARMA2_SW 0x0069a9b0
-// GLOBAL: CARMA2_CHEAT 0x006a84d0
-undefined4 gDAT_006a0958;
-
 // GLOBAL: CARMA2_HW 0x006a0960
 // GLOBAL: CARMA2_SW 0x0069a9b8
 // GLOBAL: CARMA2_CHEAT 0x006a84d8
@@ -319,26 +304,6 @@ int gFizzle_height;
 // GLOBAL: CARMA2_SW 0x0069a9ac
 // GLOBAL: CARMA2_CHEAT 0x006a84cc
 tU32 gInventory_timeout;
-
-// GLOBAL: CARMA2_HW 0x006a0a60
-// GLOBAL: CARMA2_SW 0x0069aab8
-// GLOBAL: CARMA2_CHEAT 0x006a85d8
-int gNet_powerup_time_between_goodies_min;
-
-// GLOBAL: CARMA2_HW 0x006a090c
-// GLOBAL: CARMA2_SW 0x0069a964
-// GLOBAL: CARMA2_CHEAT 0x006a8484
-int gNet_powerup_time_between_goodies_max;
-
-// GLOBAL: CARMA2_HW 0x006a0450
-// GLOBAL: CARMA2_SW 0x0069a4a8
-// GLOBAL: CARMA2_CHEAT 0x006a7fc8
-int gNet_count_powerup_goodies;
-
-// GLOBAL: CARMA2_HW 0x006a094c
-// GLOBAL: CARMA2_SW 0x0069a9a4
-// GLOBAL: CARMA2_CHEAT 0x006a84c4
-int* gNet_powerup_goodies;
 
 // GLOBAL: CARMA2_HW 0x006a0a60
 // GLOBAL: CARMA2_SW 0x0069aab8
@@ -597,21 +562,6 @@ inline void C2_HOOK_FASTCALL DoPowerupTextHeadup(tPowerup* pPowerup, int pIs_gif
     NewTextHeadupSlot(4, 0, 3000, -4, s2);
 }
 
-    if (pGot_it) {
-        sprintf(s, "%s %s", GetMiscString(190), pPowerup->message);
-    } else {
-        strcpy(s, pPowerup->message);
-    }
-    s2 = s;
-    if (pPowerup->got_proc == FreezeTimer) {
-        s2 = strtok(s, "/");
-        if (gFreeze_timer) {
-            s2 = strtok(NULL, "/");
-        }
-    }
-    NewTextHeadupSlot(4, 0, 3000, -4, s2);
-}
-
 inline void C2_HOOK_FASTCALL QueueIconGoing(tPowerup* pPowerup, tHeadup_icon* pHeadup_icons, int* pCount_icons, int pMax_count_icons) {
     int i;
 #ifdef REC2_HW
@@ -706,24 +656,11 @@ inline void C2_HOOK_FASTCALL LoseKeyboardPowerupN(int pPowerup_index) {
     }
 }
 
+// FUNCTION: CARMA2_HW 0x004db730
+// FUNCTION: CARMA2_SW 0x004d7c30
+// FUNCTION: CARMA2_CHEAT 0x004e12f0
 inline void C2_HOOK_FASTCALL KeyboardPowerupFinished(tPowerup* pPowerup, int pSelect_new) {
     int i;
-
-    if (pPowerup->initial_value < 0 || gINT_006a0a6c) {
-        LosePowerup(pPowerup);
-    }
-    gINT_006a0a5c = 1;
-    if (pSelect_new) {
-        gInventory[gInventory_selected] = -1;
-        gInventory_selected = -1;
-        for (i = 0; i < (int)REC2_ASIZE(gInventory); i++) {
-            if (gInventory[i] >= 0) {
-                gInventory_selected = i;
-                break;
-            }
-        }
-    }
-}
 
     if (pPowerup->initial_value < 0 || gINT_006a0a6c) {
         LosePowerup(pPowerup);
@@ -1410,30 +1347,6 @@ void C2_HOOK_FASTCALL ResetPowerups(void) {
     tPowerup* powerup;
 
     gRace_powerup_respawn_bools = gPowerup_respawn_specs[gNet_mode != eNet_mode_none].bools;
-    powerup = gPowerup_array;
-    for (i = 0; i < gNumber_of_powerups; i++, powerup++) {
-        powerup->got_time = 0;
-        powerup->current_value = -1;
-    }
-    for (i = 0; i < (int)REC2_ASIZE(gRespawn_powerups); i++) {
-        gRespawn_powerups[i].actor = NULL;
-    }
-    for (i = 0; i < (int)REC2_ASIZE(gPickedup_powerups); i++) {
-        if (gPickedup_powerups[i].icon_actor != NULL) {
-            gPickedup_powerups[i].icon_actor->render_style = BR_RSTYLE_NONE;
-        }
-    }
-    EmptyInventory();
-    gNumber_of_icons = 0;
-    gDAT_006a0958 = 0;
-    gInventory_cycling = 0;
-    gInventory_timeout = 0;
-    gCount_cloaked_cars = 0;
-    ResetRepulseEffects();
-    gNext_goody_time = 0;
-}
-
-    gRace_powerup_respawn_bools = gPowerup_respawn_specs[gNet_mode == eNet_mode_none ? 0 : 1].bools;
     powerup = gPowerup_array;
     for (i = 0; i < gNumber_of_powerups; i++, powerup++) {
         powerup->got_time = 0;
@@ -2878,16 +2791,6 @@ inline void C2_HOOK_FASTCALL MineSound(tShit_mine* pMine) {
         DRS3StartSound3D(gCar_outlet, 5405, &pMine->collision_info->actor->t.t.translate.t, &gZero_v__car, 1, 255, 0x10000, 0x10000);
     } else {
         DRS3StartSound3D(gCar_outlet, 5404, &pMine->collision_info->actor->t.t.translate.t, &gZero_v__car, 1, 255, 0x10000, 0x10000);
-    }
-    if (pMine->field_0x30 != NULL && pMine->field_0x30->driver == eDriver_local_human) {
-        PlayExclusiveFFBEffect("Mine_Shit", 0);
-    }
-}
-
-    if (pMine->flags & 0x40) {
-        DRS3StartSound3D(gCar_outlet, eSOundId_MortarLaunch_Sonic, &pMine->collision_info->actor->t.t.translate.t, &gZero_v__car, 1, 255, S3_FIXED_INT(1), S3_FIXED_INT(1));
-    } else {
-        DRS3StartSound3D(gCar_outlet, eSOundId_MineShit_Mine, &pMine->collision_info->actor->t.t.translate.t, &gZero_v__car, 1, 255, S3_FIXED_INT(1), S3_FIXED_INT(1));
     }
     if (pMine->field_0x30 != NULL && pMine->field_0x30->driver == eDriver_local_human) {
         PlayExclusiveFFBEffect("Mine_Shit", 0);

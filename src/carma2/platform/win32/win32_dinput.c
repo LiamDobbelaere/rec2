@@ -1172,8 +1172,8 @@ int C2_HOOK_FASTCALL FUN_00458150(int pIndex, int pPlay, int* pDirection, DWORD*
         }
     }
     if (pType_specific_params != NULL) {
-        if (memcmp(gJoystick_effects[pIndex].type_specific_params, pType_specific_params, gJoystick_effects[pIndex].di_effect.cbTypeSpecificParams) != 0) {
-            memcpy(gJoystick_effects[pIndex].type_specific_params, pType_specific_params, gJoystick_effects[pIndex].di_effect.cbTypeSpecificParams);
+        if (memcmp(&gJoystick_effects[pIndex].type_specific_params, pType_specific_params, gJoystick_effects[pIndex].di_effect.cbTypeSpecificParams) != 0) {
+            memcpy(&gJoystick_effects[pIndex].type_specific_params, pType_specific_params, gJoystick_effects[pIndex].di_effect.cbTypeSpecificParams);
             flags |= DIEP_TYPESPECIFICPARAMS;
         }
     }
@@ -1238,7 +1238,7 @@ void C2_HOOK_FASTCALL FUN_00458460(void) {
 
     duration = 250000;
     description.type = eJoystick_effect_ConstantForce;
-    description.type_specific_params.constant.field_0x0 = 5000;
+    description.type_specific_params.constant.lMagnitude = 5000;
     description.time_ms = 500000;
     description.field_0x38 = 1000;
     description.field_0x3c = 10000;

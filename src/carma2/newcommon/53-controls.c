@@ -203,11 +203,6 @@ int gAuto_repair;
 // GLOBAL: CARMA2_CHEAT 0x007a6644
 tCamera_key_flags gCamera_key_flags;
 
-// GLOBAL: CARMA2_HW 0x0079ec54
-// GLOBAL: CARMA2_SW 0x007951b4
-// GLOBAL: CARMA2_CHEAT 0x007a62f4
-int gAuto_repair;
-
 // GLOBAL: CARMA2_HW 0x006b781c
 // GLOBAL: CARMA2_SW 0x006ae4fc
 // GLOBAL: CARMA2_CHEAT 0x006beebc
@@ -402,73 +397,6 @@ tCheat gKev_keys[] = {
     { 0x3003eccb, 0x1d74f36f, GetPowerup,     0x00000061 },
     { 0x4b054b60, 0x6b6736cb, RichardsSphere, 0x00000000 },
     { 0x00000000, 0x00000000, NULL,           0x00000000 },
-};
-
-// GLOBAL: CARMA2_HW 0x005900a0
-// GLOBAL: CARMA2_SW 0x0058b098
-tToggle_element gToggle_array[44] = {
-    { 35, -2, 1, 1, 0, ToggleMiniMap },
-    { 74, -2, 1, 1, 0, ToggleFlaps },
-    { 57, -2, 1, 1, 0, ToggleMap },
-    { 57, 8, 1, 1, 0, (void (C2_HOOK_FASTCALL*)(void))ToggleHeadupMap },
-    { 57, 7, 1, 1, 0, CycleMapOptions },
-    { 57, 9, 1, 1, 0, ToggleMapTransparency },
-    { 60, -2, 1, 1, 0, SetRecovery },
-    { 4, 7, 1, 0, 0, (void (C2_HOOK_FASTCALL*)(void))AbortRace },
-    { 37, -2, 0, 1, 0, ToggleSoundEnable },
-    { 5, 8, 0, 1, 0, PrintScreen },
-    { 76, -2, 1, 0, 0, ToggleHeadupLevel },
-    { 18, -2, 0, 0, 0, F4Key },
-    { 19, -2, 1, 0, 0, F5Key },
-    { 20, -2, 1, 0, 0, F6Key },
-    { 21, -2, 1, 0, 0, F7Key },
-    { 22, -2, 1, 0, 0, F8Key },
-    { 23, -2, 1, 0, 0, F10Key },
-    { 24, -2, 1, 0, 0, F11Key },
-    { 25, -2, 1, 0, 0, F12Key },
-    { 15, -2, 1, 0, 0, NumberKey0 },
-    { 38, -2, 1, 0, 0, NumberKey1 },
-    { 39, -2, 1, 0, 0, NumberKey2 },
-    { 40, -2, 1, 0, 0, NumberKey3 },
-    { 41, -2, 1, 0, 0, NumberKey4 },
-    { 42, -2, 1, 0, 0, NumberKey5 },
-    { 43, -2, 1, 0, 0, NumberKey6 },
-    { 44, -2, 1, 0, 0, NumberKey7 },
-    { 16, -2, 1, 0, 0, NumberKey8 },
-    { 17, -2, 1, 0, 0, NumberKey9 },
-    { 11, 7, 1, 1, 0, ToggleFlying },
-    { 65, -2, 1, 0, 0, ScreenSmaller },
-    { 66, -2, 1, 0, 0, ScreenLarger },
-    { 67, -2, 1, 0, 0, BuyArmour },
-    { 68, -2, 1, 0, 0, BuyPower },
-    { 69, -2, 1, 0, 0, BuyOffense },
-    { 70, -2, 1, 0, 0, ViewNetPlayer },
-    { 71, -2, 1, 0, 0, UserSendMessage },
-    { 72, -2, 1, 0, 0, ToggleTargetLock },
-    { 73, -2, 1, 0, 0, CycleTargetLock },
-    { 62, -2, 1, 0, 0, ToggleInventory },
-    { 63, -2, 1, 0, 0, LeftInventory },
-    { 64, -2, 1, 0, 0, RightInventory },
-    { 75, -2, 1, 0, 0, ChangeCameraTypeInGame },
-    { 46, -2, 1, 0, 0, ToggleCockpit },
-};
-
-// GLOBAL: CARMA2_HW 0x005904c0
-// GLOBAL: CARMA2_SW 0x0058b4b8
-// GLOBAL: CARMA2_CHEAT 0x00595768
-char* gEdit_mode_names[12] = {
-    "Options",
-    "Cheat",
-    "Accessories",
-    "Powerups",
-    "Special Volumes",
-    "Pedestrians",
-    "Drones",
-    "Opponents",
-    "Prat-cam",
-    "Depth effects",
-    "Damage",
-    "Crush Test",
 };
 
 // GLOBAL: CARMA2_HW 0x005904f0
@@ -2142,12 +2070,6 @@ void C2_HOOK_FASTCALL ToggleArrow(void) {
         }
     }
 #endif
-}
-
-// FUNCTION: CARMA2_HW 0x004446e0
-// FUNCTION: CARMA2_SW 0x004447c0
-void C2_HOOK_FASTCALL FUN_004446e0(void) {
-
 }
 
 // FUNCTION: CARMA2_HW 0x004446f0

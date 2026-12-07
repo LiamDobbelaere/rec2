@@ -20,6 +20,8 @@
 #define PHYSICS_BUFFER_OTHER_SIZE 50000
 
 // FUNCTION: CARMA2_HW 0x004c5c70
+// FUNCTION: CARMA2_SW 0x004c23a0
+// FUNCTION: CARMA2_CHEAT 0x004cb790
 void* C2_HOOK_FASTCALL GetPhysicsScratchPointer(int pSize) {
 
     if ((tU8*)gPhysics_scratch_ptr + pSize > (tU8*)gPhysics_other_buffer + gPhysics_other_buffer_capacity) {
@@ -29,6 +31,8 @@ void* C2_HOOK_FASTCALL GetPhysicsScratchPointer(int pSize) {
 }
 
 // FUNCTION: CARMA2_HW 0x004c5cb0
+// FUNCTION: CARMA2_SW 0x004c23e0
+// FUNCTION: CARMA2_CHEAT 0x004cb7d0
 void C2_HOOK_FASTCALL IncreasePhysicsScratchPointer(int pSize) {
 
     if ((tU8*)gPhysics_scratch_ptr + pSize > (tU8*)gPhysics_other_buffer + gPhysics_other_buffer_capacity) {
@@ -39,6 +43,7 @@ void C2_HOOK_FASTCALL IncreasePhysicsScratchPointer(int pSize) {
 
 // FUNCTION: CARMA2_HW 0x004c5d00
 // FUNCTION: CARMA2_SW 0x004c2430
+// FUNCTION: CARMA2_CHEAT 0x004cb820
 void C2_HOOK_FASTCALL ClearPhysicsScratchSpace(void) {
 
     gPhysics_scratch_ptr = gPhysics_other_buffer;
@@ -82,6 +87,8 @@ tCollision_shape_polyhedron* C2_HOOK_FASTCALL AllocateShapePolyhedron(int pCount
 }
 
 // FUNCTION: CARMA2_HW 0x004c5dc0
+// FUNCTION: CARMA2_SW 0x004c24f0
+// FUNCTION: CARMA2_CHEAT 0x004cb8e0
 tCollision_shape_wireframe* C2_HOOK_FASTCALL AllocateShapeWireFrame(int pCount_points, int pCount_lines, int pType) {
     tCollision_shape_wireframe* result;
     tU8* raw_memory;
@@ -119,6 +126,8 @@ tPhysics_joint* C2_HOOK_FASTCALL AllocatePhysicsJoint(int pCount_limits, int pTy
 }
 
 // FUNCTION: CARMA2_HW 0x004c5e40
+// FUNCTION: CARMA2_SW 0x004c2570
+// FUNCTION: CARMA2_CHEAT 0x004cb960
 tPhysics_joint* C2_HOOK_FASTCALL ClonePhysicsJoint(const tPhysics_joint* pJoint, int pType) {
     size_t size;
     tPhysics_joint* clone;
@@ -396,6 +405,8 @@ int C2_HOOK_FASTCALL PhysicsObjectRecurse(tPhysics_object* pObject, tEnumCollisi
 }
 
 // FUNCTION: CARMA2_HW 0x004c64b0
+// FUNCTION: CARMA2_SW 0x004c2be0
+// FUNCTION: CARMA2_CHEAT 0x004cbfd0
 int C2_HOOK_FASTCALL PhysicsObjectRecurseChildren(tPhysics_object* pObject, tEnumCollision_cbfn* pCallback, void* pContext) {
     tPhysics_object* child;
 
@@ -415,9 +426,9 @@ int C2_HOOK_FASTCALL PhysicsObjectRecurseChildren(tPhysics_object* pObject, tEnu
 // FUNCTION: CARMA2_CHEAT 0x004cc030
 void C2_HOOK_FASTCALL InitPhysicsWorkspace(tU8* pBuffer, int pSize) {
 
-    gPhysics_buffer1_ptr = pBuffer;
+    gPhysics_buffer1_ptr = (br_scalar*)pBuffer;
     pSize -= 3 * PHYSICS_BUFFER_PART_SIZE;
-    gPhysics_buffer2_ptr = pBuffer + PHYSICS_BUFFER_PART_SIZE;
+    gPhysics_buffer2_ptr = (br_scalar*)(pBuffer + PHYSICS_BUFFER_PART_SIZE);
     gPhysics_buffer3_ptr = pBuffer + 2 * PHYSICS_BUFFER_PART_SIZE;
     pBuffer += 3 * PHYSICS_BUFFER_PART_SIZE;
     if (pSize < PHYSICS_BUFFER_OTHER_SIZE) {

@@ -854,10 +854,10 @@ inline void C2_HOOK_FASTCALL SendAllNonCarPositions(tNet_game_player_info* pPlay
 void C2_HOOK_FASTCALL ReceivedNonCarPosition(tNet_message_chunk* pContents) {
     br_actor* actor;
 
-    actor = gProgram_state.track_spec.non_car_list[pContents->non_car_position.index];
+    actor = gProgram_state.track_spec.non_car_list[pContents->non_car_position.ID];
     if (actor != NULL && gNet_mode != eNet_mode_host) {
         BrMatrix34Copy(&actor->t.t.mat, &pContents->non_car_position.mat);
-        if (pContents->non_car_position.field_0x3c) {
+        if (pContents->non_car_position.flags) {
             actor->identifier[3] = '!';
         }
     }

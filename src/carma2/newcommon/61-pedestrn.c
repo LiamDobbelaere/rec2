@@ -454,11 +454,6 @@ int gCount_active_peds;
 // GLOBAL: CARMA2_CHEAT 0x0074be90
 int gSelected_ped;
 
-// GLOBAL: CARMA2_HW 0x007447fc
-// GLOBAL: CARMA2_SW 0x0073b2bc
-// GLOBAL: CARMA2_CHEAT 0x0074be9c
-float gPed_buoyancy_factor;
-
 // GLOBAL: CARMA2_HW 0x007447ac
 // GLOBAL: CARMA2_SW 0x0073b26c
 // GLOBAL: CARMA2_CHEAT 0x0074be4c
@@ -677,11 +672,6 @@ tPedForms_vtable gPed_forms_vtable = {
     CBDisposePersonality,
 };
 
-// GLOBAL: CARMA2_HW 0x0065d7a8
-// GLOBAL: CARMA2_SW 0x006580e0
-// GLOBAL: CARMA2_CHEAT 0x00664e60
-int gPed_cache_sizes_2[4] = { 5, 10, 40, 75 };
-
 // GLOBAL: CARMA2_HW 0x0065d7b8
 // GLOBAL: CARMA2_SW 0x006580f0
 // GLOBAL: CARMA2_CHEAT 0x00664e70
@@ -738,9 +728,6 @@ int gPed_movements_count;
 tPed_movement_spec* gPed_movements;
 
 
-// FUNCTION: CARMA2_HW 0x00403eb0
-// FUNCTION: CARMA2_SW 0x00403eb0
-// FUNCTION: CARMA2_CHEAT 0x00403eb0
 // GLOBAL: CARMA2_HW 0x00694130
 // GLOBAL: CARMA2_SW 0x0068e188
 // GLOBAL: CARMA2_CHEAT 0x0069bca8
@@ -761,6 +748,9 @@ tU32 gLast_bleed_giblet_time;
 // GLOBAL: CARMA2_CHEAT 0x0069bea0
 tPed_cache_006944c0 gPed_cache_00694328;
 
+// FUNCTION: CARMA2_HW 0x00403eb0
+// FUNCTION: CARMA2_SW 0x00403eb0
+// FUNCTION: CARMA2_CHEAT 0x00403eb0
 inline void C2_HOOK_FASTCALL ClearOutMorphs(void) {
     int i;
 
@@ -1166,6 +1156,10 @@ inline tPed_move* C2_HOOK_FASTCALL ReadMove(const char* pName, tPed_form* pForm,
     }
     FatalError(kFatalError_BonerError_TooManyMovesLoaded, 0);
 }
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 inline void C2_HOOK_FASTCALL RemapVector(br_vector3* pV, const tPed_remap_bone* pRemap) {
     int i;
@@ -2916,13 +2910,6 @@ void C2_HOOK_FASTCALL StopCharacterMorphing(tPed_character_instance* pCharacter)
 // MorphCharacterBonePositions
 
 // StopCharacterMove
-
-// STUB: CARMA2_HW 0x00409ca0
-// STUB: CARMA2_SW 0x00409ca0
-// STUB: CARMA2_CHEAT 0x00409d10
-void C2_HOOK_FASTCALL MungeCharacterAnimation(tPed_character_instance* pCharacter, tU32 pTime, int pArg3) {
-    NOT_IMPLEMENTED();
-}
 
 // SetOnGroundVector
 

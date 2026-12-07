@@ -217,11 +217,6 @@ tU32 gLast_time_earn_time;
 // GLOBAL: CARMA2_CHEAT 0x00687128
 tU32 gLast_time_credit_amount;
 
-// GLOBAL: CARMA2_HW 0x0079eaa4
-// GLOBAL: CARMA2_SW 0x00795004
-// GLOBAL: CARMA2_CHEAT 0x007a6144
-int gNet_ped_headup;
-
 // GLOBAL: CARMA2_HW 0x0079eaa8
 // GLOBAL: CARMA2_SW 0x00795008
 // GLOBAL: CARMA2_CHEAT 0x007a6148
@@ -231,11 +226,6 @@ int gCredits_won_headup;
 // GLOBAL: CARMA2_SW 0x00795020
 // GLOBAL: CARMA2_CHEAT 0x007a6160
 int gOld_times[10];
-
-// GLOBAL: CARMA2_HW 0x0079eae8
-// GLOBAL: CARMA2_SW 0x00795048
-// GLOBAL: CARMA2_CHEAT 0x007a6188
-int gNet_cash_headup;
 
 // GLOBAL: CARMA2_HW 0x0079eaec
 // GLOBAL: CARMA2_SW 0x0079504c
@@ -266,31 +256,6 @@ int gCar_kill_count_headup;
 // GLOBAL: CARMA2_SW 0x00795060
 // GLOBAL: CARMA2_CHEAT 0x007a61a0
 char gHeadup_oppo_ped_text[64];
-
-// GLOBAL: CARMA2_HW 0x0079eaa8
-// GLOBAL: CARMA2_SW 0x00795008
-// GLOBAL: CARMA2_CHEAT 0x007a6148
-int gCredits_won_headup;
-
-// GLOBAL: CARMA2_HW 0x0079eaec
-// GLOBAL: CARMA2_SW 0x0079504c
-// GLOBAL: CARMA2_CHEAT 0x007a618c
-int gTimer_headup;
-
-// GLOBAL: CARMA2_HW 0x0079eaf0
-// GLOBAL: CARMA2_SW 0x00795050
-// GLOBAL: CARMA2_CHEAT 0x007a6190
-int gLaps_headup;
-
-// GLOBAL: CARMA2_HW 0x0079eaf4
-// GLOBAL: CARMA2_SW 0x00795054
-// GLOBAL: CARMA2_CHEAT 0x007a6194
-int gPed_kill_count_headup;
-
-// GLOBAL: CARMA2_HW 0x0079eaf8
-// GLOBAL: CARMA2_SW 0x00795058
-// GLOBAL: CARMA2_CHEAT 0x007a6198
-int gCar_kill_count_headup;
 
 // GLOBAL: CARMA2_HW 0x0079eb40
 // GLOBAL: CARMA2_SW 0x007950a0
@@ -579,14 +544,6 @@ void C2_HOOK_FASTCALL ClearQueuedHeadups(void) {
             KillOldestQueuedHeadup();
         } while (gQueued_headup_count != 0);
     }
-}
-
-// STUB: CARMA2_HW 0x004497b0
-// STUB: CARMA2_SW 0x00449900
-// STUB: CARMA2_CHEAT 0x00449cc0
-void C2_HOOK_FASTCALL ClearQueuedHeadups(void) {
-
-    NOT_IMPLEMENTED();
 }
 
 #ifdef REC2_MATCHING

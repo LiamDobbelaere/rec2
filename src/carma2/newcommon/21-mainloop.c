@@ -103,11 +103,6 @@ tU32 gNet_auto_increase_credits_dt[8];
 // GLOBAL: CARMA2_CHEAT 0x00752290
 tU32 gCamera_period;
 
-// GLOBAL: CARMA2_HW 0x0074abf0
-// GLOBAL: CARMA2_SW 0x0074129c
-// GLOBAL: CARMA2_CHEAT 0x00752290
-tU32 gCamera_period;
-
 #ifdef REC2_SW
 // GLOBAL: CARMA2_SW 0x007412a8
 br_pixelmap* gSaved_depth_buffer;
