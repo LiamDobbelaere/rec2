@@ -2363,6 +2363,9 @@ inline int C2_HOOK_FASTCALL FindAndSetSeveredPhysicsSet(tPed_character_instance*
     return 1;
 }
 
+// FUNCTION: CARMA2_HW 0x00408580
+// FUNCTION: CARMA2_SW 0x00408580
+// FUNCTION: CARMA2_CHEAT 0x00408580
 tPhysics_object* C2_HOOK_FASTCALL SetSeveredLimbObject(tPed_character_instance* pCharacter, int pBone_index, int pArg3, int pArg4) {
     tPed_form_boned_phys* boned;
     br_actor* actor;
@@ -3484,6 +3487,7 @@ int C2_HOOK_FASTCALL SetCharacterBoneModel(tPed_character_instance* pCharacter, 
 
 // FUNCTION: CARMA2_HW 0x0040b500
 // FUNCTION: CARMA2_SW 0x0040b4f0
+// FUNCTION: CARMA2_CHEAT 0x0040b570
 void C2_HOOK_FASTCALL SetCharacterBoneModelP(tPed_character_instance* pCharacter, int pBone_index, br_model* pModel, int pArg4) {
     if (pCharacter->field_0x4 >= 0) {
         pCharacter->field_0xa = (tS8)pArg4;

@@ -80,6 +80,7 @@ typedef struct tCar_crush_vertex_data tCar_crush_vertex_data;
 typedef struct tPed_face_cache_0x34 tPed_face_cache_0x34;
 typedef struct tPed_anim_seq tPed_anim_seq;
 typedef struct tPed_morph tPed_morph;
+typedef struct tShrapnel_spec tShrapnel_spec;
 
 typedef char tPed_animal_name[50]; /* FIXME: should not really exist */
 
@@ -465,8 +466,8 @@ typedef struct {
     tS16 original_move_id;
     tS16 field_0x4;
     tS16 field_0x6;
-    undefined4 field_0x8;
-    undefined4 field_0xc;
+    float field_0x8;
+    float field_0xc;
     undefined4 field_0x10;
     br_vector3 original_pos;
     br_vector3 pos;
@@ -478,8 +479,8 @@ typedef struct {
 typedef struct {
     int pitch;
     br_vector3 position;
-    tS16 outlet;
-    tS16 volume;
+    tU16 outlet;
+    tU16 volume;
 } tPipe_shunk_single_sound;
 
 typedef struct {
@@ -567,10 +568,10 @@ typedef struct {
 } tPipe_single_vanished_dismembered;
 
 typedef struct {
-    undefined2 field_0x0;
-    undefined2 field_0x2;
-    undefined2 field_0x4;
-    undefined2 field_0x6;
+    tS16 field_0x0;
+    tS16 field_0x2;
+    tS16 field_0x4;
+    tS16 field_0x6;
     br_model* model;
 } tPipe_single_ped_model_change;
 
@@ -762,6 +763,30 @@ typedef struct {
     br_pixelmap* pixelmap;
 } tPipe_chunk_oil_spill;
 
+typedef struct {
+    br_model* model;
+    tCompressed_vector3 direction;
+    tU16 values[];
+} tPipe_chunk_crush;
+
+typedef struct {
+    int field_0x0;
+    br_vector3 field_0x4;
+    br_vector3 field_0x10;
+    br_vector3 field_0x1c;
+    br_vector3 field_0x28;
+    br_vector3 field_0x34;
+    int field_0x40;
+    tU32 time;
+    undefined4 field_0x48;
+    undefined4 field_0x4c;
+    br_matrix34 mat;
+    tShrapnel_spec* shrapnel;
+    br_bounds3 bounds;
+    float field_0x9c;
+    br_vector3 field_0xa0[4];
+} tPipe_chunk_shrapnel_shower;
+
 typedef enum {
     ePipe_chunk_frame_finish = 0,
     ePipe_chunk_ped_incident = 1,
@@ -917,6 +942,8 @@ typedef struct tPipe_chunk {
         tPipe_model_mash model_mash;
         tPipe_chunk_bend bend;
         tPipe_chunk_screen_wobble wobble;
+        tPipe_chunk_groove_stop groove_stop;
+        tS8 damage[12];
         tPipe_chunk_skid_adjustment skid_adjustment;
         tPipe_chunk_actor_trans actor_trans;
         tPipe_chunk_smoke smoke;
@@ -927,13 +954,20 @@ typedef struct tPipe_chunk {
         tPipe_single_groove_on_of groove;
         tPipe_single_vanished_dismembered vanished_dismembered;
         tPipe_single_ds_model ds_model;
+        tPipe_shunk_single_sound single_sound;
+        tPipe_ped_move_data ped_move;
+        tPipe_single_ped_model_change ped_model_change;
+        tPipe_single_ped_status ped_status;
         tPipe_drone_corner_pos drone_corner_pos;
+        tPipe_drone_render drone_render;
         tPipe_chunk_napalm_bolt napalm_bolt;
         tPipe_ped_dir_data ped_dir;
         tPipe_ped_fp_change_data ped_fp_change;
         tPipe_single_drone_straight_pos drone_straight_pos;
         tPipe_chunk_repulse_ray repulse_ray;
         tPipe_chunk_oil_spill oil_spill;
+        tPipe_chunk_crush crush;
+        tPipe_chunk_shrapnel_shower shrapnel_shower;
         tPipe_chunk_extended_splash extended_splash;
         tPipe_single_graphical_wheel_stuff graphical_wheel_stuff;
         char raw_data[0];
@@ -3595,7 +3629,7 @@ typedef struct tSmoke_fire_chance {
     int max_smokiness;
 } tSmoke_fire_chance;
 
-typedef struct {
+typedef struct tShrapnel_spec {
     tShrapnel_type type;
     tMovement_spec initial_speed;
     tShrapnel_time_info time_info;

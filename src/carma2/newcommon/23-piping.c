@@ -19,6 +19,7 @@
 #include "30-opponent.h"
 #include "32-spark.h"
 #include "37-brucetrk.h"
+#include "39-oil.h"
 #include "41-utility.h"
 #include "49-physics.h"
 #include "46-win95sys.h"
@@ -29,6 +30,7 @@
 #include "60-phil.h"
 #include "69-sound.h"
 #include "globvars.h"
+#include "globvrpb.h"
 #include "platform.h"
 
 #include "rec2_macros.h"
@@ -1059,7 +1061,18 @@ void C2_HOOK_FASTCALL PipeCarPositions(void) {
     AREndPipingSession();
 }
 
-// DoOilSpillAR
+inline void C2_HOOK_FASTCALL DoOilSpillAR(tPipe_chunk** pChunk, tU32 pStop_time) {
+
+    AdjustOilSpill((*pChunk)->subject_index,
+        &(*pChunk)->data.oil_spill.mat,
+        (*pChunk)->data.oil_spill.size_min,
+        (*pChunk)->data.oil_spill.size_max,
+        (*pChunk)->data.oil_spill.spill_time,
+        pStop_time,
+        (*pChunk)->data.oil_spill.car,
+        &(*pChunk)->data.oil_spill.original_pos,
+        (*pChunk)->data.oil_spill.pixelmap);
+}
 
 #if defined(REC2_MATCHING) && defined(_MSC_VER)
 #pragma inline_depth(0)
@@ -1157,11 +1170,106 @@ void C2_HOOK_FASTCALL ScanCarsPositions(tCar_spec* pCar, br_vector3* pSource_pos
 #pragma inline_depth()
 #endif
 
-// InitialiseActionReplay
+// GLOBAL: CARMA2_HW 0x0065d0c8
+// GLOBAL: CARMA2_SW 0x00657a00
+// GLOBAL: CARMA2_CHEAT 0x00664780
+tReplay_callback gPiping_function_array[70] = {
+    { NULL, 0x4, NULL, ApplyFrameBoundary, 0x0, NULL },
+    { NULL, 0x14, NULL, NULL, 0x0, NULL },
+    { NULL, 0x14, NULL, ApplySound, 0x0, NULL },
+    { NULL, 0x0, CalcCrushLength, ApplyCrush, 0x5, UndoCrush },
+    { NULL, 0x0, NULL, NULL, 0x1, NULL },
+    { NULL, 0x44, NULL, ApplyCar, 0x3, NULL },
+    { NULL, 0x6, NULL, ApplyGWS, 0x3, NULL },
+    { NULL, 0xc, NULL, ApplyDamage, 0x4, UndoDamage },
+    { NULL, 0x2, NULL, ApplySpecial, 0x4, UndoSpecial },
+    { NULL, 0x0, NULL, NULL, 0x2, NULL },
+    { ResetSparks, 0x18, NULL, ApplySpark, 0x2, NULL },
+    { ResetShrapnel, 0x0, CalcShrapnelLength, ApplyShrapnel, 0x2, NULL },
+    { ResetScreenWobble, 0x2, NULL, ApplyScreenWobble, 0x4, UndoScreenWobble },
+    { NULL, 0x40, NULL, ApplyGrooveStop, 0x2, NULL },
+    { NULL, 0x34, NULL, ApplyNonCar, 0x3, NULL },
+    { ResetSmoke, 0xa, NULL, ApplySmoke, 0x2, NULL },
+    { NULL, 0x54, NULL, ApplyOilSpill, 0x2, NULL },
+    { NULL, 0x14, NULL, ApplySmokeColumn, 0x1, NULL },
+    { NULL, 0x14, NULL, ApplyFlame, 0x1, NULL },
+    { NULL, 0x0, CalcSmudgeLength, ApplySmudge, 0x4, UndoSmudge },
+    { NULL, 0x10, NULL, ApplySplash, 0x4, UndoSplash },
+    { ResetProxRay, 0x8, NULL, ApplyProxRay, 0x1, NULL },
+    { NULL, 0x34, NULL, ApplySkidAdjustment, 0x4, UndoSkidAdjustment },
+    { NULL, 0x8, NULL, ApplyFlap, 0x5, UndoFlap },
+    { NULL, 0x0, CalcModelMashLength, ApplyModelMash, 0x5, UndoModelMash },
+    { NULL, 0xc, NULL, ApplyRelink, 0x5, UndoRelink },
+    { NULL, 0x4, NULL, ApplyIdentity, 0x1, NULL },
+    { NULL, 0x14, NULL, ApplySplitWeld, 0x4, UndoSplitWeld },
+    { NULL, 0x18, NULL, ApplyBend, 0x5, UndoBend },
+    { NULL, 0x6, NULL, ApplyUnBend, 0x5, UndoUnBend },
+    { NULL, 0xd0, NULL, ApplyShrapnelShower, 0x4, UndoShrapnelShower },
+    { NULL, 0x78, NULL, ApplyExplosion, 0x2, NULL },
+    { NULL, 0x4, NULL, ApplyNonCarCreation, 0x5, UndoNonCarCreation },
+    { NULL, 0x8, NULL, ApplySmashModelChange, 0x5, UndoSmashModelChange },
+    { NULL, 0x0, CalcRemoveFacesLength, ApplySmashRemoveFaces, 0x5, UndoSmashRemoveFaces },
+    { NULL, 0x4, NULL, ApplySmashDecal, 0x5, UndoSmashDecal },
+    { NULL, 0x10, NULL, ApplySmashTextureChange, 0x5, UndoSmashTextureChange },
+    { ResetRepulseRay, 0xc, NULL, ApplyRepulseRay, 0x2, NULL },
+    { NULL, 0x0, CalcEndMyBendLength, ApplyEndMyBend, 0x1, NULL },
+    { NULL, 0x10, NULL, ApplyActorTrans, 0x5, UndoActorTrans },
+    { NULL, 0x50, NULL, ApplyPedStatus, 0x5, UndoPedStatus },
+    { NULL, 0xc, NULL, ApplyPedDir, 0x2, NULL },
+    { NULL, 0x64, NULL, ApplyPedMove, 0x5, UndoPedMove },
+    { NULL, 0x30, NULL, ApplyPedPhysics, 0x2, NULL },
+    { NULL, 0x4, NULL, ApplyPedDismember, 0x5, UndoPedDismember },
+    { NULL, 0x8, NULL, ApplyPedFPChange, 0x5, UndoPedFPChange },
+    { NULL, 0x18, NULL, ApplyPedPos, 0x5, UndoPedPos },
+    { NULL, 0x18, NULL, ApplyPedModelChange, 0x5, UndoPedModelChange },
+    { NULL, 0x30, NULL, ApplyPHILObject, 0x2, NULL },
+    { NULL, 0x34, NULL, ApplyGibShower, 0x4, UndoGibShower },
+    { NULL, 0x2c, NULL, ApplyBloodSpurt, 0x4, UndoBloodSpurt },
+    { NULL, 0x8, NULL, ApplyGrooveOnOff, 0x5, UndoGrooveOnOff },
+    { NULL, 0x0, NULL, ApplyPowerupGot, 0x5, UndoPowerupGot },
+    { NULL, 0x0, NULL, ApplyPowerupLose, 0x5, UndoPowerupLose },
+    { NULL, 0x2, NULL, ApplyFunkEnable, 0x5, UndoFunkEnable },
+    { NULL, 0x8, NULL, ApplyVanishDismembered, 0x5, UndoVanishDismembered },
+    { NULL, 0x2, NULL, ApplyDSModel, 0x1, NULL },
+    { NULL, 0x26c, NULL, ApplyPedDiagnostics, 0x2, NULL },
+    { NULL, 0xc, NULL, ApplyVector3, 0x5, UndoVector3 },
+    { NULL, 0x2c, NULL, ApplyExtendedSplash, 0x4, UndoExtendedSplash },
+    { NULL, 0x2, NULL, ApplyDroneRender, 0x1, NULL },
+    { NULL, 0x1e, NULL, ApplyDroneCornerPos, 0x1, NULL },
+    { NULL, 0x8, NULL, ApplyDroneStraightPos, 0x1, NULL },
+    { NULL, 0x4, NULL, ApplyDroneUnused, 0x1, NULL },
+    { ARResetNapalmBolts, 0x58, NULL, ApplyNapalmBolt, 0x4, UndoNapalmBolt },
+    { NULL, 0x4, NULL, ApplyPowerupRespawn, 0x5, UndoPowerupRespawn },
+    { NULL, 0x30, NULL, ApplyShitMine, 0x5, UndoShitMine },
+    { NULL, 0x30, NULL, ApplyEndShitMine, 0x5, UndoEndShitMine },
+    { NULL, 0x2, NULL, ApplyTransformType, 0x5, UndoTransformType },
+    { NULL, 0x2, NULL, ApplyOppoRenderage, 0x1, NULL },
+};
 
 #if defined(REC2_MATCHING) && defined(_MSC_VER)
 #pragma inline_depth(0)
 #endif
+
+// FUNCTION: CARMA2_HW 0x004c6bf0
+// FUNCTION: CARMA2_SW 0x004c3320
+// FUNCTION: CARMA2_CHEAT 0x004cc710
+void C2_HOOK_FASTCALL InitialiseActionReplay(void) {
+    int enable;
+
+    if (!gAusterity_mode && gNet_mode == eNet_mode_none) {
+        enable = 1;
+    } else {
+        enable = 0;
+    }
+    ARInitialise(enable, REC2_ASIZE(gPiping_function_array), gPiping_function_array);
+    if (!gAusterity_mode && gNet_mode == eNet_mode_none) {
+        gCrush_space = BrMemAllocate(0x4000, kMem_pipe_model_geometry);
+        gSmudge_space = gCrush_space;
+    } else {
+        gCrush_space = NULL;
+        gSmudge_space = NULL;
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x004c6c60
 // FUNCTION: CARMA2_SW 0x004c3390
@@ -3004,7 +3112,13 @@ void C2_HOOK_FASTCALL PipeSingleOppoRenderage(tOpponent_spec* pOpponent_spec, in
         SIZE_OFFSET_PIPING(tPipe_single_oppo_renderage, enable), pEnable);
 }
 
-// ApplyCrush
+// FUNCTION: CARMA2_HW 0x004c9040
+// FUNCTION: CARMA2_SW 0x004c5770
+// FUNCTION: CARMA2_CHEAT 0x004ceb60
+void C2_HOOK_FASTCALL ApplyCrush(tPipe_chunk** pChunk) {
+
+    ARApplyCrush((*pChunk)->data.crush.model, &(*pChunk)->data.crush.direction, (*pChunk)->data.crush.values);
+}
 
 // FUNCTION: CARMA2_HW 0x004c9060
 // FUNCTION: CARMA2_SW 0x004c5790
@@ -3077,7 +3191,18 @@ void C2_HOOK_FASTCALL ApplyScreenWobble(tPipe_chunk** pChunk) {
         (*pChunk)->data.wobble.wobble_y);
 }
 
-// ApplyGrooveStop
+// FUNCTION: CARMA2_HW 0x004c9190
+// FUNCTION: CARMA2_SW 0x004c58c0
+// FUNCTION: CARMA2_CHEAT 0x004cecb0
+void C2_HOOK_FASTCALL ApplyGrooveStop(tPipe_chunk** pChunk) {
+
+    SetGrooveInterrupt((*pChunk)->subject_index,
+        &(*pChunk)->data.groove_stop.matrix,
+        (*pChunk)->data.groove_stop.path_interrupt,
+        (*pChunk)->data.groove_stop.object_interrupt,
+        (*pChunk)->data.groove_stop.path_resumption,
+        (*pChunk)->data.groove_stop.object_resumption);
+}
 
 // FUNCTION: CARMA2_HW 0x004c91b0
 // FUNCTION: CARMA2_SW 0x004c58e0
@@ -3159,7 +3284,13 @@ void C2_HOOK_FASTCALL ApplyExtendedSplash(tPipe_chunk** pChunk) {
         &(*pChunk)->data.extended_splash.bb);
 }
 
-// ApplyOilSpill
+// FUNCTION: CARMA2_HW 0x004c9330
+// FUNCTION: CARMA2_SW 0x004c5a60
+// FUNCTION: CARMA2_CHEAT 0x004cee50
+void C2_HOOK_FASTCALL ApplyOilSpill(tPipe_chunk** pChunk) {
+
+    DoOilSpillAR(pChunk, 0);
+}
 
 // FUNCTION: CARMA2_HW 0x004c9360
 // FUNCTION: CARMA2_SW 0x004c5a90
@@ -3172,7 +3303,32 @@ void C2_HOOK_FASTCALL ApplyFrameBoundary(tPipe_chunk** pChunk) {
     ApplyTime((*pChunk)->data.frame_boundary.time);
 }
 
-// ApplySound
+// FUNCTION: CARMA2_HW 0x004c9370
+// FUNCTION: CARMA2_SW 0x004c5aa0
+// FUNCTION: CARMA2_CHEAT 0x004cee90
+void C2_HOOK_FASTCALL ApplySound(tPipe_chunk** pChunk) {
+
+    if (!gDisable_piped_sounds) {
+        if ((*pChunk)->data.single_sound.volume == 0) {
+            DRS3StartSound2(GetOutletFromIndex((*pChunk)->data.single_sound.outlet),
+                (*pChunk)->subject_index, 1, -1, -1,
+                (int)(fabs(ARGetReplayRate()) * 65536.0), 0x10000);
+        } else if (BrVector3LengthSquared(&(*pChunk)->data.single_sound.position) == 0.0f) {
+            DRS3StartSound2(GetOutletFromIndex((*pChunk)->data.single_sound.outlet),
+                (*pChunk)->subject_index, 1,
+                (*pChunk)->data.single_sound.volume & 0xff,
+                (*pChunk)->data.single_sound.volume >> 8,
+                (int)(fabs(ARGetReplayRate()) * (*pChunk)->data.single_sound.pitch), 0x10000);
+        } else {
+            DRS3StartSound3D(GetOutletFromIndex((*pChunk)->data.single_sound.outlet),
+                (*pChunk)->subject_index,
+                &(*pChunk)->data.single_sound.position,
+                &gZero_vector__smash, 1,
+                (*pChunk)->data.single_sound.volume,
+                (int)(fabs(ARGetReplayRate()) * (*pChunk)->data.single_sound.pitch), 0x10000);
+        }
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x004c9490
 // FUNCTION: CARMA2_SW 0x004c5bc0
@@ -3237,7 +3393,22 @@ void C2_HOOK_FASTCALL ApplyGWS(tPipe_chunk** pChunk) {
     car->steering_angle = (br_scalar)((tS16)(*pChunk)->data.graphical_wheel_stuff.steering_angle * (60.0 / 32767.0));
 }
 
-// ApplyDamage
+// FUNCTION: CARMA2_HW 0x004c9770
+// FUNCTION: CARMA2_SW 0x004c5ea0
+// FUNCTION: CARMA2_CHEAT 0x004cf290
+void C2_HOOK_FASTCALL ApplyDamage(tPipe_chunk** pChunk) {
+    tCar_spec* car;
+    int i;
+
+    if (((*pChunk)->subject_index & 0xffffff00) == (eVehicle_self << 8)) {
+        car = &gProgram_state.current_car;
+    } else {
+        car = GetCarSpec((*pChunk)->subject_index >> 8, (*pChunk)->subject_index & 0xff);
+    }
+    for (i = 0; i < (int)REC2_ASIZE(car->damage_units); i++) {
+        car->damage_units[i].damage_level += (*pChunk)->data.damage[i];
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x004c97c0
 // FUNCTION: CARMA2_SW 0x004c5ef0
@@ -3386,7 +3557,32 @@ void C2_HOOK_FASTCALL ApplyUnBend(tPipe_chunk** pChunk) {
 void C2_HOOK_FASTCALL ApplyEndMyBend(tPipe_chunk** pChunk) {
 }
 
-// ApplyShrapnelShower
+// FUNCTION: CARMA2_HW 0x004c9960
+// FUNCTION: CARMA2_SW 0x004c6090
+// FUNCTION: CARMA2_CHEAT 0x004cf490
+void C2_HOOK_FASTCALL ApplyShrapnelShower(tPipe_chunk** pChunk) {
+    C2_HOOK_STATIC_ASSERT_STRUCT_OFFSET(tPipe_chunk_shrapnel_shower, shrapnel, 0x80);
+    C2_HOOK_STATIC_ASSERT_STRUCT_OFFSET(tPipe_chunk_shrapnel_shower, field_0xa0, 0xa0);
+
+    if ((*pChunk)->data.shrapnel_shower.shrapnel != NULL) {
+        memcpy(gVector3_006b78a0, (*pChunk)->data.shrapnel_shower.field_0xa0, sizeof(gVector3_006b78a0));
+        DoShrapnel((*pChunk)->data.shrapnel_shower.field_0x0,
+            (*pChunk)->data.shrapnel_shower.shrapnel,
+            (*pChunk)->data.shrapnel_shower.field_0x40,
+            &(*pChunk)->data.shrapnel_shower.field_0x4,
+            &(*pChunk)->data.shrapnel_shower.field_0x1c,
+            &(*pChunk)->data.shrapnel_shower.field_0x28,
+            (*pChunk)->data.shrapnel_shower.field_0x4c,
+            (*pChunk)->data.shrapnel_shower.time,
+            (*pChunk)->subject_index,
+            &(*pChunk)->data.shrapnel_shower.mat,
+            &(*pChunk)->data.shrapnel_shower.bounds,
+            &(*pChunk)->data.shrapnel_shower.field_0x10,
+            (*pChunk)->data.shrapnel_shower.field_0x9c,
+            &(*pChunk)->data.shrapnel_shower.field_0x34,
+            0);
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x004c99d0
 // FUNCTION: CARMA2_SW 0x004c6100
@@ -3481,7 +3677,22 @@ void C2_HOOK_FASTCALL ApplyActorTrans(tPipe_chunk** pChunk) {
     BrVector3Accumulate(&(*pChunk)->data.actor_trans.actor->t.t.translate.t, &(*pChunk)->data.actor_trans.delta);
 }
 
-// ApplyPedStatus
+// FUNCTION: CARMA2_HW 0x004c9aa0
+// FUNCTION: CARMA2_SW 0x004c61d0
+// FUNCTION: CARMA2_CHEAT 0x004cf5d0
+void C2_HOOK_FASTCALL ApplyPedStatus(tPipe_chunk** pChunk) {
+
+    PedApplyStatus((tPedestrian*)(*pChunk)->subject_index,
+        (*pChunk)->data.ped_status.field_0x00,
+        (*pChunk)->data.ped_status.field_0x01,
+        (*pChunk)->data.ped_status.field_0x02,
+        (*pChunk)->data.ped_status.field_0x03,
+        (*pChunk)->data.ped_status.field_0x05,
+        (*pChunk)->data.ped_status.field_0x07,
+        &(*pChunk)->data.ped_status.field_0x08,
+        &(*pChunk)->data.ped_status.field_0x14,
+        &(*pChunk)->data.ped_status.field_0x20);
+}
 
 // FUNCTION: CARMA2_HW 0x004c9ad0
 // FUNCTION: CARMA2_SW 0x004c6200
@@ -3494,11 +3705,37 @@ void C2_HOOK_FASTCALL ApplyPedDir(tPipe_chunk** pChunk) {
     PedApplyPedDir((*pChunk)->subject_index, &(*pChunk)->data.ped_dir.direction);
 }
 
-// ApplyPedMove
+// FUNCTION: CARMA2_HW 0x004c9ae0
+// FUNCTION: CARMA2_SW 0x004c6210
+// FUNCTION: CARMA2_CHEAT 0x004cf610
+void C2_HOOK_FASTCALL ApplyPedMove(tPipe_chunk** pChunk) {
 
-// ApplyPedPhysics
+    PedApplyPedMove((tPedestrian*)(*pChunk)->subject_index,
+        (*pChunk)->data.ped_move.move_id,
+        (*pChunk)->data.ped_move.field_0x8,
+        (*pChunk)->data.ped_move.field_0x4 & 0x1,
+        (*pChunk)->data.ped_move.field_0x10,
+        0,
+        &(*pChunk)->data.ped_move.pos,
+        (*pChunk)->data.ped_move.action,
+        &(*pChunk)->data.ped_move.field_0x34);
+}
 
-// ApplyPedDismember
+// FUNCTION: CARMA2_HW 0x004c9b10
+// FUNCTION: CARMA2_SW 0x004c6240
+// FUNCTION: CARMA2_CHEAT 0x004cf640
+void C2_HOOK_FASTCALL ApplyPedPhysics(tPipe_chunk** pChunk) {
+
+    PedApplyPedPhysics((*pChunk)->subject_index, &(*pChunk)->data.ped_physics.matrix);
+}
+
+// FUNCTION: CARMA2_HW 0x004c9b20
+// FUNCTION: CARMA2_SW 0x004c6250
+// FUNCTION: CARMA2_CHEAT 0x004cf650
+void C2_HOOK_FASTCALL ApplyPedDismember(tPipe_chunk** pChunk) {
+
+    PedApplyDismember((tPedestrian*)(*pChunk)->subject_index, (*pChunk)->data.ped_dismember.bone_index, (*pChunk)->data.ped_dismember.new_value);
+}
 
 // FUNCTION: CARMA2_HW 0x004c9b40
 // FUNCTION: CARMA2_SW 0x004c6270
@@ -3520,7 +3757,16 @@ void C2_HOOK_FASTCALL ApplyPedPos(tPipe_chunk** pChunk) {
     PedApplyPedPos((tPedestrian*)(*pChunk)->subject_index, &(*pChunk)->data.ped_pos.v);
 }
 
-// ApplyPedModelChange
+// FUNCTION: CARMA2_HW 0x004c9b60
+// FUNCTION: CARMA2_SW 0x004c6290
+// FUNCTION: CARMA2_CHEAT 0x004cf690
+void C2_HOOK_FASTCALL ApplyPedModelChange(tPipe_chunk** pChunk) {
+
+    PedApplyPedModelChange((tPedestrian*)(*pChunk)->subject_index,
+        (*pChunk)->data.ped_model_change.field_0x0,
+        (*pChunk)->data.ped_model_change.field_0x2,
+        (*pChunk)->data.ped_model_change.field_0x4);
+}
 
 // FUNCTION: CARMA2_HW 0x004c9b80
 // FUNCTION: CARMA2_SW 0x004c62b0
@@ -3537,7 +3783,20 @@ void C2_HOOK_FASTCALL ApplyPHILObject(tPipe_chunk** pChunk) {
     PHILApplyPHILObject((tPhysics_object*)chunk->subject_index, &chunk->data.phil_object.matrix);
 }
 
-// ApplyGibShower
+// FUNCTION: CARMA2_HW 0x004c9b90
+// FUNCTION: CARMA2_SW 0x004c62c0
+// FUNCTION: CARMA2_CHEAT 0x004cf6c0
+void C2_HOOK_FASTCALL ApplyGibShower(tPipe_chunk** pChunk) {
+
+    PedApplyGibShower((*pChunk)->subject_index,
+        (*pChunk)->data.gib_shower.time,
+        (*pChunk)->data.gib_shower.uid,
+        (*pChunk)->data.gib_shower.force,
+        (*pChunk)->data.gib_shower.field_0x0,
+        &(*pChunk)->data.gib_shower.p1,
+        &(*pChunk)->data.gib_shower.p2,
+        &(*pChunk)->data.gib_shower.v);
+}
 
 // FUNCTION: CARMA2_HW 0x004c9bc0
 // FUNCTION: CARMA2_SW 0x004c62f0
@@ -3653,7 +3912,13 @@ void C2_HOOK_FASTCALL ApplyVector3(tPipe_chunk** pChunk) {
         (br_vector3*)(*pChunk)->subject_index);
 }
 
-// ApplyDroneRender
+// FUNCTION: CARMA2_HW 0x004c9cc0
+// FUNCTION: CARMA2_SW 0x004c63f0
+// FUNCTION: CARMA2_CHEAT 0x004cf7f0
+void C2_HOOK_FASTCALL ApplyDroneRender(tPipe_chunk** pChunk) {
+
+    ApplyDroneRender2((*pChunk)->subject_index, (*pChunk)->data.drone_render.render);
+}
 
 // FUNCTION: CARMA2_HW 0x004c9cd0
 // FUNCTION: CARMA2_SW 0x004c6400
@@ -3753,7 +4018,13 @@ void C2_HOOK_FASTCALL ApplyOppoRenderage(tPipe_chunk** pChunk) {
     ApplyOppoRenderage2((tOpponent_spec*)(*pChunk)->subject_index, (*pChunk)->data.oppo_renderage.enable);
 }
 
-// UndoCrush
+// FUNCTION: CARMA2_HW 0x004c9d90
+// FUNCTION: CARMA2_SW 0x004c64c0
+// FUNCTION: CARMA2_CHEAT 0x004cf8c0
+void C2_HOOK_FASTCALL UndoCrush(tPipe_chunk** pChunk, tPipe_chunk* pPrev_chunk) {
+
+    ARUndoCrush((*pChunk)->data.crush.model, &(*pChunk)->data.crush.direction, (*pChunk)->data.crush.values);
+}
 
 // FUNCTION: CARMA2_HW 0x004c9db0
 // FUNCTION: CARMA2_SW 0x004c64e0
@@ -3773,9 +4044,38 @@ void C2_HOOK_FASTCALL UndoFrameBoundary(tPipe_chunk** pChunk, tPipe_chunk* pPrev
     ApplyFrameBoundary(pChunk);
 }
 
-// UndoDamage
+// FUNCTION: CARMA2_HW 0x004c9dd0
+// FUNCTION: CARMA2_SW 0x004c6500
+// FUNCTION: CARMA2_CHEAT 0x004cf900
+void C2_HOOK_FASTCALL UndoDamage(tPipe_chunk** pChunk, tPipe_chunk* pPrev_chunk) {
+    tCar_spec* car;
+    int i;
 
-// UndoSpecial
+    if (((*pChunk)->subject_index & 0xffffff00) == (eVehicle_self << 8)) {
+        car = &gProgram_state.current_car;
+    } else {
+        car = GetCarSpec((*pChunk)->subject_index >> 8, (*pChunk)->subject_index & 0xff);
+    }
+    for (i = 0; i < (int)REC2_ASIZE(car->damage_units); i++) {
+        car->damage_units[i].damage_level -= (*pChunk)->data.damage[i];
+    }
+}
+
+// FUNCTION: CARMA2_HW 0x004c9e20
+// FUNCTION: CARMA2_SW 0x004c6550
+// FUNCTION: CARMA2_CHEAT 0x004cf950
+void C2_HOOK_FASTCALL UndoSpecial(tPipe_chunk** pChunk, tPipe_chunk* pPrev_chunk) {
+
+    if ((*pChunk)->subject_index == ePipe_special_action_recovery) {
+        ApplySpecial(pChunk);
+    } else {
+        switch ((*pChunk)->subject_index) {
+        case ePipe_special_action_tail_growth:
+            UndoInitialTail();
+            break;
+        }
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x004c9e50
 // FUNCTION: CARMA2_SW 0x004c6580
@@ -3805,7 +4105,19 @@ void C2_HOOK_FASTCALL UndoSplash(tPipe_chunk** pChunk, tPipe_chunk* pPrev_chunk)
     AREnableAdvance();
 }
 
-// UndoExtendedSplash
+// FUNCTION: CARMA2_HW 0x004c9ee0
+// FUNCTION: CARMA2_SW 0x004c6610
+// FUNCTION: CARMA2_CHEAT 0x004cfa10
+void C2_HOOK_FASTCALL UndoExtendedSplash(tPipe_chunk** pChunk, tPipe_chunk* pPrev_chunk) {
+
+    ARDisableAdvance();
+    if (pPrev_chunk != NULL) {
+        ApplyExtendedSplash(&pPrev_chunk);
+    } else {
+        ClearSplashReplay((*pChunk)->subject_index);
+    }
+    AREnableAdvance();
+}
 
 // FUNCTION: CARMA2_HW 0x004c9f20
 // FUNCTION: CARMA2_SW 0x004c6650
@@ -3915,10 +4227,36 @@ void C2_HOOK_FASTCALL UndoBend(tPipe_chunk** pChunk, tPipe_chunk* pPrev_chunk) {
 // FUNCTION: CARMA2_HW 0x004ca060
 // FUNCTION: CARMA2_SW 0x004c6790
 // FUNCTION: CARMA2_CHEAT 0x004cfba0
-void C2_HOOK_FASTCALL UndoUnBend(void) {
+void C2_HOOK_FASTCALL UndoUnBend(tPipe_chunk** pChunk, tPipe_chunk* pPrev_chunk) {
 }
 
-// UndoShrapnelShower
+// FUNCTION: CARMA2_HW 0x004ca070
+// FUNCTION: CARMA2_SW 0x004c67a0
+// FUNCTION: CARMA2_CHEAT 0x004cfbb0
+void C2_HOOK_FASTCALL UndoShrapnelShower(tPipe_chunk** pChunk, tPipe_chunk* pPrev_chunk) {
+
+    if ((*pChunk)->data.shrapnel_shower.shrapnel == NULL
+        && pPrev_chunk != NULL
+        && pPrev_chunk->data.shrapnel_shower.field_0x0 != 0
+        && pPrev_chunk->data.shrapnel_shower.shrapnel != NULL) {
+        memcpy(gVector3_006b78a0, pPrev_chunk->data.shrapnel_shower.field_0xa0, sizeof(gVector3_006b78a0));
+        DoBackwardShrapnel((*pChunk)->data.shrapnel_shower.time,
+            pPrev_chunk->data.shrapnel_shower.field_0x0,
+            pPrev_chunk->data.shrapnel_shower.shrapnel,
+            pPrev_chunk->data.shrapnel_shower.field_0x40,
+            &pPrev_chunk->data.shrapnel_shower.field_0x4,
+            &pPrev_chunk->data.shrapnel_shower.field_0x1c,
+            &pPrev_chunk->data.shrapnel_shower.field_0x28,
+            pPrev_chunk->data.shrapnel_shower.field_0x4c,
+            pPrev_chunk->data.shrapnel_shower.time,
+            pPrev_chunk->subject_index,
+            &pPrev_chunk->data.shrapnel_shower.mat,
+            &pPrev_chunk->data.shrapnel_shower.bounds,
+            &pPrev_chunk->data.shrapnel_shower.field_0x10,
+            pPrev_chunk->data.shrapnel_shower.field_0x9c,
+            &pPrev_chunk->data.shrapnel_shower.field_0x34);
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x004ca100
 // FUNCTION: CARMA2_SW 0x004c6830
@@ -3999,9 +4337,40 @@ void C2_HOOK_FASTCALL UndoActorTrans(tPipe_chunk** pChunk, tPipe_chunk* pPrev_ch
     (*pChunk)->data.actor_trans.actor->t.t.translate.t.v[2] -= (*pChunk)->data.actor_trans.delta.v[2];
 }
 
-// UndoPedStatus
+// FUNCTION: CARMA2_HW 0x004ca1b0
+// FUNCTION: CARMA2_SW 0x004c68e0
+// FUNCTION: CARMA2_CHEAT 0x004cfcf0
+void C2_HOOK_FASTCALL UndoPedStatus(tPipe_chunk** pChunk, tPipe_chunk* pPrev_chunk) {
 
-// UndoPedMove
+    PedUndoStatus((tPedestrian*)(*pChunk)->subject_index,
+        (*pChunk)->data.ped_status.field_0x00,
+        (*pChunk)->data.ped_status.field_0x01,
+        (*pChunk)->data.ped_status.field_0x02,
+        (*pChunk)->data.ped_status.field_0x03,
+        (*pChunk)->data.ped_status.field_0x04,
+        (*pChunk)->data.ped_status.field_0x06,
+        &(*pChunk)->data.ped_status.field_0x08,
+        &(*pChunk)->data.ped_status.field_0x14,
+        &(*pChunk)->data.ped_status.field_0x20);
+}
+
+// FUNCTION: CARMA2_HW 0x004ca1e0
+// FUNCTION: CARMA2_SW 0x004c6910
+// FUNCTION: CARMA2_CHEAT 0x004cfd20
+void C2_HOOK_FASTCALL UndoPedMove(tPipe_chunk** pChunk, tPipe_chunk* pPrev_chunk) {
+
+    if ((*pChunk)->data.ped_move.field_0x10 == 0) {
+        PedUndoPedMove((tPedestrian*)(*pChunk)->subject_index,
+            (*pChunk)->data.ped_move.original_move_id,
+            (*pChunk)->data.ped_move.field_0xc,
+            0,
+            0,
+            (*pChunk)->data.ped_move.field_0x6,
+            &(*pChunk)->data.ped_move.original_pos,
+            (*pChunk)->data.ped_move.original_action,
+            &(*pChunk)->data.ped_move.field_0x34);
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x004ca210
 // FUNCTION: CARMA2_SW 0x004c6940
@@ -4040,11 +4409,50 @@ void C2_HOOK_FASTCALL UndoPedPos(tPipe_chunk** pChunk, tPipe_chunk* pPrev_chunk)
     PedApplyPedPos((tPedestrian*)(*pChunk)->subject_index, &(*pChunk)->data.ped_pos.p);
 }
 
-// UndoPedModelChange
+// FUNCTION: CARMA2_HW 0x004ca250
+// FUNCTION: CARMA2_SW 0x004c6980
+// FUNCTION: CARMA2_CHEAT 0x004cfd90
+void C2_HOOK_FASTCALL UndoPedModelChange(tPipe_chunk** pChunk, tPipe_chunk* pPrev_chunk) {
 
-// UndoGibShower
+    PedApplyPedModelChangeP((tPedestrian*)(*pChunk)->subject_index,
+        (*pChunk)->data.ped_model_change.field_0x0,
+        (*pChunk)->data.ped_model_change.model,
+        (*pChunk)->data.ped_model_change.field_0x6);
+}
 
-// UndoBloodSpurt
+// FUNCTION: CARMA2_HW 0x004ca270
+// FUNCTION: CARMA2_SW 0x004c69a0
+// FUNCTION: CARMA2_CHEAT 0x004cfdb0
+void C2_HOOK_FASTCALL UndoGibShower(tPipe_chunk** pChunk, tPipe_chunk* pPrev_chunk) {
+
+    if (pPrev_chunk != NULL) {
+        PedUndoGibShower((*pChunk)->data.gib_shower.time,
+            pPrev_chunk->subject_index,
+            pPrev_chunk->data.gib_shower.time,
+            pPrev_chunk->data.gib_shower.uid,
+            pPrev_chunk->data.gib_shower.force,
+            pPrev_chunk->data.gib_shower.field_0x0,
+            &pPrev_chunk->data.gib_shower.p1,
+            &pPrev_chunk->data.gib_shower.p2,
+            &pPrev_chunk->data.gib_shower.v);
+    }
+}
+
+// FUNCTION: CARMA2_HW 0x004ca2a0
+// FUNCTION: CARMA2_SW 0x004c69d0
+// FUNCTION: CARMA2_CHEAT 0x004cfde0
+void C2_HOOK_FASTCALL UndoBloodSpurt(tPipe_chunk** pChunk, tPipe_chunk* pPrev_chunk) {
+
+    if (pPrev_chunk != NULL) {
+        PedUndoBloodSpurt((*pChunk)->data.blood_spurt.time,
+            pPrev_chunk->subject_index,
+            pPrev_chunk->data.blood_spurt.time,
+            pPrev_chunk->data.blood_spurt.seed,
+            &pPrev_chunk->data.blood_spurt.position,
+            &pPrev_chunk->data.blood_spurt.impactee_velocity,
+            &pPrev_chunk->data.blood_spurt.normal);
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x004ca2d0
 // FUNCTION: CARMA2_SW 0x004c6a00
@@ -4204,7 +4612,17 @@ void C2_HOOK_FASTCALL UndoTransformType(tPipe_chunk** pChunk, tPipe_chunk* pPrev
     ((br_actor*)chunk->subject_index)->t.type = chunk->data.transform_type.type_from;
 }
 
-// CalcCrushLength
+// FUNCTION: CARMA2_HW 0x004ca3f0
+// FUNCTION: CARMA2_SW 0x004c6b20
+// FUNCTION: CARMA2_CHEAT 0x004cff30
+int C2_HOOK_FASTCALL CalcCrushLength(tPipe_chunk* pChunk) {
+    br_model* model;
+
+    C2_HOOK_STATIC_ASSERT_STRUCT_OFFSET(tPipe_chunk, data, 0x4);
+
+    model = *(br_model**)&pChunk->data;
+    return 0xa + 2 * model->nvertices;
+}
 
 // FUNCTION: CARMA2_HW 0x004ca400
 // FUNCTION: CARMA2_SW 0x004c6b30
@@ -4253,5 +4671,12 @@ int C2_HOOK_FASTCALL CalcEndMyBendLength(tPipe_chunk* pChunk) {
     return pChunk->data.bend.size;
 }
 
-// CalcRemoveFacesLength
+// FUNCTION: CARMA2_HW 0x004ca460
+// FUNCTION: CARMA2_SW 0x004c6b90
+// FUNCTION: CARMA2_CHEAT 0x004cffa0
+int C2_HOOK_FASTCALL CalcRemoveFacesLength(tPipe_chunk* pChunk) {
+    C2_HOOK_STATIC_ASSERT_STRUCT_OFFSET(tPipe_chunk, data, 0x4);
+
+    return 8 + 8 * *(int*)((tU8*)&pChunk->data + 4);
+}
 
