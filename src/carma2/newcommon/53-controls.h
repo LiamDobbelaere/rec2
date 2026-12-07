@@ -210,6 +210,8 @@ extern void C2_HOOK_FASTCALL ToggleMap(void);
 
 extern void C2_HOOK_FASTCALL ToggleArrow(void);
 
+extern void C2_HOOK_FASTCALL FUN_004446e0(void);
+
 extern int C2_HOOK_FASTCALL GetRecoverVoucherCount(void);
 
 extern void C2_HOOK_FASTCALL AddVouchers(int pCount);
