@@ -232,34 +232,30 @@ int C2_HOOK_FASTCALL AddPointToPolyhedron(tCollision_shape_polyhedron_data* pPol
 #pragma auto_inline(on)
 #endif
 
-#ifdef REC2_MATCHING
-
 // FUNCTION: CARMA2_HW 0x00421fd0
 // FUNCTION: CARMA2_SW 0x00422050
 // FUNCTION: CARMA2_CHEAT 0x00422220
-tFUN_00421fd0* C2_HOOK_FASTCALL FUN_00421fd0(int pCount_points) {
-    /* Unused function */
-    tFUN_00421fd0* result;
+tCollision_shape_polyhedron_data* C2_HOOK_FASTCALL FUN_00421fd0(int pCount_points) {
+    tCollision_shape_polyhedron_data* result;
     int count_faces;
-    int count_indices;
+    int count_edges;
 
     count_faces = pCount_points - 2;
-    count_indices = count_faces * 3;
+    count_edges = count_faces * 3;
 
-    /* FIXME: replace "32" with sizeof(some_struct) */
-    result = BrMemAllocate(sizeof(tU16) * count_indices + 32 * count_faces + sizeof(br_vector3) * pCount_points + sizeof(tFUN_00421fd0), BR_MEMORY_APPLICATION);
+    /* A convex hull of n points has at most 3 * (n - 2) edges and 2 * (n - 2) faces */
+    result = BrMemAllocate(sizeof(tPolyhedron_edge_indexes) * count_edges + 2 * sizeof(br_vector4) * count_faces + sizeof(br_vector3) * pCount_points + sizeof(tCollision_shape_polyhedron_data), BR_MEMORY_APPLICATION);
     if (result == NULL) {
         return NULL;
     }
-    result->field_0x0c = (br_vector3*)(result + 1);
-    result->field_0x10 = (tU16*)(result->field_0x0c + pCount_points);
-    result->field_0x14 = (undefined*)(result->field_0x10 + count_indices);
-    result->field_0x00 = 0;
-    result->field_0x04 = 0;
-    result->field_0x08 = 0;
+    result->points = (br_vector3*)(result + 1);
+    result->edges = (tPolyhedron_edge_indexes*)(result->points + pCount_points);
+    result->planes = (br_vector4*)(result->edges + count_edges);
+    result->count_points = 0;
+    result->count_edges = 0;
+    result->count_planes = 0;
     return result;
 }
-#endif
 
 inline void C2_HOOK_FASTCALL AdjustEdges(tCollision_shape_polyhedron_data* pPolyhedron, tU8 pOld_index, tU8 pNew_index) {
     int i;
@@ -449,6 +445,48 @@ tPhysicsError C2_HOOK_FASTCALL GetPointSample(br_model* pModel, int pCount, int*
 #ifdef REC2_MATCHING
 #pragma auto_inline(on)
 #endif
+
+// FUNCTION: CARMA2_HW 0x004222c0
+// FUNCTION: CARMA2_SW 0x00422340
+// FUNCTION: CARMA2_CHEAT 0x00422510
+tPhysicsError C2_HOOK_FASTCALL FUN_004222c0(int* pCount, int* pIndices, br_model* pModel, int pMin_points, int pMax_points) {
+    tCollision_shape_polyhedron_data* polyhedron;
+    tPhysicsError error;
+    int count;
+
+    if (pModel == NULL) {
+        return ePhysicsError_UnknownHingeType;
+    }
+    if (pMax_points < 3) {
+        return ePhysicsError_OutOfMemory;
+    }
+    if (pMax_points > pModel->nvertices) {
+        pMax_points = pModel->nvertices;
+    }
+    if (pMin_points < 3) {
+        pMin_points = 3;
+    } else if (pMin_points > pMax_points) {
+        pMin_points = pMax_points;
+    }
+    polyhedron = FUN_00421fd0(pMax_points);
+    if (polyhedron == NULL) {
+        return ePhysicsError_error4;
+    }
+    count = pMax_points;
+    for (;;) {
+        *pCount = count;
+        error = SampledConvexHull(polyhedron, pIndices, pModel, count);
+        if (polyhedron->count_points == 0 || (error != ePhysicsError_Ok && error != ePhysicsError_WireFrameHasNoPoints)) {
+            return error;
+        }
+        count = count * pMin_points / polyhedron->count_points;
+        if (polyhedron->count_points == pMin_points || count >= pMax_points) {
+            break;
+        }
+    }
+    BrMemFree(polyhedron);
+    return error;
+}
 
 // FUNCTION: CARMA2_HW 0x00422400
 // FUNCTION: CARMA2_SW 0x00422480

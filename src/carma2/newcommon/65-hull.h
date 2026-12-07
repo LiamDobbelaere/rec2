@@ -36,18 +36,7 @@ extern tPhysicsError C2_HOOK_FASTCALL ConstructTetrahedron(tCollision_shape_poly
 
 extern int C2_HOOK_FASTCALL AddPointToPolyhedron(tCollision_shape_polyhedron_data* pPolyhedron, br_vector3* pPoint, tU8 pPoint_index, tPolyhedron_edge_indexes* pEdge_planes);
 
-#ifdef REC2_MATCHING
-typedef struct {
-    undefined4 field_0x00;
-    undefined4 field_0x04;
-    undefined4 field_0x08;
-    br_vector3* field_0x0c;
-    tU16* field_0x10;
-    undefined* field_0x14;
-} tFUN_00421fd0;
-
-extern tFUN_00421fd0* C2_HOOK_FASTCALL FUN_00421fd0(int pCount_points);
-#endif
+extern tCollision_shape_polyhedron_data* C2_HOOK_FASTCALL FUN_00421fd0(int pCount_points);
 
 extern void C2_HOOK_FASTCALL AdjustEdges(tCollision_shape_polyhedron_data* pPolyhedron, tU8 pOld_index, tU8 pNew_index);
 
@@ -56,6 +45,8 @@ extern int C2_HOOK_FASTCALL PointOnShape(tCollision_shape_polyhedron_data* pPoly
 extern tPhysicsError C2_HOOK_FASTCALL ConvexHull3D(tCollision_shape_polyhedron_data* pPolyhedron);
 
 extern tPhysicsError C2_HOOK_FASTCALL GetPointSample(br_model* pModel, int pCount, int* pIndices);
+
+extern tPhysicsError C2_HOOK_FASTCALL FUN_004222c0(int* pCount, int* pIndices, br_model* pModel, int pMin_points, int pMax_points);
 
 extern tPhysicsError C2_HOOK_FASTCALL SampledConvexHull(tCollision_shape_polyhedron_data* pPolyhedron, int* pIndices, br_model* pModel, int pCount);
 
