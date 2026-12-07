@@ -33,6 +33,7 @@
 #include "69-sound.h"
 #include "70-packfile.h"
 #include "globvars.h"
+#include "globvrkm.h"
 #include "globvrpb.h"
 
 #include "platform.h"
@@ -6542,6 +6543,10 @@ void C2_HOOK_FASTCALL RandomlyXZSplitCar(tCar_spec* pCar) {
 #pragma auto_inline(on)
 #endif
 
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
+
 inline void C2_HOOK_FASTCALL RandomlyBendCar(tCar_spec* pCar) {
     br_vector3 pivot;
 
@@ -9105,3 +9110,50 @@ void C2_HOOK_FASTCALL SetAllShapeStatusFlags(tCar_crush_network_shapes* pShapes)
         }
     }
 }
+
+#ifdef REC2_CHEAT
+// FUNCTION: CARMA2_CHEAT 0x00439060
+void C2_HOOK_FASTCALL TestBendCar(void) {
+    // GLOBAL: CARMA2_CHEAT 0x0068373c
+    static int index = 0;
+    br_vector3 pivot;
+
+    switch (index % 5) {
+    case 0:
+        BrVector3Set(&pivot, 0.0f, gCar_to_view->collision_info->bb1.max.v[1], gCar_to_view->car_crush_spec->bend_z_min);
+        BendCar(gCar_to_view, (br_angle)0xe002, 0, 0, &pivot, gCar_to_view->collision_info->bb1.max.v[2], 0);
+        break;
+    case 1:
+        BrVector3Set(&pivot, 0.0f, gCar_to_view->collision_info->bb1.min.v[1], gCar_to_view->car_crush_spec->bend_z_min);
+        BendCar(gCar_to_view, (br_angle)0x1ffe, 0, 0, &pivot, gCar_to_view->collision_info->bb1.max.v[2], 0);
+        break;
+    case 2:
+        BrVector3Set(&pivot, gCar_to_view->collision_info->bb1.min.v[0], 0.0f, gCar_to_view->car_crush_spec->bend_z_min);
+        BendCar(gCar_to_view, 0, (br_angle)0xe002, 0, &pivot, gCar_to_view->collision_info->bb1.max.v[2], 0);
+        break;
+    case 3:
+        BrVector3Set(&pivot, gCar_to_view->collision_info->bb1.max.v[0], 0.0f, gCar_to_view->car_crush_spec->bend_z_min);
+        BendCar(gCar_to_view, 0, (br_angle)0x1ffe, 0, &pivot, gCar_to_view->collision_info->bb1.max.v[2], 0);
+        break;
+    case 4:
+        pivot.v[0] = (gCar_to_view->collision_info->bb1.max.v[0] + gCar_to_view->collision_info->bb1.min.v[0]) * 0.5f;
+        pivot.v[1] = (gCar_to_view->collision_info->bb1.max.v[1] + gCar_to_view->collision_info->bb1.min.v[1]) * 0.5f;
+        pivot.v[2] = gCar_to_view->car_crush_spec->bend_z_max;
+        BendCar(gCar_to_view, 0, 0, (br_angle)0x1ffe, &pivot, gCar_to_view->collision_info->bb1.min.v[2], 0);
+        break;
+    }
+    index++;
+}
+
+// FUNCTION: CARMA2_CHEAT 0x00439210
+void C2_HOOK_FASTCALL FireSomeBitsOffViewedCar(void) {
+
+    FireSomeBitsOffCar(gCar_to_view);
+}
+
+// FUNCTION: CARMA2_CHEAT 0x00439710
+void C2_HOOK_FASTCALL RandomlyXZSplitViewedCar(void) {
+
+    RandomlyXZSplitCar(gCar_to_view);
+}
+#endif
