@@ -18,6 +18,7 @@
 #include "41-utility.h"
 #include "49-physics.h"
 #include "51-smash.h"
+#include "52-errors.h"
 #include "53-controls.h"
 #include "60-phil.h"
 #include "69-sound.h"
@@ -2365,7 +2366,20 @@ void C2_HOOK_FASTCALL AddNonCar(tNon_car_spec* pNon_car, const tDriver* pDriver)
 #endif
 }
 
-// DetachBit
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
+// STUB: CARMA2_HW 0x00433350
+// STUB: CARMA2_SW 0x00433380
+// STUB: CARMA2_CHEAT 0x00433520
+tPhysics_object* C2_HOOK_FASTCALL DetachBit(tCar_spec* pCar, br_actor* pActor, br_bounds3* pBounds) {
+    NOT_IMPLEMENTED();
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 // DoDetaching
 
@@ -3995,8 +4009,8 @@ void C2_HOOK_FASTCALL ReceivedSemiDetachBit(tNet_message_chunk* pContents) {
     gNet_crush_semi_detach_bit_list[gCount_net_crush_semi_detach_bit_list].actor = actor;
     gNet_crush_semi_detach_bit_list[gCount_net_crush_semi_detach_bit_list].time = pContents->semi_detach_bit.time;
     ExpandVector3(&gNet_crush_semi_detach_bit_list[gCount_net_crush_semi_detach_bit_list].point_1, &pContents->semi_detach_bit.point_1, -10.0f, 10.0f);
-    ExpandVector3(&gNet_crush_semi_detach_bit_list[gCount_net_crush_semi_detach_bit_list].bounds_min, &pContents->semi_detach_bit.bounds_min, -10.0f, 10.0f);
-    ExpandVector3(&gNet_crush_semi_detach_bit_list[gCount_net_crush_semi_detach_bit_list].bounds_max, &pContents->semi_detach_bit.bounds_max, -10.0f, 10.0f);
+    ExpandVector3(&gNet_crush_semi_detach_bit_list[gCount_net_crush_semi_detach_bit_list].bounds.min, &pContents->semi_detach_bit.bounds_min, -10.0f, 10.0f);
+    ExpandVector3(&gNet_crush_semi_detach_bit_list[gCount_net_crush_semi_detach_bit_list].bounds.max, &pContents->semi_detach_bit.bounds_max, -10.0f, 10.0f);
     ExpandVector3(&gNet_crush_semi_detach_bit_list[gCount_net_crush_semi_detach_bit_list].point_2, &pContents->semi_detach_bit.point_2, -10.0f, 10.0f);
     ExpandVector3(&gNet_crush_semi_detach_bit_list[gCount_net_crush_semi_detach_bit_list].point_3, &pContents->semi_detach_bit.point_3, -10.0f, 10.0f);
     gNet_crush_semi_detach_bit_list[gCount_net_crush_semi_detach_bit_list].value = DRU16ToScalar(pContents->semi_detach_bit.value, 0.0f, 40.0f);
@@ -4030,8 +4044,8 @@ void C2_HOOK_FASTCALL ReceivedDetachBit(tNet_message_chunk* pContents) {
     gNet_crush_detach_list[gCount_net_crush_detach_list].car = car;
     gNet_crush_detach_list[gCount_net_crush_detach_list].actor = actor;
     gNet_crush_detach_list[gCount_net_crush_detach_list].time = pContents->detach_bit.time;
-    ExpandVector3(&gNet_crush_detach_list[gCount_net_crush_detach_list].bounds_min, &pContents->detach_bit.bounds_min, -10.0f, 10.0f);
-    ExpandVector3(&gNet_crush_detach_list[gCount_net_crush_detach_list].bounds_max, &pContents->detach_bit.bounds_max, -10.0f, 10.0f);
+    ExpandVector3(&gNet_crush_detach_list[gCount_net_crush_detach_list].bounds.min, &pContents->detach_bit.bounds_min, -10.0f, 10.0f);
+    ExpandVector3(&gNet_crush_detach_list[gCount_net_crush_detach_list].bounds.max, &pContents->detach_bit.bounds_max, -10.0f, 10.0f);
     gCount_net_crush_detach_list += 1;
 }
 
@@ -4182,15 +4196,277 @@ void C2_HOOK_FASTCALL ReceivedReAttachAllBits(tNet_message_chunk* pContents) {
     gCount_net_crush_reattach_bit_list += 1;
 }
 
-// DoQueuedNetDetaching
+// FUNCTION: CARMA2_HW 0x0043ceb0
+// FUNCTION: CARMA2_SW 0x0043cf00
+// FUNCTION: CARMA2_CHEAT 0x0043d110
+void C2_HOOK_FASTCALL DoQueuedNetDetaching(void) {
+    int i;
+    int j;
+    int new_count;
+    int keep;
+    int found;
+    tCar_spec* car;
+    tCar_crush_spec* car_crush;
+    br_actor* actor;
 
-// DBNonCarOwner
+    new_count = 0;
+    for (i = 0; i < gCount_net_crush_semi_detach_bit_list; i++) {
+        keep = 1;
+        if (gNet_crush_semi_detach_bit_list[i].time <= gPHIL_last_physics_tick) {
+            SemiDetachBit(gNet_crush_semi_detach_bit_list[i].car,
+                gNet_crush_semi_detach_bit_list[i].actor,
+                gNet_crush_semi_detach_bit_list[i].value,
+                &keep,
+                &gNet_crush_semi_detach_bit_list[i].point_1,
+                &gNet_crush_semi_detach_bit_list[i].bounds,
+                &gNet_crush_semi_detach_bit_list[i].point_2,
+                &gNet_crush_semi_detach_bit_list[i].point_3);
+        }
+        if (keep) {
+            if (new_count != i) {
+                gNet_crush_semi_detach_bit_list[new_count] = gNet_crush_semi_detach_bit_list[i];
+            }
+            new_count++;
+        }
+    }
+    gCount_net_crush_semi_detach_bit_list = new_count;
 
-// SendDBNonCar
+    new_count = 0;
+    for (i = 0; i < gCount_net_crush_detach_list; i++) {
+        if (gNet_crush_detach_list[i].time > gPHIL_last_physics_tick) {
+            if (new_count != i) {
+                gNet_crush_detach_list[new_count] = gNet_crush_detach_list[i];
+            }
+            new_count++;
+        } else {
+            DetachBit(gNet_crush_detach_list[i].car, gNet_crush_detach_list[i].actor, &gNet_crush_detach_list[i].bounds);
+        }
+    }
+    gCount_net_crush_detach_list = new_count;
 
-// ReceivedDBNonCar
+    new_count = 0;
+    for (i = 0; i < gCount_net_crush_full_detach_bit_list; i++) {
+        if (gNet_crush_full_detach_bit_list[i].time > gPHIL_last_physics_tick) {
+            if (new_count != i) {
+                gNet_crush_full_detach_bit_list[new_count] = gNet_crush_full_detach_bit_list[i];
+            }
+            new_count++;
+        } else {
+            FullyDetachBit(gNet_crush_full_detach_bit_list[i].car, gNet_crush_full_detach_bit_list[i].object);
+            MungeDetachLists(gNet_crush_full_detach_bit_list[i].car->car_crush_spec);
+        }
+    }
+    gCount_net_crush_full_detach_bit_list = new_count;
 
-// SendAllDBNonCars
+    new_count = 0;
+    for (i = 0; i < gCount_net_crush_reattach_bit_list; i++) {
+        if (gNet_crush_reattach_bit_list[i].time > gPHIL_last_physics_tick) {
+            if (new_count != i) {
+                gNet_crush_reattach_bit_list[new_count] = gNet_crush_reattach_bit_list[i];
+            }
+            new_count++;
+        } else {
+            car = gNet_crush_reattach_bit_list[i].car;
+            actor = gNet_crush_reattach_bit_list[i].actor;
+            found = 0;
+            car_crush = car->car_crush_spec;
+            if (actor == NULL) {
+                for (j = 0; j < car_crush->field_0x2b0; j++) {
+                    ReAttachBit(car, car_crush->field_0x2b4[j].field_0x4, car_crush->field_0x2b4[j].field_0x0, NULL);
+                }
+                car_crush->field_0x2b0 = 0;
+                for (j = 0; j < car_crush->field_0x270; j++) {
+                    ReAttachBit(car, car_crush->field_0x274[j].field_0x4, car_crush->field_0x274[j].field_0x0, car_crush->field_0x274[j].field_0x8);
+                }
+                car_crush->field_0x270 = 0;
+            } else {
+                for (j = 0; j < car_crush->field_0x2b0; j++) {
+                    if (car_crush->field_0x2b4[j].field_0x0 == actor) {
+                        ReAttachBit(car, car_crush->field_0x2b4[j].field_0x4, actor, NULL);
+                        MungeDetachLists(car_crush);
+                        found = 1;
+                    }
+                }
+                if (!found) {
+                    for (j = 0; j < car_crush->field_0x270; j++) {
+                        if (car_crush->field_0x274[j].field_0x0 == actor) {
+                            ReAttachBit(car, car_crush->field_0x274[j].field_0x4, actor, car_crush->field_0x274[j].field_0x8);
+                            MungeDetachLists(car_crush);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    gCount_net_crush_reattach_bit_list = new_count;
+}
+
+inline tCar_spec* C2_HOOK_FASTCALL DBNonCarOwner(tNon_car_spec* pNon_car) {
+    tUser_crush_data* user;
+
+    if (pNon_car->driver == eDriver_detached_bit && pNon_car->car_master_actor != NULL) {
+        user = pNon_car->car_master_actor->user;
+        if (user != NULL && user->crush_data != NULL && user->crush_data->detach_data != NULL) {
+            return user->crush_data->detach_data->field_0x2c;
+        }
+    }
+    return NULL;
+}
+
+// FUNCTION: CARMA2_HW 0x0043d1d0
+// FUNCTION: CARMA2_SW 0x0043d220
+// FUNCTION: CARMA2_CHEAT 0x0043d430
+void C2_HOOK_FASTCALL SendDBNonCar(tNon_car_spec* pNon_car, tU32 pTime, tNet_game_player_info* pPlayer) {
+    tNet_message* message;
+    tNet_message_chunk* contents;
+    tCar_spec* car;
+    tNet_game_player_info* player;
+    tUser_crush_data* user;
+    int size;
+    int contents_size;
+
+    C2_HOOK_STATIC_ASSERT_STRUCT_OFFSET(tNet_message_chunk_db_non_car, bounds_min, 0xa);
+    C2_HOOK_STATIC_ASSERT_STRUCT_OFFSET(tNet_message_chunk_db_non_car, time, 0x18);
+    C2_HOOK_STATIC_ASSERT_STRUCT_OFFSET(tNet_message_chunk_db_non_car, flags, 0x20);
+    C2_HOOK_STATIC_ASSERT_STRUCT_OFFSET(tNet_message_chunk_db_non_car, object_hierarchy, 0x22);
+
+    message = NULL;
+    size = GetHierarchyNetworkSize(pNon_car->collision_info);
+    contents_size = size + offsetof(tNet_message_chunk_db_non_car, object_hierarchy);
+    if (pPlayer == NULL) {
+        if (pNon_car->collision_info->disable_move_rotate && (pNon_car->flags & 0x100000)) {
+            message = NetBuildGuaranteedMessage(eNet_message_chunk_type_db_non_car, contents_size);
+            contents = &message->contents;
+            pNon_car->flags &= ~0x100000;
+        } else {
+            contents = NetStartBroadcastContents(eNet_message_chunk_type_db_non_car, contents_size);
+        }
+    } else {
+        contents = NetGetToPlayerContents(eNet_message_chunk_type_db_non_car, contents_size, pPlayer->ID);
+    }
+    if (contents == NULL) {
+        return;
+    }
+    contents->db_non_car.time = pTime;
+    contents->db_non_car.flags = (pNon_car->car_master_actor->identifier[3] == '!') | (pNon_car->collision_info->disable_move_rotate << 1);
+    if (GetHierarchyNetworkStuff(pNon_car->collision_info, contents->db_non_car.object_hierarchy, NET_OBJECT_HIERARCHY_DEFAULT_SIZE) != size) {
+        FatalError(kFatalError_NetContentsTooBig_S, "in detached bit non_car object data");
+    }
+    car = DBNonCarOwner(pNon_car);
+#ifdef REC2_CHEAT
+    if (car == NULL) {
+        PDFatalError("Can't find detached bit's owner");
+    }
+#endif
+    player = NetPlayerFromCar(car);
+#ifdef REC2_CHEAT
+    if (player == NULL) {
+        PDFatalError("Can't find player for detached bit's car");
+    }
+#endif
+    contents->db_non_car.player = player->ID;
+    user = pNon_car->car_master_actor->user;
+    contents->db_non_car.id = user->crush_data->id;
+    CompressVector3(&contents->db_non_car.bounds_min, &pNon_car->collision_info->bb1.min, -10.0f, 10.0f);
+    CompressVector3(&contents->db_non_car.bounds_max, &pNon_car->collision_info->bb1.max, -10.0f, 10.0f);
+    if (pPlayer == NULL) {
+        if (message == NULL) {
+            NetBroadcastContents(contents);
+        } else {
+            NetGuaranteedSendMessageToEverybody(gCurrent_net_game, message, NULL);
+        }
+    }
+}
+
+// FUNCTION: CARMA2_HW 0x0043d340
+// FUNCTION: CARMA2_SW 0x0043d390
+// FUNCTION: CARMA2_CHEAT 0x0043d5c0
+void C2_HOOK_FASTCALL ReceivedDBNonCar(tNet_message_chunk* pContents) {
+    int i;
+    int changed;
+    tCar_spec* car;
+    br_actor* actor;
+    tPhysics_object* object;
+    tNon_car_spec* non_car;
+    tPhysics_object* non_car_object;
+    tUser_crush_data* user;
+    tCar_crush_detach_data* detach_data;
+    br_bounds3 bounds;
+
+    car = NetCarFromPlayerID(pContents->db_non_car.player);
+    if (car == NULL) {
+        return;
+    }
+    actor = DetachedBitFromID(car, pContents->db_non_car.id);
+    if (actor == NULL) {
+        object = SemiDetachedBitObjectFromID(car, pContents->db_non_car.id);
+        if (object != NULL) {
+            FullyDetachBit(car, object);
+            MungeDetachLists(car->car_crush_spec);
+            actor = object->actor;
+        } else {
+            actor = AttachedBitFromID(car, pContents->db_non_car.id);
+            if (actor == NULL) {
+                return;
+            }
+            ExpandVector3(&bounds.min, &pContents->db_non_car.bounds_min, -10.0f, 10.0f);
+            ExpandVector3(&bounds.max, &pContents->db_non_car.bounds_max, -10.0f, 10.0f);
+            if (DetachBit(car, actor, &bounds) == NULL) {
+                return;
+            }
+        }
+    }
+    non_car = actor->type_data;
+    if (non_car == NULL) {
+        return;
+    }
+    non_car_object = non_car->collision_info;
+    user = actor->user;
+    if (user == NULL || user->crush_data == NULL) {
+        return;
+    }
+    detach_data = user->crush_data->detach_data;
+    if (detach_data == NULL) {
+        return;
+    }
+    changed = 0;
+    for (i = 0; i < 3; i++) {
+        if (pContents->db_non_car.bounds_min.v[i] != detach_data->bounds_min.v[i]) {
+            non_car_object->shape->common.bb.min.v[i] = DRU16ToScalar(pContents->db_non_car.bounds_min.v[i], -10.0f, 10.0f);
+            changed = 1;
+        }
+        if (pContents->db_non_car.bounds_max.v[i] != detach_data->bounds_max.v[i]) {
+            non_car_object->shape->common.bb.max.v[i] = DRU16ToScalar(pContents->db_non_car.bounds_max.v[i], -10.0f, 10.0f);
+            changed = 1;
+        }
+    }
+    if (changed) {
+        UpdateCollisionObject(non_car_object);
+    }
+    if (!(pContents->db_non_car.flags & 0x2) && pContents->db_non_car.time != (tU32)-1) {
+        memcpy(non_car->collision_info->field_0x294, pContents->db_non_car.object_hierarchy, GetNetworkDataSize(pContents->db_non_car.object_hierarchy));
+        non_car->collision_info->message_time = pContents->db_non_car.time;
+        non_car->collision_info->field_0x261 = eNet_message_chunk_type_db_non_car;
+        non_car->collision_info->disable_move_rotate = 0;
+    } else {
+        WriteHierarchyNetworkStuff(pContents->db_non_car.object_hierarchy, non_car->collision_info, 2);
+        non_car->collision_info->disable_move_rotate = 1;
+    }
+}
+
+// FUNCTION: CARMA2_HW 0x0043d5b0
+// FUNCTION: CARMA2_SW 0x0043d600
+// FUNCTION: CARMA2_CHEAT 0x0043d830
+void C2_HOOK_FASTCALL SendAllDBNonCars(tNet_game_player_info* pPlayer) {
+    int i;
+
+    for (i = 0; i < gNum_active_non_cars; i++) {
+        if (gActive_non_car_list[i]->driver == eDriver_detached_bit) {
+            SendDBNonCar(gActive_non_car_list[i], (tU32)-1, pPlayer);
+        }
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x0043d5f0
 // FUNCTION: CARMA2_SW 0x0043d640
@@ -4220,11 +4496,83 @@ void C2_HOOK_FASTCALL ReceivedToggleFlaps(tNet_message_chunk* pContents) {
     }
 }
 
-// SHNonCarOwner
+inline tCar_spec* C2_HOOK_FASTCALL SHNonCarOwner(tNon_car_spec* pNon_car) {
 
-// SendSHNonCar
+    if (pNon_car->car_master_actor != NULL) {
+        return pNon_car->car_master_actor->user;
+    } else {
+        return NULL;
+    }
+}
 
-// SendAllSHNonCars
+// FUNCTION: CARMA2_HW 0x0043d690
+// FUNCTION: CARMA2_SW 0x0043d6e0
+// FUNCTION: CARMA2_CHEAT 0x0043d910
+void C2_HOOK_FASTCALL SendSHNonCar(tNon_car_spec* pNon_car, tU32 pTime, tNet_game_player_info* pPlayer) {
+    tNet_message* message;
+    tNet_message_chunk* contents;
+    tCar_spec* car;
+    tNet_game_player_info* player;
+    int size;
+    int contents_size;
+
+    message = NULL;
+    size = GetHierarchyNetworkSize(pNon_car->collision_info);
+    contents_size = size + offsetof(tNet_message_chunk_sh_non_car, object_hierarchy);
+    if (pPlayer == NULL) {
+        if (pNon_car->collision_info->disable_move_rotate && (pNon_car->flags & 0x100000)) {
+            message = NetBuildGuaranteedMessage(eNet_message_chunk_type_sh_non_car, contents_size);
+            contents = &message->contents;
+            pNon_car->flags &= ~0x100000;
+        } else {
+            contents = NetStartBroadcastContents(eNet_message_chunk_type_sh_non_car, contents_size);
+        }
+    } else {
+        contents = NetGetToPlayerContents(eNet_message_chunk_type_sh_non_car, contents_size, pPlayer->ID);
+    }
+    if (contents == NULL) {
+        return;
+    }
+    car = SHNonCarOwner(pNon_car);
+#ifdef REC2_CHEAT
+    if (car == NULL) {
+        PDFatalError("Can't find split half's owner");
+    }
+#endif
+    player = NetPlayerFromCar(car);
+#ifdef REC2_CHEAT
+    if (player == NULL) {
+        PDFatalError("Can't find player for split half's car");
+    }
+#endif
+    contents->sh_non_car.player = player->ID;
+    contents->sh_non_car.time = pTime;
+    contents->sh_non_car.flags = pNon_car->collision_info->disable_move_rotate << 1;
+    CompressPlane(&contents->sh_non_car.plane, &car->car_crush_spec->field_0x548);
+    if (GetHierarchyNetworkStuff(pNon_car->collision_info, contents->sh_non_car.object_hierarchy, NET_OBJECT_HIERARCHY_DEFAULT_SIZE) != size) {
+        FatalError(kFatalError_NetContentsTooBig_S, "in split half non_car object data");
+    }
+    if (pPlayer == NULL) {
+        if (message == NULL) {
+            NetBroadcastContents(contents);
+        } else {
+            NetGuaranteedSendMessageToEverybody(gCurrent_net_game, message, NULL);
+        }
+    }
+}
+
+// FUNCTION: CARMA2_HW 0x0043d7d0
+// FUNCTION: CARMA2_SW 0x0043d820
+// FUNCTION: CARMA2_CHEAT 0x0043da80
+void C2_HOOK_FASTCALL SendAllSHNonCars(tNet_game_player_info* pPlayer) {
+    int i;
+
+    for (i = 0; i < gNum_active_non_cars; i++) {
+        if (gActive_non_car_list[i]->driver == eDriver_split_car) {
+            SendSHNonCar(gActive_non_car_list[i], (tU32)-1, pPlayer);
+        }
+    }
+}
 
 // ReceivedSHNonCar
 

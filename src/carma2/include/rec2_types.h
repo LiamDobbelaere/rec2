@@ -4290,7 +4290,9 @@ typedef struct  {
     tU8 field_0x33;
     int count_shape_points; /* >0 if shape is poly, ==0 if box */
     int shape_points[16];
-    undefined field_0x78[16];
+    undefined field_0x78[4];
+    tCompressed_vector3 bounds_min;
+    tCompressed_vector3 bounds_max;
 } tCar_crush_detach_data;
 
 typedef struct {
@@ -4401,8 +4403,7 @@ typedef struct tCar_crush_spec {
     br_actor* actor; /* ->user is tCar_spec pointer */
     br_actor* model_actor;
     undefined field_0x4d4[0x548 - 0x4d4];
-    br_vector3 field_0x548;
-    float field_0x554;
+    br_vector4 field_0x548;
     br_vector3 driver_position;
     tCollision_shape_wireframe* field_0x564[4];
     tU32 field_0x574;
@@ -4413,8 +4414,7 @@ typedef struct tCrush_net_detach_list_item {
     br_actor* actor;
     tCar_spec* car;
     tU32 time;
-    br_vector3 bounds_min;
-    br_vector3 bounds_max;
+    br_bounds3 bounds;
 } tCrush_net_detach_list_item;
 
 typedef struct tCrush_net_semi_detach_bit_list_item {
@@ -4424,8 +4424,7 @@ typedef struct tCrush_net_semi_detach_bit_list_item {
     br_vector3 point_1;
     br_vector3 point_2;
     br_vector3 point_3;
-    br_vector3 bounds_min;
-    br_vector3 bounds_max;
+    br_bounds3 bounds;
     float value;
 } tCrush_net_semi_detach_bit_list_item;
 
@@ -5591,6 +5590,8 @@ typedef enum {
     eNet_message_chunk_type_semi_detach_bit = 0x24,
     eNet_message_chunk_type_fully_detach_bit = 0x25,
     eNet_message_chunk_type_reattach_bit = 0x26,
+    eNet_message_chunk_type_db_non_car = 0x27,
+    eNet_message_chunk_type_sh_non_car = 0x29,
     eNet_message_chunk_type_reattach_all_bits = 0x2b,
     eNet_message_chunk_type_toggle_doors = 0x2c,
     eNet_message_chunk_type_group_status = 0x2e,
@@ -5701,6 +5702,27 @@ typedef struct {
     tU8 id;
     br_matrix34 mat;
 } tNet_message_chunk_db_non_car_position;
+
+typedef struct {
+    tNet_message_chunk_header header;
+    tPlayer_ID player;
+    tU8 id;
+    tCompressed_vector3 bounds_min;
+    tCompressed_vector3 bounds_max;
+    tU32 time;
+    undefined field_0x1c[4];
+    tU16 flags;
+    tU8 object_hierarchy[];
+} tNet_message_chunk_db_non_car;
+
+typedef struct {
+    tNet_message_chunk_header header;
+    tPlayer_ID player;
+    tU32 time;
+    tU16 flags;
+    tCompressed_vector4 plane;
+    tU8 object_hierarchy[];
+} tNet_message_chunk_sh_non_car;
 
 typedef struct {
     tNet_message_chunk_header header;
@@ -5897,6 +5919,8 @@ typedef union {
     tNet_message_chunk_semi_detach_bit semi_detach_bit; /* type = 0x24 */
     tNet_message_chunk_semi_detach_bit fully_detach_bit; /* type = 0x25, value unused */
     tNet_message_chunk_reattach_bit reattach_bit; /* type = 0x26 */
+    tNet_message_chunk_db_non_car db_non_car; /* type = 0x27 */
+    tNet_message_chunk_sh_non_car sh_non_car; /* type = 0x29 */
     tNet_message_chunk_reattach_all_bits reattach_all_bits; /* type = 0x2b */
     tNet_message_chunk_toggle_doors toggle_doors; /* type = 0x2c */
     tNet_message_chunk_group_status group_status; /* type = 0x2e */
