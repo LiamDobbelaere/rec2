@@ -16,11 +16,13 @@
 #include "26-oppoproc.h"
 #include "41-utility.h"
 #include "53-controls.h"
+#include "55-volume.h"
 #include "56-aiworld.h"
 #include "60-phil.h"
 #include "globvars.h"
 #include "globvrkm.h"
 #include "globvrpb.h"
+#include "c2_math.h"
 #include "c2_stdio.h"
 #include "platform.h"
 #include "rec2_macros.h"
@@ -1358,7 +1360,40 @@ void C2_HOOK_FASTCALL CalcDistanceFromHome(tOpponent_spec* pOpponent_spec) {
     pOpponent_spec->distance_from_home = BrVector3Length(&wank);
 }
 
-// MassageOpponentPosition
+inline int C2_HOOK_FASTCALL MassageOpponentPosition(tOpponent_spec* pOpponent_spec, int pMassage_count) {
+    br_matrix34* mat;
+    br_vector3* car_trans;
+    br_vector3 displacement;
+    br_vector3 positive_y_vector;
+    br_vector3 direction_v;
+
+    mat = &pOpponent_spec->car_spec->car_master_actor->t.t.mat;
+    car_trans = &pOpponent_spec->car_spec->car_master_actor->t.t.translate.t;
+    if (pMassage_count > 22) {
+        return 0;
+    }
+    if (pMassage_count > 20) {
+        car_trans->v[1] += (pMassage_count - 20) * 2.0f;
+    } else {
+        direction_v.v[0] = -mat->m[2][0];
+        direction_v.v[1] = -mat->m[2][1];
+        direction_v.v[2] = -mat->m[2][2];
+        if (pMassage_count % 4 < 2) {
+            BrVector3Normalise(&displacement, &direction_v);
+            BrVector3Scale(&displacement, &displacement, (pMassage_count / 4) * 0.5f);
+        } else {
+            BrVector3Set(&positive_y_vector, 0.0f, 1.0f, 0.0f);
+            BrVector3Cross(&displacement, &positive_y_vector, &direction_v);
+            BrVector3Normalise(&displacement, &displacement);
+            BrVector3Scale(&displacement, &displacement, (pMassage_count / 4) * 0.1f);
+        }
+        if (pMassage_count % 2) {
+            BrVector3Negate(&displacement, &displacement);
+        }
+        BrVector3Accumulate(car_trans, &displacement);
+    }
+    return 1;
+}
 
 // RematerialiseOpponentOnThisSection
 
@@ -1401,11 +1436,155 @@ int C2_HOOK_FASTCALL RematerialiseOpponentOnNearestSection(tOpponent_spec* pOppo
 #pragma auto_inline(off)
 #endif
 
-// STUB: CARMA2_HW 0x004a87a0
-// STUB: CARMA2_SW 0x004a4910
-// STUB: CARMA2_CHEAT 0x004a9ac0
+// FUNCTION: CARMA2_HW 0x004a87a0
+// FUNCTION: CARMA2_SW 0x004a4910
+// FUNCTION: CARMA2_CHEAT 0x004a9ac0
 int C2_HOOK_FASTCALL RematerialiseOpponent(tOpponent_spec* pOpponent_spec, br_scalar pSpeed) {
-    NOT_IMPLEMENTED();
+    // GLOBAL: CARMA2_HW 0x00691780
+    // GLOBAL: CARMA2_SW 0x0068b7d8
+    // GLOBAL: CARMA2_CHEAT 0x00699160
+    static int count;
+    // GLOBAL: CARMA2_HW 0x0069177c
+    // GLOBAL: CARMA2_SW 0x0068b7d4
+    // GLOBAL: CARMA2_CHEAT 0x0069915c
+    static int total;
+    // GLOBAL: CARMA2_HW 0x00691784
+    // GLOBAL: CARMA2_SW 0x0068b7dc
+    // GLOBAL: CARMA2_CHEAT 0x00699164
+    static int highest;
+    int this_total;
+    br_matrix34* mat;
+    br_matrix34 original_mat;
+    br_vector3 a;
+    br_vector3 b;
+    br_vector3 norm;
+    br_vector3 norm2;
+    br_scalar dist;
+    br_scalar dist2;
+    br_angle phi;
+    int i;
+    int j;
+    int massage_count;
+    br_angle theta;
+    int sensible_place;
+    br_vector3 pos;
+
+    this_total = 0;
+    mat = &pOpponent_spec->car_spec->car_master_actor->t.t.mat;
+    massage_count = 0;
+    theta = BR_ANGLE_DEG(90) - BrRadianToAngle(atan2(mat->m[2][2], mat->m[2][0]));
+    if (pOpponent_spec->physics_me) {
+        DoNotDprintf("%s: Actually, we're already materialised", pOpponent_spec->car_spec->driver_name);
+        return 1;
+    }
+    total++;
+    BrMatrix34Copy(&original_mat, mat);
+    pOpponent_spec->car_spec->collision_info->flags |= 0x100;
+    TurnOpponentPhysicsOn(pOpponent_spec);
+    gActive_car_list_rebuild_required = 1;
+    RebuildActiveCarList();
+    do {
+        count++;
+        this_total++;
+#if defined(_MSC_VER) && _MSC_VER >= 1400
+#pragma warning(push)
+#pragma warning(disable : 4244) // '=' : conversion from 'double ' to 'br_scalar ', possible loss of data
+#endif
+        BrVector3Scale((br_vector3*)mat->m[3], (br_vector3*)mat->m[3], WORLD_SCALE_D);
+#if defined(_MSC_VER) && _MSC_VER >= 1400
+#pragma warning(pop)
+#endif
+        BrVector3Copy(&b, (br_vector3*)mat->m[3]);
+        BrMatrix34RotateY(mat, theta);
+        BrVector3Copy((br_vector3*)mat->m[3], &b);
+        BrVector3SetFloat(&b, 0.0f, -100.0f, 0.0f);
+        BrVector3Copy(&a, (br_vector3*)mat->m[3]);
+        a.v[1] += 1.0f;
+        findfloor(&a, &b, &norm, &dist);
+        a.v[1] += 100.0f;
+        findfloor(&a, &b, &norm2, &dist2);
+        if (dist2 <= 1.0f) {
+            BrVector3SetFloat(&b, 0.0f, -5.01f, 0.0f);
+            a.v[1] -= 100.0f;
+            for (i = 0; i < 20; i++) {
+                a.v[1] += 5.0f;
+                findfloor(&a, &b, &norm2, &dist2);
+                if (dist2 <= 1.0f) {
+                    break;
+                }
+            }
+            dist2 = -dist2 / 20.0f + (i + 1) * 0.05f;
+        }
+        if (dist2 < dist) {
+            dist = -dist2;
+            BrVector3Copy(&norm, &norm2);
+        }
+        if ((float)fabs(dist) <= 1.0f) {
+            mat->m[3][1] -= dist * 100.0f - 2.0f;
+            phi = BrRadianToAngle(asin(BrVector3Dot((br_vector3*)mat->m[2], &norm)));
+            BrMatrix34PreRotateX(mat, phi);
+            phi = -BrRadianToAngle(asin(BrVector3Dot((br_vector3*)mat->m[0], &norm)));
+            BrMatrix34PreRotateZ(mat, phi);
+        }
+        BrVector3Negate(&pOpponent_spec->car_spec->direction, (br_vector3*)mat->m[2]);
+        BrMatrix34ApplyP(&pOpponent_spec->car_spec->pos, &pOpponent_spec->car_spec->centre_of_mass_world_scale, mat);
+        BrVector3InvScale(&pOpponent_spec->car_spec->pos, &pOpponent_spec->car_spec->pos, WORLD_SCALE);
+#if defined(_MSC_VER) && _MSC_VER >= 1400
+#pragma warning(push)
+#pragma warning(disable : 4244) // '=' : conversion from 'double ' to 'br_scalar ', possible loss of data
+#endif
+        BrVector3Scale((br_vector3*)mat->m[3], (br_vector3*)mat->m[3], 1.0 / WORLD_SCALE_D);
+#if defined(_MSC_VER) && _MSC_VER >= 1400
+#pragma warning(pop)
+#endif
+        BrVector3Copy(&pOpponent_spec->car_spec->collision_info->v, (br_vector3*)pOpponent_spec->car_spec->car_master_actor->t.t.mat.m[2]);
+        BrVector3Negate(&pOpponent_spec->car_spec->collision_info->v, &pOpponent_spec->car_spec->collision_info->v);
+        BrVector3Normalise(&pOpponent_spec->car_spec->collision_info->v, &pOpponent_spec->car_spec->collision_info->v);
+        BrVector3Scale(&pOpponent_spec->car_spec->collision_info->v, &pOpponent_spec->car_spec->collision_info->v, MIN(10.0f, pSpeed));
+        BrVector3Set(&pOpponent_spec->car_spec->collision_info->omega, 0.0f, 0.0f, 0.0f);
+        pOpponent_spec->car_spec->curvature = 0.0f;
+        BrMatrix34Copy(&pOpponent_spec->car_spec->collision_info->transform_matrix, mat);
+        BrMatrix34Copy(&pOpponent_spec->car_spec->old_frame_mat, mat);
+        for (j = 0; j < 4; j++) {
+            pOpponent_spec->car_spec->oldd[j] = pOpponent_spec->car_spec->ride_height;
+        }
+        pOpponent_spec->car_spec->gear = 0;
+        pOpponent_spec->car_spec->revs = 0.0f;
+        pOpponent_spec->car_spec->traction_control = 1;
+        BrMatrix34ApplyP(&pOpponent_spec->car_spec->pos, &pOpponent_spec->car_spec->centre_of_mass_world_scale, mat);
+        BrVector3InvScale(&pOpponent_spec->car_spec->pos, &pOpponent_spec->car_spec->pos, WORLD_SCALE);
+        BrVector3Negate(&pOpponent_spec->car_spec->direction, (br_vector3*)pOpponent_spec->car_spec->collision_info->transform_matrix.m[3]);
+        pOpponent_spec->car_spec->collision_info->box_face_ref = gFace_num__car - 2;
+        pOpponent_spec->car_spec->collision_info->disable_move_rotate = 0;
+        sensible_place = TestForCarInSensiblePlace(pOpponent_spec->car_spec, &pos);
+        if (!sensible_place) {
+            BrMatrix34Copy(mat, &original_mat);
+        }
+    } while (!sensible_place && MassageOpponentPosition(pOpponent_spec, massage_count++));
+    count--;
+    this_total--;
+    if (sensible_place) {
+        DoNotDprintf("%s: Rematerialised (took %d attempts, orig. pos. (%7.3f,%7.3f,%7.3f), actual pos. (%7.3f,%7.3f,%7.3f))",
+            pOpponent_spec->car_spec->driver_name,
+            this_total + 1,
+            original_mat.m[3][0], original_mat.m[3][1], original_mat.m[3][2],
+            mat->m[3][0], mat->m[3][1], mat->m[3][2]);
+    }
+    if (this_total > highest) {
+        highest = this_total;
+    }
+    if (count != 0) {
+        DoNotDprintf("MassageOpponentPosition() called an avg of %.1f times (max %d) per ReMaterialisation", count / (float)total, highest);
+    }
+    if (!sensible_place) {
+        TurnOpponentPhysicsOff(pOpponent_spec);
+        gActive_car_list_rebuild_required = 1;
+        RebuildActiveCarList();
+        TeleportOpponentToNearestSafeLocation(pOpponent_spec);
+        return 1;
+    }
+    ResetCarSpecialVolume(pOpponent_spec->car_spec->collision_info);
+    return 1;
 }
 
 #ifdef REC2_MATCHING
