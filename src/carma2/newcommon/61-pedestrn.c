@@ -46,6 +46,7 @@
 #include "c2_string.h"
 
 #include <stdarg.h>
+#include "11-world1.h"
 
 // GLOBAL: CARMA2_HW 0x0058f230
 // GLOBAL: CARMA2_SW 0x0058a230

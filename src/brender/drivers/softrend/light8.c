@@ -10,6 +10,8 @@
 
 #include "lightmac.h"
 #include "setup.h"
+#include "subdiv.h"
+#include "alpha.h"
 
 // FUNCTION: CARMA2_HW 0x0054a230
 // FUNCTION: CARMA2_SW 0x005458d0

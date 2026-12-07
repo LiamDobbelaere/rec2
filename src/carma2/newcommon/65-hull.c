@@ -11,6 +11,7 @@
 #include "c2_stdlib.h"
 
 #include <string.h>
+#include "33-depth.h"
 
 // GLOBAL: CARMA2_HW 0x0067942c
 // GLOBAL: CARMA2_SW 0x00673b9c

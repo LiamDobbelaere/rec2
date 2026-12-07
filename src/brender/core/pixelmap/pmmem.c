@@ -19,6 +19,7 @@
 #include "core/pixelmap/pmgen.h"
 
 #include "c2_string.h"
+#include "font3x5f.h"
 
 // GLOBAL: CARMA2_HW 0x0066ea98
 // GLOBAL: CARMA2_CHEAT 0x00676348

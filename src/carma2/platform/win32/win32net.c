@@ -19,6 +19,7 @@
 
 #include <winsock.h>
 #include <wsipx.h>
+#include "win32_dinput.h"
 
 #define BROADCAST_HEADER "CAR2MSG"
 #define JOINABLE_GAMES_CAPACITY 16

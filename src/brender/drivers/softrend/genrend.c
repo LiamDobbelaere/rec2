@@ -12,6 +12,7 @@
 #include "setup.h"
 
 #include "core/fw/scratch.h"
+#include "alpha.h"
 
 // FUNCTION: CARMA2_HW 0x00547810
 // FUNCTION: CARMA2_SW 0x00542eb0

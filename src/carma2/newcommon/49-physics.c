@@ -29,6 +29,7 @@
 #include "c2_stdlib.h"
 
 #include <stddef.h>
+#include "72-interface-startgame.h"
 
 /* FIXME: name is a guess; nothing in the exe writes it. */
 // GLOBAL: CARMA2_HW 0x006923d8

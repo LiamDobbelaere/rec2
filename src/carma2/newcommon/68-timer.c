@@ -14,6 +14,7 @@
 #include "rec2_macros.h"
 
 #include "c2_string.h"
+#include "00-car.h"
 
 // GLOBAL: CARMA2_HW 0x006aaa40
 // GLOBAL: CARMA2_SW 0x006a4490

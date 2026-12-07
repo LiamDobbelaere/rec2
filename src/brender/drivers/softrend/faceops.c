@@ -13,6 +13,7 @@
 #include "subdiv.h"
 
 #include "c2_string.h"
+#include "lighting.h"
 
 // FUNCTION: CARMA2_HW 0x00545120
 // FUNCTION: CARMA2_SW 0x005407c0

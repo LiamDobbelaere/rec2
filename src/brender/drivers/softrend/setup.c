@@ -12,6 +12,7 @@
 #include "light24.h"
 #include "light8.h"
 #include "mapping.h"
+#include "clip.h"
 
 
 // GLOBAL: CARMA2_HW 0x0079f980

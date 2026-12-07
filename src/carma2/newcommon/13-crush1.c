@@ -45,6 +45,7 @@
 
 #include <ctype.h>
 #include <stdlib.h>
+#include "45-cutscene.h"
 
 // GLOBAL: CARMA2_HW 0x0058f808
 // GLOBAL: CARMA2_SW 0x0058a808

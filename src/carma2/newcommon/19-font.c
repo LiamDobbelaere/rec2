@@ -23,6 +23,7 @@
 #include "rec2_types.h"
 
 #include <string.h>
+#include "72-interface-startgame.h"
 
 // GLOBAL: CARMA2_HW 0x007663e0
 // GLOBAL: CARMA2_SW 0x0075c940
