@@ -34,6 +34,15 @@ inputs:
   comment-payload-path:
     description: 'Where to store commit message'
     default: ''
+  datacmp:
+    description: 'Also compare the initial values of annotated variables against the previous run (true/false)'
+    default: 'true'
+  datacmp-fail-on:
+    description: 'Comma-separated datacmp categories whose new mismatches count as failures (see datacmp_json.py)'
+    default: 'value,pointer,bss,error'
+  datacmp-fail:
+    description: 'Fail when datacmp finds new mismatches of a datacmp-fail-on category, or cannot run (true/false)'
+    default: 'false'
 runs:
   using: 'composite'
   steps:
@@ -121,6 +130,36 @@ runs:
             --svg "${{ steps.calc.outputs.unix-temp-path }}/${target}.svg" \
             >${{ steps.calc.outputs.unix-temp-path }}/${target}.txt
         done
+    - name: 'Fetch previous datacmp jsons'
+      if: ${{ inputs.datacmp == 'true' }}
+      shell: sh
+      run: |
+        for target in ${{ inputs.targets }}; do
+          curl -fLSs -o "${{ steps.calc.outputs.unix-temp-path }}/${target}-data-old.json" https://gist.githubusercontent.com/${{ inputs.gist-repo }}/raw/${target}-data.json \
+            || { rm -f "${{ steps.calc.outputs.unix-temp-path }}/${target}-data-old.json"; echo "No ${target}-data.json in the gist: datacmp reports only"; }
+        done
+    - name: 'Compare data with previous'
+      if: ${{ inputs.datacmp == 'true' }}
+      shell: sh
+      env:
+        PYTHONIOENCODING: utf-8
+      run: |
+        ${{ (inputs.working-directory && format('cd "{0}"', inputs.working-directory)) || '' }}
+        failed=
+        for target in ${{ inputs.targets }}; do
+          status=0
+          python "${GITHUB_ACTION_PATH}/datacmp_json.py" --target ${target} \
+            --json "${{ steps.calc.outputs.unix-temp-path }}/${target}-data.json" \
+            --baseline "${{ steps.calc.outputs.unix-temp-path }}/${target}-data-old.json" \
+            --fail-on '${{ inputs.datacmp-fail-on }}' \
+            >${{ steps.calc.outputs.unix-temp-path }}/${target}-data.txt || status=$?
+          case ${status} in
+            0) ;;
+            1) failed="${failed} ${target}" ;;
+            *) echo "::warning::datacmp could not run for ${target} (exit code ${status})"; failed="${failed} ${target}" ;;
+          esac
+        done
+        echo "DATACMP_FAILED_TARGETS=${failed}" >>"${GITHUB_ENV}"
     - name: 'Update gist'
       if: ${{ inputs.gist-token != '' && github.event_name == 'push' && github.repository == inputs.root-repo && github.event.ref == format('refs/heads/{0}', inputs.root-branch) }}
       uses: actions/github-script@main
@@ -143,6 +182,10 @@ runs:
             upload_gist_files[`${target}.svg`] =  { content: fs.readFileSync(`${{ steps.calc.outputs.safe-temp-path }}/${target}.svg`,  'utf8'),  };
             upload_gist_files[`${target}.html`] = { content: fs.readFileSync(`${{ steps.calc.outputs.safe-temp-path }}/${target}.html`, 'utf8'),  };
             upload_gist_files[`${target}.txt`] =  { content: fs.readFileSync(`${{ steps.calc.outputs.safe-temp-path }}/${target}.txt`,  'utf8'),  };
+            const data_json = `${{ steps.calc.outputs.safe-temp-path }}/${target}-data.json`;
+            if (fs.existsSync(data_json)) {
+              upload_gist_files[`${target}-data.json`] = { content: fs.readFileSync(data_json, 'utf8'), };
+            }
           });
           await github.rest.gists.update({
             gist_id: '${{ steps.calc.outputs.gist-hash }}',
@@ -154,6 +197,10 @@ runs:
         for target in ${{ inputs.targets }}; do
           echo "target ${target}"
           cat "${{ steps.calc.outputs.unix-temp-path }}/${target}.txt"
+          if [ -f "${{ steps.calc.outputs.unix-temp-path }}/${target}-data.txt" ]; then
+            echo "datacmp ${target}"
+            cat "${{ steps.calc.outputs.unix-temp-path }}/${target}-data.txt"
+          fi
           echo "========"
         done
     - name: 'Create comment payload'
@@ -179,3 +226,17 @@ runs:
         for target in ${{ inputs.targets }}; do
           section "${target}" "${{ steps.calc.outputs.safe-temp-path }}/${target}.txt" >>${payload_path}
         done
+        if [ "${{ inputs.datacmp }}" = "true" ]; then
+          echo "# datacmp report" >>${payload_path}
+          for target in ${{ inputs.targets }}; do
+            section "${target}" "${{ steps.calc.outputs.safe-temp-path }}/${target}-data.txt" >>${payload_path}
+          done
+        fi
+    - name: 'Check datacmp result'
+      if: ${{ inputs.datacmp == 'true' && inputs.datacmp-fail == 'true' }}
+      shell: sh
+      run: |
+        if [ -n "${DATACMP_FAILED_TARGETS}" ]; then
+          echo "datacmp found new data mismatches, or could not run, for:${DATACMP_FAILED_TARGETS}"
+          exit 1
+        fi
