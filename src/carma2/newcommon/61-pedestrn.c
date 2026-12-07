@@ -631,6 +631,7 @@ inline void C2_HOOK_FASTCALL DisposeAllLoadedMoves(void) {
 
 // FUNCTION: CARMA2_HW 0x004046d0
 // FUNCTION: CARMA2_SW 0x004046d0
+// FUNCTION: CARMA2_CHEAT 0x004046d0
 void C2_HOOK_FASTCALL DisposeRemap(tPed_remap* pRemap) {
 
     C2_HOOK_STATIC_ASSERT_STRUCT_OFFSET(tPed_remap, bones, 0x2c);
@@ -645,6 +646,7 @@ void C2_HOOK_FASTCALL DisposeRemap(tPed_remap* pRemap) {
 
 // FUNCTION: CARMA2_HW 0x00404700
 // FUNCTION: CARMA2_SW 0x00404700
+// FUNCTION: CARMA2_CHEAT 0x00404700
 void C2_HOOK_FASTCALL DisposeAllLoadedRemaps(void) {
     int i;
 
@@ -1484,6 +1486,7 @@ int C2_HOOK_FASTCALL BonerActiveHalted2(tPed_character_instance* pCharacter, und
 
 // FUNCTION: CARMA2_HW 0x004093e0
 // FUNCTION: CARMA2_SW 0x004093e0
+// FUNCTION: CARMA2_CHEAT 0x00409430
 int C2_HOOK_FASTCALL CharacterNoLongerPhysicworthy(tPed_character_instance* pCharacter) {
 
     if ((pCharacter->field_0x14 & 4) == 0) {
