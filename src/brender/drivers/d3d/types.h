@@ -32,6 +32,8 @@ enum {
     BT_FRONTSCREEN,
     BT_BACKSCREEN,
     BT_DEPTH,
+    BT_ALPHA,
+    BT_SYSMEM,
     BT_MAX,
 };
 
@@ -55,9 +57,13 @@ enum {
 
 enum {
     GR_TEXFMT_P_8 = 0x5,
-    GR_TEXFMT_RGB_565 = 0x1,
+    GR_TEXFMT_RGB_565 = 0xa,
     GR_TEXFMT_ARGB_1555 = 0xb,
     GR_TEXFMT_ARGB_4444 = 0xc,
+};
+
+enum {
+    GR_LOD_1 = 0x8,
 };
 
 typedef struct br_object_d3d {
@@ -84,8 +90,6 @@ typedef struct br_device_d3d {
     void *res;
     br_device_clut_d3d* clut;
     br_device_pixelmap_d3d* active_buffers[BT_MAX];
-    undefined4 field_0x34;
-    undefined4 field_0x38;
     undefined4 field_0x3c;
     undefined4 field_0x40;
 } br_device_d3d;
@@ -250,8 +254,8 @@ typedef struct br_primitive_state_d3d {
     struct {
         local_block_d3d* last_block;
         br_token last_type;
-        br_fixed_lu comp_offsets[NUM_COMPONENTS];
-        br_fixed_lu comp_scales[NUM_COMPONENTS];
+        br_fixed_ls comp_offsets[NUM_COMPONENTS];
+        br_fixed_ls comp_scales[NUM_COMPONENTS];
         br_uint_32 timestamp_prim;
         br_uint_32 timestamp_out;
     } cache;
