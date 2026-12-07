@@ -190,19 +190,19 @@ extern int C2_HOOK_FASTCALL DamagePedestrian(tPedestrian* pPed, int pDamage, int
 
 // DoToPeds
 
-// DoPedAnnihilator
+extern int C2_HOOK_FASTCALL DoPedAnnihilator(tCar_spec* pCar, float pRange);
 
 extern int C2_HOOK_FASTCALL RepulseIt(tPedestrian* pPed, tCar_spec* pCar, float pDistance_squared, tU32 pTime, void* pContext);
 
 extern int C2_HOOK_FASTCALL DoPedestrianRepulsifictor(tCar_spec* pCar, float pArg2, float pArg3, float pArg4, float pArg5);
 
-// CompileBurnableList
+extern int C2_HOOK_FASTCALL CompileBurnableList(tPedestrian* pPed, tCar_spec* pCar, float pDistance_squared, tU32 pTime, void* pContext);
 
-// SortPedListFunction
+extern int C2_HOOK_CDECL SortPedListFunction(const void* pFirst, const void* pSecond);
 
-// ChoosePedToNapalm
+extern tPedestrian* C2_HOOK_FASTCALL ChoosePedToNapalm(tCar_spec* pCar);
 
-// DoPedNapalm
+extern int C2_HOOK_FASTCALL DoPedNapalm(tCar_spec* pCar);
 
 // KillNapalmBolt
 
@@ -316,9 +316,13 @@ extern void C2_HOOK_FASTCALL FindNearestPed(void);
 
 extern void C2_HOOK_FASTCALL ResetPedNearness(void);
 
+extern void C2_HOOK_FASTCALL FUN_004d63a0(void);
+
 extern void C2_HOOK_FASTCALL GetPedestrianDebugInfo(char* pBuffer, int pPed_index);
 
 extern void C2_HOOK_FASTCALL ShowActivePedCount(void);
+
+extern void C2_HOOK_FASTCALL FUN_004d6870(void);
 
 extern void C2_HOOK_FASTCALL PedPreCollisionStuff(void);
 
