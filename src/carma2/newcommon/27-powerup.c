@@ -2261,7 +2261,53 @@ inline void C2_HOOK_FASTCALL MineSound(tShit_mine* pMine) {
     }
 }
 
-// ReceivedMine
+// FUNCTION: CARMA2_HW 0x004dd210
+// FUNCTION: CARMA2_SW 0x004d9710
+// FUNCTION: CARMA2_CHEAT 0x004e2dd0
+void C2_HOOK_FASTCALL ReceivedMine(tNet_message_chunk* pContents) {
+    tShit_mine* mine;
+    tPowerup* powerup;
+    tCar_spec* car;
+    int player;
+    int size;
+
+    mine = &gShit_mines[(tU8)pContents->mine_explode.mine_index];
+    player = pContents->mine_explode.field_0x5;
+    powerup = &gPowerup_array[pContents->mine_explode.field_0x4];
+    if (player >= 0 && player < gNumber_of_net_players) {
+        car = gNet_players[player].car;
+    } else {
+        car = gNet_players[0].car;
+    }
+    if (pContents->mine_explode.field_0x8 == -1) {
+        if (mine->field_0x35 == pContents->mine_explode.field_0x3 || (!(mine->flags & 0x2) && (mine->flags & 0x1))) {
+            if (!(mine->flags & 0x1)) {
+                ActivateMine(mine, powerup, car);
+            }
+            WriteHierarchyNetworkStuff(pContents->mine_explode.object_hierarchy, mine->collision_info, 2);
+            MineExplode(mine);
+        }
+    } else {
+        if (!(mine->flags & 0x1) || mine->field_0x35 != pContents->mine_explode.field_0x3) {
+            if (!(mine->flags & 0x1)) {
+                ActivateMine(mine, powerup, car);
+            }
+            if (player >= 0 && player < gNumber_of_net_players) {
+                PositionMine(mine, mine->field_0x30);
+            } else {
+                BrMatrix34Translate(&mine->collision_info->transform_matrix, 1000.0f, 1000.0f, 1000.0f);
+                BrMatrix34Copy(&mine->collision_info->actor->t.t.mat, &mine->collision_info->transform_matrix);
+            }
+            MineSound(mine);
+            mine->field_0x35 = pContents->mine_explode.field_0x3;
+        }
+        mine->collision_info->message_time = pContents->mine_explode.field_0x8;
+        mine->collision_info->field_0x261 = pContents->mine_explode.header.type;
+        mine->collision_info->disable_move_rotate = 0;
+        size = pContents->mine_explode.header.size - 0xc;
+        memcpy(mine->collision_info->field_0x294, pContents->mine_explode.object_hierarchy, (tU32)size > 0x48 ? 0x48 : (tU32)size);
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x004dd700
 // FUNCTION: CARMA2_SW 0x004d9c00

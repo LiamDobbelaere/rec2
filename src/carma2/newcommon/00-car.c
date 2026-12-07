@@ -820,7 +820,7 @@ void C2_HOOK_FASTCALL GetNetPos(tCar_spec* pCar) {
             } else if (pCar->car_crush_spec->field_0x4b8) {
                 WeldCar(pCar);
             }
-            DecodeNetShapeData(pCar, pCar->collision_info->field_0x2fc);
+            DecodeNetShapeData(pCar, pCar->collision_info->shape_data);
         }
         if (pCar == NULL || pCar->driver != eDriver_local_human) {
             for (i = 0; i < 4; i++) {

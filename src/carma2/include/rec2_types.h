@@ -4820,8 +4820,12 @@ typedef struct tPhysics_object {
     tU16 field_0x290;
     tU8 field_0x292;
     undefined field_0x293;
-    tU8 field_0x294[0x2fc - 0x294];
-    tU8 field_0x2fc[0x48c - 0x2fc];
+    tU8 field_0x294[0x2fc - 0x294]; /* FIXME: size taken from the next used offset */
+    tU8 shape_data[0x481 - 0x2fc]; /* FIXME: size taken from the next used offset */
+    tU8 field_0x481;
+    tU16 field_0x482;
+    undefined4 field_0x484;
+    undefined4 field_0x488;
     float field_0x48c[4];
     undefined4 field_0x49c; /* tU32 last_car_car_collision: */
     undefined field_0x4a0[52];
@@ -5945,6 +5949,15 @@ typedef struct {
 
 typedef struct {
     tNet_message_chunk_header header;
+    br_angle yaw;
+    tPlayer_ID player;
+    tCompressed_vector3 pos;
+    undefined field_0xe[2];
+    tU32 repair_time;
+} tNet_message_chunk_simple_car_pos;
+
+typedef struct {
+    tNet_message_chunk_header header;
     undefined field_0x2[0x4-0x2];
     tPlayer_ID player;
     int powerup_index;
@@ -6044,6 +6057,7 @@ typedef union {
     tNet_message_chunk_mine_explode mine_explode; /* type = 0x31 */
     tNet_message_chunk_non_car_position non_car_position;
     tNet_message_chunk_reposition reposition; /* type = 0x32 */
+    tNet_message_chunk_simple_car_pos simple_car_pos;
     tNet_message_chunk_recover recover;
     tNet_message_chunk_detach_bit detach_bit; /* type = 0x33 */
     tNet_message_chunk_db_non_car_position db_non_car_position; /* FIXME: type unknown */
