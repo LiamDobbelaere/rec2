@@ -38,6 +38,11 @@
 // GLOBAL: CARMA2_CHEAT 0x00699dc0
 tPhysics_object* gTest_object;
 
+// GLOBAL: CARMA2_HW 0x00679434
+// GLOBAL: CARMA2_SW 0x00673ba4
+// GLOBAL: CARMA2_CHEAT 0x00680ce4
+undefined4 gDAT_00679434;
+
 // GLOBAL: CARMA2_HW 0x00692dc8
 // GLOBAL: CARMA2_SW 0x0068ce20
 // GLOBAL: CARMA2_CHEAT 0x0069a940
@@ -365,7 +370,10 @@ tFace_ref* C2_HOOK_FASTCALL RayCastThruFaceList2(br_vector3* pPosition, br_vecto
     }
 }
 
-// RayCastInBox
+inline tFace_ref* C2_HOOK_FASTCALL RayCastInBox(br_vector3* pPosition, br_vector3* pDirection, br_vector3* pNormal, br_scalar* pT, br_vector3* pCollision_position, tPhysics_object* pObject) {
+
+    return RayCastThruFaceList(pPosition, pDirection, pNormal, pT, pCollision_position, &gFace_list__car[pObject->box_face_start], pObject->box_face_end - pObject->box_face_start);
+}
 
 // FaceOffCount2
 
@@ -379,7 +387,96 @@ tFace_ref* C2_HOOK_FASTCALL RayCastThruFaceList2(br_vector3* pPosition, br_vecto
 
 // GetObjectObjectEdgeIntersections
 
-// GetFaceEdgeIntersection
+// FUNCTION: CARMA2_HW 0x004236a0
+// FUNCTION: CARMA2_SW 0x00423720
+// FUNCTION: CARMA2_CHEAT 0x00423820
+int C2_HOOK_FASTCALL GetFaceEdgeIntersection(tPhysics_object* pObject, tPhysics_shape* pShape, tPhysics_joint_force* pForces, int pCount, int pMax_count, tPhysics_wall_workspace* pWorkspace, void* pUnused, int* pTouched) {
+    br_vector3 centre;
+    br_vector3 direction;
+    br_vector3 reverse;
+    br_vector3 normal;
+    br_vector3 other_normal;
+    br_vector3 intersection;
+    br_vector3 other_intersection;
+    br_vector3 tv;
+    br_vector3 local_position;
+    br_vector3 old_position;
+    br_vector3* start;
+    br_vector3* end;
+    tFace_ref* face;
+    tFace_ref* other_face;
+    br_scalar t;
+    br_scalar other_t;
+    br_scalar dot;
+    br_scalar other_dot;
+    br_scalar depth;
+    int start_index;
+    int end_index;
+    int found;
+    int i;
+
+    if (pShape->common.type != kCollisionShapeType_Sphere) {
+        BrMatrix34ApplyP(&centre, &pObject->cmpos, &pObject->transform_matrix);
+        for (i = 0; i < pWorkspace->count_edges; i++) {
+            start_index = pWorkspace->edges[i].index1;
+            end_index = pWorkspace->edges[i].index2;
+            start = &pWorkspace->old_points[start_index];
+            end = &pWorkspace->old_points[end_index];
+            BrVector3Sub(&direction, end, start);
+            face = RayCastInBox(start, &direction, &normal, &t, &intersection, pObject);
+            BrVector3Sub(&reverse, start, end);
+            found = 0;
+            if (face == NULL) {
+                face = RayCastInBox(end, &reverse, &normal, &t, &intersection, pObject);
+                if (face != NULL) {
+                    BrVector3Sub(&tv, &centre, &intersection);
+                    BrVector3Normalise(&tv, &tv);
+                    if (BrVector3Dot(&tv, &normal) >= 0.01f) {
+                        pWorkspace->point_flags[start_index] = 1;
+                        found = 1;
+                    }
+                }
+            } else {
+                BrVector3Sub(&tv, &centre, &intersection);
+                BrVector3Normalise(&tv, &tv);
+                dot = BrVector3Dot(&tv, &normal);
+                other_face = RayCastInBox(end, &reverse, &other_normal, &other_t, &other_intersection, pObject);
+                if (other_face == NULL) {
+                    if (dot > 0.01f) {
+                        pWorkspace->point_flags[end_index] = 1;
+                        found = 1;
+                    }
+                } else {
+                    BrVector3Sub(&tv, &centre, &other_intersection);
+                    BrVector3Normalise(&tv, &tv);
+                    other_dot = BrVector3Dot(&tv, &other_normal);
+                    if (dot >= 0.05f || other_dot >= 0.05f) {
+                        if (other_dot <= dot) {
+                            pWorkspace->point_flags[end_index] = 1;
+                        } else {
+                            BrVector3Copy(&intersection, &other_intersection);
+                            BrVector3Copy(&normal, &other_normal);
+                            pWorkspace->point_flags[start_index] = 1;
+                        }
+                        found = 1;
+                    }
+                }
+            }
+            if (found && face != NULL) {
+                DrMatrix34ApplyLPInverse(&local_position, &intersection, &pObject->transform_matrix);
+                BrMatrix34ApplyP(&old_position, &local_position, &pObject->actor->t.t.mat);
+                BrVector3Sub(&tv, &intersection, &old_position);
+                depth = BrVector3Dot(&tv, &normal);
+                if (depth > 0.0f) {
+                    BrMatrix34TApplyV(&other_normal, &normal, &pObject->transform_matrix);
+                    pCount = AddObjectWallForce(pForces, &local_position, 0.0f, &other_normal, depth, pCount, pObject, 1, face, NULL);
+                }
+                *pTouched = 1;
+            }
+        }
+    }
+    return pCount;
+}
 
 // GetSphereToFacePoints
 
@@ -444,7 +541,44 @@ int C2_HOOK_FASTCALL GetSphereToEdgePoints(tPhysics_object* pObject, tCollision_
     return pCount;
 }
 
-// GetCornerToFacePoints
+// FUNCTION: CARMA2_HW 0x00423ed0
+// FUNCTION: CARMA2_SW 0x00423f50
+// FUNCTION: CARMA2_CHEAT 0x00424050
+int C2_HOOK_FASTCALL GetCornerToFacePoints(tPhysics_object* pObject, tPhysics_shape* pShape, tPhysics_joint_force* pForces, int pCount, int pMax_count, tPhysics_wall_workspace* pWorkspace, void* pUnused) {
+    br_vector3 direction;
+    br_vector3 extension;
+    br_vector3 normal;
+    br_vector3 local_normal;
+    br_vector3 intersection;
+    br_vector3 local_position;
+    br_scalar t;
+    tFace_ref* face;
+    int i;
+
+    if (pMax_count < 4) {
+        return 0;
+    }
+    gDAT_00679434 = 0;
+    for (i = 0; i < pWorkspace->count_points; i++) {
+        if (pWorkspace->point_flags[i] == 0) {
+            BrVector3Sub(&direction, &pWorkspace->trial_points[i], &pWorkspace->old_points[i]);
+            BrVector3Normalise(&extension, &direction);
+            BrVector3Scale(&extension, &extension, 0.0010434783f);
+            BrVector3Accumulate(&direction, &extension);
+            face = RayCastThruFaceList(&pWorkspace->old_points[i], &direction, &normal, &t, &intersection, &gFace_list__car[pObject->box_face_start], pObject->box_face_end - pObject->box_face_start);
+            if (face != NULL) {
+                BrMatrix34TApplyV(&local_normal, &normal, &pObject->transform_matrix);
+                BrVector3Sub(&extension, &pWorkspace->old_points[i], (br_vector3*)pObject->transform_matrix.m[3]);
+                BrMatrix34TApplyV(&local_position, &extension, &pObject->transform_matrix);
+                pCount = AddObjectWallForce(pForces, &local_position, t, &local_normal, BrVector3Dot(&normal, &direction), pCount, pObject, 1, face, NULL);
+            }
+        }
+    }
+    if (pCount > 3) {
+        pCount = 4;
+    }
+    return pCount;
+}
 
 // CylinderCheck
 
