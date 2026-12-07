@@ -18,13 +18,12 @@ extern undefined4 gCrush_array_0067a190[10];
 extern int gCount_net_crush_reattach_bit_list;
 extern tCrush_net_reattach_bit_list_item gNet_crush_reattach_bit_list[8];
 extern undefined4 gDAT_00679440;
+extern tU16 gUnique_id;
 extern tCrush_info_buffer gDetached_bit_crush_info_buffer;
 extern tPhysics_object* gDetached_bit_collision_infos;
-extern tDriver gDetached_bit_driver;
 extern tPhysics_joint* gTrack_crush_joints[32];
 extern tCrush_info_buffer gSplit_car_crush_info_buffer;
 extern tPhysics_object* gSplit_car_collision_infos;
-extern tDriver gSplit_car_driver;
 extern tPhysics_shape* gGonad_sphere_collision_shape;
 extern int gCount_toggled_doors;
 extern tCrush_list_item gCrush_lists[8];
@@ -202,29 +201,29 @@ extern void C2_HOOK_FASTCALL SetBitForDetachment(br_actor* pActor, tCar_spec* pC
 
 extern void C2_HOOK_FASTCALL SetFlappage(br_actor* pActor, tCar_spec* pCar, int pFlags, float pScalar);
 
-// GetUniqueID
+extern tU16 C2_HOOK_FASTCALL GetUniqueID(void);
 
-// InitializeCollisionInfo
+extern void C2_HOOK_FASTCALL InitializeCollisionInfo(tNon_car_spec* pNon_car, br_actor* pActor, tCar_spec* pCar);
 
-// RemoveBit
+extern void C2_HOOK_FASTCALL RemoveBit(br_actor* pActor, tCar_spec* pCar);
 
-// RemoveNonCarChildren
+extern void C2_HOOK_FASTCALL RemoveNonCarChildren(tNon_car_spec* pNon_car);
 
-// RemoveNonCar
+extern void C2_HOOK_FASTCALL RemoveNonCar(tNon_car_spec* pNon_car);
 
-// GetNonCar
+extern tNon_car_spec* C2_HOOK_FASTCALL GetNonCar(tCrush_info_buffer* pBuffer, br_actor* pActor, tCar_spec* pCar);
 
-// GetNonCarObject
+extern tPhysics_object* C2_HOOK_FASTCALL GetNonCarObject(tCrush_info_buffer* pBuffer, br_actor* pActor, tCar_spec* pCar);
 
-// SetRelationsDoingNothingFlags
+extern void C2_HOOK_FASTCALL SetRelationsDoingNothingFlags(tPhysics_object* pObject, int pFlag);
 
-// SetUpDetachedBitObject
+extern void C2_HOOK_FASTCALL SetUpDetachedBitObject(tPhysics_object* pObject, br_actor* pActor, br_model* pModel, tCar_crush_detach_data* pDetach_data, tCar_crush_spec* pCar_crush, br_bounds3* pBounds, tPhysics_object* pCar_object);
 
-// SetUpSemiDetachedBitJoint
+extern void C2_HOOK_FASTCALL SetUpSemiDetachedBitJoint(tPhysics_joint* pJoint, tCar_crush_detach_data* pDetach_data, tCar_crush_flap_data* pFlap_data, br_model* pModel, tPhysics_object* pObject, const br_vector3* pPoint);
 
 // BitIsInBentPartOfCar
 
-// SetUpFlapJoint
+extern void C2_HOOK_FASTCALL SetUpFlapJoint(tPhysics_joint* pJoint, tCar_crush_flap_data* pFlap_data, br_model* pModel, tPhysics_object* pObject, const br_vector3* pP1, const br_vector3* pP2, const br_vector3* pP3);
 
 extern void C2_HOOK_FASTCALL MakeModelMaterialsDoubleSided(br_model* pModel);
 
@@ -234,7 +233,7 @@ extern void C2_HOOK_FASTCALL MakeModelMaterialsSingleSided(br_model* pModel);
 
 extern void C2_HOOK_FASTCALL ReAttachBit(tCar_spec* pCar_spec, br_actor* pActor_arg2, br_actor* pActor_arg3, tPhysics_object* pObject);
 
-// CentreModelOnPoint
+extern void C2_HOOK_FASTCALL CentreModelOnPoint(br_model* pModel, const br_vector3* pPoint);
 
 extern tPhysics_object* C2_HOOK_FASTCALL SemiDetachBit(tCar_spec* pCar, br_actor* pActor, float pArg3, int* pArg4, br_vector3* pP1, br_bounds3* pBounds, br_vector3* pP2, br_vector3* pP3);
 
