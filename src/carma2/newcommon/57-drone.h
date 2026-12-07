@@ -12,6 +12,10 @@
 #include "c2_hooks.h"
 #include "rec2_types.h"
 
+extern const char* gGroove_funk_type_names[3];
+extern const char* gAxis_names[3];
+extern const char* gFunk_speed_control_names[2];
+extern const char* gReverseness_type_names[2];
 extern br_vector3 gRender_bounds_centre;
 extern int gDrones_unmodified;
 extern undefined4 gDAT_006820d4;
@@ -37,6 +41,12 @@ extern char gDrone_path_output_file[256];
 extern int gStatic_drone_path_model_max_vertices;
 extern int gStatic_drone_path_model_max_faces;
 extern int gSelected_edit_drone_path;
+extern int gSelected_drone_path_node_index;
+extern int gSelected_drone_form_index;
+extern char gDrone_edit_message[256];
+extern int gSelected_drone_path_index;
+extern tU32 gNext_drone_edit_path_munge;
+extern int gShow_drone_paths;
 extern tDrone_form_within_rendering_distance_cbfn* gDrone_form_within_rendering_distance_functions[4];
 extern tDrone_form_within_processing_distance_cbfn* gDrone_form_within_processing_distance_functions[4];
 extern int gSelected_drone_path_node_index;
@@ -77,25 +87,25 @@ extern void C2_HOOK_FASTCALL PreprocessDronePaths(void);
 
 extern int C2_HOOK_CDECL LinkyCallback(br_actor* pActor, void* pData);
 
-// LinkDroneActorsToModelsAndSetRenderStyle
+extern void C2_HOOK_FASTCALL LinkDroneActorsToModelsAndSetRenderStyle(tDrone_spec* pDrone_spec, int pModel_start, int pModel_end);
 
 extern void C2_HOOK_FASTCALL LoadDroneActorsModels(tDrone_spec* pDrone_spec);
 
 extern int C2_HOOK_FASTCALL ReadPastBoundsShapesHeader(FILE* pF);
 
-// ReadPastThisLine
+extern int C2_HOOK_FASTCALL ReadPastThisLine(FILE* pF, const char* pLine);
 
-// MatchFGType
+extern int C2_HOOK_FASTCALL MatchFGType(const char* pName);
 
-// GetAxisFromString
+extern int C2_HOOK_FASTCALL GetAxisFromString(const char* pName);
 
-// GetSpeedControlFromString
+extern int C2_HOOK_FASTCALL GetSpeedControlFromString(const char* pName);
 
 extern br_actor* C2_HOOK_CDECL MrFindy(br_actor* pActor, const char* pName);
 
-// FindDroneChildActor
+extern br_actor* C2_HOOK_FASTCALL FindDroneChildActor(tDrone_spec* pDrone_spec, const char* pName);
 
-// GetReversenessFromString
+extern int C2_HOOK_FASTCALL GetReversenessFromString(const char* pName);
 
 extern void C2_HOOK_FASTCALL LoadFunksAndGrooves(tDrone_spec* pDrone_spec, FILE* pF);
 
@@ -234,5 +244,75 @@ extern int C2_HOOK_FASTCALL InitialiseEditModelsEtc(void);
 extern void C2_HOOK_FASTCALL UpdateEditModels(void);
 
 extern void C2_HOOK_FASTCALL WriteOutDronePaths(void);
+
+extern void C2_HOOK_FASTCALL SelectClosestDrone(void);
+
+extern void C2_HOOK_FASTCALL FUN_00453460(void);
+
+extern void C2_HOOK_FASTCALL ToggleDronePaths(void);
+
+extern void C2_HOOK_FASTCALL FUN_00453720(void);
+
+extern int C2_HOOK_FASTCALL FindNearestNodeDrone(const br_vector3* pPosition, br_scalar pMax_distance);
+
+extern int C2_HOOK_FASTCALL FUN_004538a0(int pReport);
+
+extern void C2_HOOK_FASTCALL FUN_00453940(void);
+
+extern int C2_HOOK_FASTCALL FUN_00453ab0(void);
+
+extern void C2_HOOK_FASTCALL FUN_00453b80(void);
+
+extern void C2_HOOK_FASTCALL FUN_00453d60(void);
+
+extern void C2_HOOK_FASTCALL FUN_00453d80(void);
+
+extern void C2_HOOK_FASTCALL FUN_00453ed0(void);
+
+extern void C2_HOOK_FASTCALL FUN_00453ee0(void);
+
+extern void C2_HOOK_FASTCALL FUN_00453ef0(void);
+
+extern void C2_HOOK_FASTCALL FUN_00453f00(void);
+
+extern void C2_HOOK_FASTCALL FUN_00453f10(void);
+
+extern void C2_HOOK_FASTCALL FUN_00453f20(void);
+
+extern void C2_HOOK_FASTCALL FUN_00453f30(void);
+
+extern void C2_HOOK_FASTCALL FUN_00453f40(void);
+
+extern int C2_HOOK_FASTCALL FUN_00454360(int pNode);
+
+extern void C2_HOOK_FASTCALL FUN_004543d0(void);
+
+extern void C2_HOOK_FASTCALL FUN_00454470(int pNode);
+
+extern void C2_HOOK_FASTCALL FUN_00454640(void);
+
+extern void C2_HOOK_FASTCALL FUN_00454650(void);
+
+extern void C2_HOOK_FASTCALL FUN_00454660(void);
+
+extern void C2_HOOK_FASTCALL FUN_00454670(void);
+
+extern void C2_HOOK_FASTCALL FUN_00454680(void);
+
+extern void C2_HOOK_FASTCALL FUN_00454690(void);
+
+extern void C2_HOOK_FASTCALL FUN_00454710(void);
+
+extern void C2_HOOK_FASTCALL DeleteNodeSectionsAndOrphan(void);
+
+extern void C2_HOOK_FASTCALL DeleteNodeAndSections(int pNodenum);
+
+extern void C2_HOOK_FASTCALL FUN_00454bb0(void);
+
+extern void C2_HOOK_FASTCALL SelectNextDroneForm(void);
+
+extern void C2_HOOK_FASTCALL SelectPreviousDroneForm(void);
+
+extern void C2_HOOK_FASTCALL CreateNewDrone(void);
 
 #endif // GUARD_57_DRONE_H
