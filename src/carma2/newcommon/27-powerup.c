@@ -288,6 +288,7 @@ int gNumber_of_icons;
 
 // GLOBAL: CARMA2_HW 0x006a0950
 // GLOBAL: CARMA2_SW 0x0069a9a8
+// GLOBAL: CARMA2_CHEAT 0x006a84c8
 int gFizzle_height;
 
 // GLOBAL: CARMA2_HW 0x006a0954
