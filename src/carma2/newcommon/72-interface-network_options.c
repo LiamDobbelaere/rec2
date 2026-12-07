@@ -59,7 +59,7 @@ tFrontend_spec gFrontend_NETWORK_OPTIONS = {
         { 0x403,    NetOptions_CreditsRoller,   NULL, 0, 17, 18, 0, 0, 0, 0, 1, 1, },
         { 0x403,    NetOptions_TargetRoller,    NULL, 0, 17, 18, 0, 0, 0, 0, 1, 1, },
         { 0x403,    NetOptions_TargetRoller,    NULL, 0, 17, 18, 0, 0, 0, 0, 1, 1, },
-        { 0x7,      NULL /* FIXME: NetOptions_Ok */, (void*)1, 0, 17, 18, 0, 0, 0, 0, 1, 1, },
+        { 0x7,      NetOptions_Ok,              (void*)1, 0, 17, 18, 0, 0, 0, 0, 1, 1, },
         { 0x8,      NetOptions_Cancel,          (void*)1, 0, 17, 18, 0, 0, 0, 0, 1, 1, },
     }
 };
