@@ -3096,7 +3096,7 @@ typedef struct tCar_spec {
     int time_last_hit;
     int time_last_victim;
     tCar_spec* last_hit_by;
-    undefined* field_0x13f0;
+    struct tCar_spec* last_culprit;
     int no_of_processes_recording_my_trail;
     tPursuee_trail my_trail;
     unsigned int grudge_raised_recently : 1;   // @0x13c  // 0x1
@@ -6038,6 +6038,13 @@ typedef struct {
     int batch_number;
     tNet_game_player_info player;
 } tNet_message_chunk_player_list;
+
+typedef struct {
+    tNet_message_chunk_header header;
+    undefined field_0x2[2];
+    tPlayer_ID victim;
+    tPlayer_ID culprit;
+} tNet_message_chunk_wasted;
 
 typedef struct {
     tNet_message_chunk_header header;
