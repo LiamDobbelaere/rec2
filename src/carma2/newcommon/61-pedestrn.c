@@ -1033,6 +1033,10 @@ inline tPed_move* C2_HOOK_FASTCALL FindOrOpenMove(const char* pName, tPed_form* 
     return ReadMove(pName, pForm, pLooping_reset_flags, pMovement_direction, pFlags);
 }
 
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
 // FUNCTION: CARMA2_HW 0x00404840
 // FUNCTION: CARMA2_SW 0x00404840
 // FUNCTION: CARMA2_CHEAT 0x00404840
