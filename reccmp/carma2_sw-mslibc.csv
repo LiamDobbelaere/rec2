@@ -29,18 +29,13 @@ address,type,name
 0x0057204a,library,__CIfmod
 0x00572080,library,_div
 0x005720b0,library,__CIacos
-0x00572330,library,_fgetchar
-0x00572b70,library,_unlink
-0x00573a90,library,__CIpow
-0x00573d70,library,_ceil
-0x00574540,library,_strtoul
-0x00578958,library,__checkTOS_withFB
 0x00572180,library,_fprintf
 0x005721c0,library,_malloc
 0x005721e0,library,__nh_malloc
 0x00572230,library,__heap_alloc
 0x00572270,library,_ungetc
 0x00572300,library,_fgetc
+0x00572330,library,_fgetchar
 0x00572340,library,_fseek
 0x005723e0,library,_strncmp
 0x00572420,library,_fread
@@ -55,6 +50,7 @@ address,type,name
 0x00572a70,library,_free
 0x00572ac0,library,_fclose
 0x00572b40,library,_remove
+0x00572b70,library,_unlink
 0x00572b80,library,_fflush
 0x00572bd0,library,__flush
 0x00572db0,library,_printf
@@ -77,7 +73,9 @@ address,type,name
 0x00573930,library,__cinit
 0x00573960,library,_exit
 0x00573980,library,__exit
+0x00573a90,library,__CIpow
 0x00573cb0,library,_fgets
+0x00573d70,library,_ceil
 0x00573e70,library,_strpbrk
 0x00573eb0,library,__aulldiv
 0x005740c0,library,__amsg_exit
@@ -85,6 +83,7 @@ address,type,name
 0x00574140,library,_getenv
 0x005741d0,library,_strtod
 0x00574290,library,_strtol
+0x00574540,library,_strtoul
 0x00574560,library,_vsprintf
 0x005745d0,library,_longjmp
 0x00574650,library,__filbuf
@@ -125,6 +124,7 @@ address,type,name
 0x005788e5,library,__load_CW
 0x005788fc,library,__convertTOStoQNaN
 0x00578915,library,__fload_withFB
+0x00578958,library,__checkTOS_withFB
 0x0057897b,library,__math_exit
 0x00578cb0,library,___crtLCMapStringA
 0x005790f5,library,__ctrandisp1
