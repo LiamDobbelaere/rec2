@@ -178,7 +178,7 @@ extern void C2_HOOK_FASTCALL CalcDistanceFromHome(tOpponent_spec* pOpponent_spec
 
 extern int C2_HOOK_FASTCALL MassageOpponentPosition(tOpponent_spec* pOpponent_spec, int pMassage_count);
 
-// RematerialiseOpponentOnThisSection
+extern int C2_HOOK_FASTCALL RematerialiseOpponentOnThisSection(tOpponent_spec* pOpponent_spec, tS16 pSection_no, br_scalar pSpeed);
 
 extern int C2_HOOK_FASTCALL RematerialiseOpponentOnNearestSection(tOpponent_spec* pOpponent_spec, br_scalar pSpeed);
 
@@ -232,9 +232,9 @@ extern tS16 C2_HOOK_FASTCALL GetOpponentsSectionStartNode(const tOpponent_spec* 
 
 extern tS16 C2_HOOK_FASTCALL GetOpponentsSectionFinishNode(const tOpponent_spec* pOpponent_spec, tS16 pSection);
 
-// GetOpponentsSectionStartNodePoint
+extern const br_vector3* C2_HOOK_FASTCALL GetOpponentsSectionStartNodePoint(const tOpponent_spec* pOpponent_spec, tS16 pSection);
 
-// GetOpponentsSectionFinishNodePoint
+extern const br_vector3* C2_HOOK_FASTCALL GetOpponentsSectionFinishNodePoint(const tOpponent_spec* pOpponent_spec, tS16 pSection);
 
 extern float C2_HOOK_FASTCALL GetOpponentsSectionWidth(const tOpponent_spec* pOpponent_spec, tS16 pSection);
 
