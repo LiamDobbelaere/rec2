@@ -3287,11 +3287,45 @@ int C2_HOOK_FASTCALL DoJointSnapping(tPhysics_joint_force* pForces, br_scalar* p
 #pragma auto_inline(off)
 #endif
 
-// STUB: CARMA2_HW 0x00434f60
-// STUB: CARMA2_SW 0x00434f90
-// STUB: CARMA2_CHEAT 0x00435150
+// FUNCTION: CARMA2_HW 0x00434f60
+// FUNCTION: CARMA2_SW 0x00434f90
+// FUNCTION: CARMA2_CHEAT 0x00435150
 void C2_HOOK_FASTCALL BendPoint(br_vector3* pPoint, const tBend_point_context* pContext) {
-    NOT_IMPLEMENTED();
+    br_vector3 tv;
+    br_scalar x;
+    br_scalar y;
+    br_scalar z;
+    br_scalar xy;
+    br_scalar sx;
+    br_scalar sy;
+    br_scalar sz;
+    int flag;
+
+    flag = pContext->field_0x34->field_0x74;
+    z = pPoint->v[2] - pContext->field_0x34->field_0x20;
+    if ((flag && z <= 0.0f) || (!flag && z >= 0.0f)) {
+        BrMatrix34ApplyP(&tv, pPoint, &pContext->field_0x4);
+        BrVector3Copy(pPoint, &tv);
+        return;
+    }
+    BrVector3Sub(&tv, pPoint, &pContext->field_0x34->field_0x24);
+    if ((flag && tv.v[2] <= 0.0f) || (!flag && tv.v[2] >= 0.0f)) {
+        sx = pContext->field_0x34->field_0x30.v[0];
+        sy = pContext->field_0x34->field_0x30.v[1];
+        sz = pContext->field_0x34->field_0x30.v[2];
+        x = tv.v[0] / sx;
+        y = tv.v[1] / sy;
+        z = tv.v[2] / sz;
+        xy = y * x;
+        tv.v[0] = pContext->field_0x34->field_0x44.v[0] * xy + pContext->field_0x34->field_0x50.v[0] * x + pContext->field_0x34->field_0x5c.v[0] * y;
+        tv.v[1] = pContext->field_0x34->field_0x44.v[1] * xy + pContext->field_0x34->field_0x50.v[1] * x + pContext->field_0x34->field_0x5c.v[1] * y;
+        tv.v[2] = pContext->field_0x34->field_0x44.v[2] * xy + pContext->field_0x34->field_0x50.v[2] * x + pContext->field_0x34->field_0x5c.v[2] * y;
+        BrVector3Accumulate(&tv, &pContext->field_0x34->field_0x68);
+        tv.v[0] = z * tv.v[0];
+        tv.v[1] = z * tv.v[1];
+        tv.v[2] = z * tv.v[2];
+        BrVector3Accumulate(pPoint, &tv);
+    }
 }
 
 #ifdef REC2_MATCHING
@@ -3318,7 +3352,20 @@ void C2_HOOK_FASTCALL BendPoint(br_vector3* pPoint, const tBend_point_context* p
 
 // ReAttachOrFullyDetachDifficultBits
 
-// BendCar
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
+// STUB: CARMA2_HW 0x00433c70
+// STUB: CARMA2_SW 0x00433ca0
+// STUB: CARMA2_CHEAT 0x00433e50
+void C2_HOOK_FASTCALL BendCar(tCar_spec* pCar, br_angle pAngle_x, br_angle pAngle_y, br_angle pAngle_z, const br_vector3* pPivot, br_scalar pZ, int pArg7) {
+    NOT_IMPLEMENTED();
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 // QuantizeAngle
 
@@ -4828,7 +4875,36 @@ void C2_HOOK_FASTCALL SendAllSHNonCars(tNet_game_player_info* pPlayer) {
     }
 }
 
-// ReceivedSHNonCar
+// FUNCTION: CARMA2_HW 0x0043d810
+// FUNCTION: CARMA2_SW 0x0043d860
+// FUNCTION: CARMA2_CHEAT 0x0043dac0
+void C2_HOOK_FASTCALL ReceivedSHNonCar(tNet_message_chunk* pContents) {
+    tCar_spec* car;
+    tNon_car_spec* non_car;
+    br_vector4 plane;
+
+    car = NetCarFromPlayerID(pContents->sh_non_car.player);
+    if (car == NULL) {
+        return;
+    }
+    if (!car->car_crush_spec->field_0x4b8) {
+        ExpandPlane(&plane, &pContents->sh_non_car.plane);
+        SplitCar(car, (tSplit_info*)&plane, 0); /* FIXME: ExpandPlane writes the plane as a br_vector4 */
+    }
+    non_car = car->car_crush_spec->actor->type_data;
+    if (non_car == NULL) {
+        return;
+    }
+    if (!(pContents->sh_non_car.flags & 0x2) && pContents->sh_non_car.time != (tU32)-1) {
+        memcpy(non_car->collision_info->field_0x294, pContents->sh_non_car.object_hierarchy, GetNetworkDataSize(pContents->sh_non_car.object_hierarchy));
+        non_car->collision_info->message_time = pContents->sh_non_car.time;
+        non_car->collision_info->field_0x261 = eNet_message_chunk_type_sh_non_car;
+        non_car->collision_info->disable_move_rotate = 0;
+    } else {
+        WriteHierarchyNetworkStuff(pContents->sh_non_car.object_hierarchy, non_car->collision_info, 2);
+        non_car->collision_info->disable_move_rotate = 1;
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x0043d900
 // FUNCTION: CARMA2_SW 0x0043d950
@@ -4931,21 +5007,132 @@ void C2_HOOK_FASTCALL EncodeNetShapeData(tU8* pData, tCar_spec* pCar) {
     }
 }
 
-// STUB: CARMA2_HW 0x0043db00
-// STUB: CARMA2_SW 0x0043db50
-// STUB: CARMA2_CHEAT 0x0043ddb0
+// FUNCTION: CARMA2_HW 0x0043db00
+// FUNCTION: CARMA2_SW 0x0043db50
+// FUNCTION: CARMA2_CHEAT 0x0043ddb0
 void C2_HOOK_FASTCALL DecodeNetShapeData(tCar_spec* pCar, tU8* pData) {
-    NOT_IMPLEMENTED();
+    int i;
+    int j;
+    int count;
+    tCar_crush_shape_info* shape_info;
+    tPhysics_shape* shape;
+
+    if (pCar->car_crush_spec->field_0x4b8) {
+        count = *pData++;
+        for (shape = pCar->collision_info->shape; shape != NULL && count > 0; shape = shape->common.next) {
+            if (shape->common.type == kCollisionShapeType_Polyhedron || shape->common.type == kCollisionShapeType_Wireframe_Polyhedron) {
+                shape->polyhedron.polyhedron.count_points = *pData++;
+                for (j = 0; j < shape->polyhedron.polyhedron.count_points; j++) {
+                    ExpandVector3(&shape->polyhedron.polyhedron.points[j], (tCompressed_vector3*)pData, -2.5f, 2.5f);
+                    pData += sizeof(tCompressed_vector3);
+                }
+                count--;
+            }
+        }
+    } else {
+        pData++;
+        for (i = 0; i < pCar->car_crush_spec->count_shapes; i++) {
+            shape_info = &pCar->car_crush_spec->field_0x4[i];
+            for (j = 0; j < shape_info->count_points; j++) {
+                ExpandVector3(&shape_info->field_0x18[j].field_0x18, (tCompressed_vector3*)pData, -2.5f, 2.5f);
+                pData += sizeof(tCompressed_vector3);
+                BrVector3Copy(&shape_info->field_0x18[j].field_0xc, &shape_info->field_0x18[j].field_0x18);
+                BrVector3Copy(&shape_info->field_0x0->polyhedron.points[j], &shape_info->field_0x18[j].field_0xc);
+            }
+            FillInShape((tPhysics_shape*)shape_info->field_0x0);
+        }
+    }
+    UpdateCollisionObject(pCar->collision_info);
+    pCar->collision_info->bb2.min.v[1] = GetCarOverallBoundsMinY(pCar);
+    pCar->car_crush_spec->field_0x26 = pCar->collision_info->field_0x290;
+    pCar->car_crush_spec->field_0x24 = pCar->car_crush_spec->field_0x26;
+    pCar->car_crush_spec->expand_bounding_box = 0;
 }
 
-// STUB: CARMA2_HW 0x0043dce0
-// STUB: CARMA2_SW 0x0043dd30
-// STUB: CARMA2_CHEAT 0x0043df90
+// FUNCTION: CARMA2_HW 0x0043dce0
+// FUNCTION: CARMA2_SW 0x0043dd30
+// FUNCTION: CARMA2_CHEAT 0x0043df90
 void C2_HOOK_FASTCALL CopyBendInMessage(tCar_spec* pCar) {
-    NOT_IMPLEMENTED();
+    tCar_crush_spec* crush;
+    tPhysics_object* object;
+    int positive;
+    int same_z;
+    int same_angle;
+    br_angle angle_x;
+    br_angle angle_y;
+    br_angle angle_z;
+    br_scalar z;
+    br_vector3 pos;
+
+    crush = pCar->car_crush_spec;
+    if (crush->field_0x144) {
+        object = pCar->collision_info;
+        if (((object->field_0x481 & 0x1) && crush->field_0x154.field_0x20 == crush->bend_z_min)
+                || (!(object->field_0x481 & 0x1) && crush->field_0x154.field_0x20 == crush->bend_z_max)) {
+            same_z = 1;
+        } else {
+            same_z = 0;
+        }
+        if (((object->field_0x481 & 0x2) && crush->field_0x154.field_0x3c[0] == object->field_0x482)
+                || ((object->field_0x481 & 0x4) && crush->field_0x154.field_0x3c[1] == object->field_0x482)
+                || ((object->field_0x481 & 0x8) && crush->field_0x154.field_0x3c[2] == object->field_0x482)) {
+            same_angle = 1;
+        } else {
+            same_angle = 0;
+        }
+        if (same_z & same_angle) {
+            return;
+        }
+        CompletelyUnBendCar(pCar);
+    }
+    angle_x = 0;
+    angle_y = 0;
+    angle_z = 0;
+    BrVector3Set(&pos, 0.0f, 0.0f, 0.0f);
+    object = pCar->collision_info;
+    if (object->field_0x481 & 0x1) {
+        pos.v[2] = crush->bend_z_min;
+        positive = 1;
+        z = object->bb1.max.v[2];
+    } else {
+        pos.v[2] = crush->bend_z_max;
+        positive = 0;
+        z = object->bb1.min.v[2];
+    }
+    switch (pCar->collision_info->field_0x481 >> 1) {
+    case 1:
+        angle_x = pCar->collision_info->field_0x482;
+        if ((angle_x < 0x7ff8 && positive) || (angle_x > 0x7ff8 && !positive)) {
+            pos.v[1] = object->bb1.min.v[1];
+        } else {
+            pos.v[1] = object->bb1.max.v[1];
+        }
+        break;
+    case 2:
+        angle_y = pCar->collision_info->field_0x482;
+        if ((angle_y > 0x7ff8 && positive) || (angle_y < 0x7ff8 && !positive)) {
+            pos.v[0] = object->bb1.min.v[0];
+        } else {
+            pos.v[0] = object->bb1.max.v[0];
+        }
+        break;
+    case 4:
+        angle_z = pCar->collision_info->field_0x482;
+        pos.v[0] = (object->bb1.min.v[0] + object->bb1.max.v[0]) * 0.5f;
+        pos.v[1] = (object->bb1.min.v[1] + object->bb1.max.v[1]) * 0.5f;
+        break;
+    }
+    BendCar(pCar, angle_x, angle_y, angle_z, &pos, z, 0);
 }
 
-// Vector4Equal
+inline int C2_HOOK_FASTCALL Vector4Equal(const br_vector4* pV1, const br_vector4* pV2) {
+
+    if (pV1->v[0] == pV2->v[0] && pV1->v[1] == pV2->v[1] && pV1->v[2] == pV2->v[2] && pV1->v[3] == pV2->v[3]) {
+        return 1;
+    } else {
+        return 0;
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x0043deb0
 // FUNCTION: CARMA2_SW 0x0043df00
@@ -4965,11 +5152,25 @@ void C2_HOOK_FASTCALL ExpandPlane(br_vector4* pDest, const tCompressed_vector4* 
     pDest->v[3] = DRU16ToScalar(pSrc->v[3], -2.5f, 2.5f);
 }
 
-// STUB: CARMA2_HW 0x0043df10
-// STUB: CARMA2_SW 0x0043df60
-// STUB: CARMA2_CHEAT 0x0043e1c0
+// FUNCTION: CARMA2_HW 0x0043df10
+// FUNCTION: CARMA2_SW 0x0043df60
+// FUNCTION: CARMA2_CHEAT 0x0043e1c0
 void C2_HOOK_FASTCALL CopySplitInMessage(tCar_spec* pCar) {
-    NOT_IMPLEMENTED();
+    tCar_crush_spec* crush;
+    br_vector4 plane;
+
+    crush = pCar->car_crush_spec;
+    if (crush == NULL) {
+        return;
+    }
+    ExpandPlane(&plane, &pCar->collision_info->field_0x484);
+    if (crush->field_0x4b8) {
+        if (Vector4Equal(&crush->field_0x548, &plane)) {
+            return;
+        }
+        WeldCar(pCar);
+    }
+    SplitCar(pCar, (tSplit_info*)&plane, 0); /* FIXME: ExpandPlane writes the plane as a br_vector4 */
 }
 
 // FUNCTION: CARMA2_HW 0x0043dfd0

@@ -4398,6 +4398,25 @@ typedef struct tCar_bit_spec {
     tU32 field_0x10;
 } tCar_bit_spec;
 
+typedef struct {
+    undefined field_0x0[0x20];
+    float field_0x20;
+    br_vector3 field_0x24;
+    br_vector3 field_0x30;
+    undefined field_0x3c[0x44 - 0x3c];
+    br_vector3 field_0x44;
+    br_vector3 field_0x50;
+    br_vector3 field_0x5c;
+    br_vector3 field_0x68;
+    int field_0x74;
+} tBend_point_spec;
+
+typedef struct tBend_point_context {
+    undefined4 field_0x0;
+    br_matrix34 field_0x4;
+    tBend_point_spec* field_0x34;
+} tBend_point_context;
+
 typedef struct tCar_crush_spec {
     int count_shapes;
     tCar_crush_shape_info* field_0x4;
@@ -4422,11 +4441,7 @@ typedef struct tCar_crush_spec {
     float bendability_factor;
     float bend_z_min;
     float bend_z_max;
-    undefined field_0x154[0x174 - 0x154];
-    float field_0x174;
-    undefined field_0x178[0x180 - 0x178];
-    float field_0x180;
-    undefined field_0x184[0x1cc - 0x184];
+    tBend_point_spec field_0x154;
     tCar_crush_vertex_data* field_0x1cc;
     undefined field_0x1d0[28];
     br_vector3 field_0x1ec[6];
@@ -4820,12 +4835,11 @@ typedef struct tPhysics_object {
     tU16 field_0x290;
     tU8 field_0x292;
     undefined field_0x293;
-    tU8 field_0x294[0x2fc - 0x294]; /* FIXME: size taken from the next used offset */
+    tU8 field_0x294[0x2fc - 0x294]; /* FIXME: network data of the last received message (continues into shape_data) */
     tU8 shape_data[0x481 - 0x2fc]; /* FIXME: size taken from the next used offset */
     tU8 field_0x481;
-    tU16 field_0x482;
-    undefined4 field_0x484;
-    undefined4 field_0x488;
+    br_angle field_0x482;
+    tCompressed_vector4 field_0x484;
     float field_0x48c[4];
     undefined4 field_0x49c; /* tU32 last_car_car_collision: */
     undefined field_0x4a0[52];

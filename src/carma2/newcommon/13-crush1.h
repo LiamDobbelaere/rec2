@@ -370,7 +370,7 @@ extern void C2_HOOK_FASTCALL BendPoint(br_vector3* pPoint, const tBend_point_con
 
 // ReAttachOrFullyDetachDifficultBits
 
-// BendCar
+extern void C2_HOOK_FASTCALL BendCar(tCar_spec* pCar, br_angle pAngle_x, br_angle pAngle_y, br_angle pAngle_z, const br_vector3* pPivot, br_scalar pZ, int pArg7);
 
 // QuantizeAngle
 
@@ -538,7 +538,7 @@ extern tCar_spec* C2_HOOK_FASTCALL SHNonCarOwner(tNon_car_spec* pNon_car);
 
 extern void C2_HOOK_FASTCALL SendAllSHNonCars(tNet_game_player_info* pPlayer);
 
-// ReceivedSHNonCar
+extern void C2_HOOK_FASTCALL ReceivedSHNonCar(tNet_message_chunk* pContents);
 
 extern int C2_HOOK_FASTCALL GetNetShapeDataLengthFromShape(tCar_spec* pCar);
 
@@ -550,7 +550,7 @@ extern void C2_HOOK_FASTCALL DecodeNetShapeData(tCar_spec* pCar, tU8* pData);
 
 extern void C2_HOOK_FASTCALL CopyBendInMessage(tCar_spec* pCar);
 
-// Vector4Equal
+extern int C2_HOOK_FASTCALL Vector4Equal(const br_vector4* pV1, const br_vector4* pV2);
 
 extern void C2_HOOK_FASTCALL CompressPlane(tCompressed_vector4* pDest, const br_vector4* pSrc);
 
