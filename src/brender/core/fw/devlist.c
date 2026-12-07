@@ -232,6 +232,7 @@ br_error C2_HOOK_CDECL BrDevFindMany(br_device** devices, br_int_32* ndevices, b
 }
 
 // FUNCTION: CARMA2_HW 0x00528a10
+// FUNCTION: CARMA2_SW 0x00524090
 // FUNCTION: CARMA2_CHEAT 0x0052e600
 br_error C2_HOOK_CDECL BrDevCount(br_int_32* ndevices, const char* pattern) {
     int i;
@@ -239,8 +240,7 @@ br_error C2_HOOK_CDECL BrDevCount(br_int_32* ndevices, const char* pattern) {
 
     AddRequestedDrivers();
 
-    c = 0;
-    for (i = 0; i < fw.ndev_slots; i++) {
+    for (i = 0, c = 0; i < fw.ndev_slots; i++) {
         if (fw.dev_slots[i].dev != NULL) {
             if (BrNamePatternMatch(pattern, fw.dev_slots[i].dev->dispatch->_identifier((br_object*)fw.dev_slots[i].dev))) {
                 c++;
@@ -301,6 +301,7 @@ br_error C2_HOOK_CDECL BrDevContainedFindMany(br_object** objects, br_int_32 max
 }
 
 // FUNCTION: CARMA2_HW 0x00528c80
+// FUNCTION: CARMA2_SW 0x00524300
 // FUNCTION: CARMA2_CHEAT 0x0052e870
 br_error C2_HOOK_CDECL BrDevContainedCount(br_int_32* pcount, br_token type, const char* pattern, br_token_value* tv) {
     int i;
@@ -308,9 +309,9 @@ br_error C2_HOOK_CDECL BrDevContainedCount(br_int_32* pcount, br_token type, con
     br_int_32 total;
     br_error r;
 
+    total = 0;
     AddRequestedDrivers();
 
-    total = 0;
     for (i = 0; i < fw.ndev_slots; i++) {
         if (fw.dev_slots[i].dev != NULL) {
             r = fw.dev_slots[i].dev->dispatch->_count((br_object_container*)fw.dev_slots[i].dev, &n, type, pattern, tv);
