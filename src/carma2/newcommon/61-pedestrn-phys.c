@@ -345,6 +345,19 @@ void C2_HOOK_FASTCALL PedApplyPedDir(tU32 pId, const br_vector3* pDir) {
     }
 }
 
+static inline int C2_HOOK_CDECL GetCurrentPedMoveId(const tPed_character_instance* pCharacter) {
+    const tPed_form* form = pCharacter->personality->form;
+    int move_index = pCharacter->field_0x7;
+
+#ifdef REC2_FIX_BUGS
+    /* A new character has no current move until SetCharacterMove selects one. */
+    if (move_index < 0 || move_index >= form->count_moves) {
+        return -1;
+    }
+#endif
+    return form->moves[move_index].id;
+}
+
 // FUNCTION: CARMA2_HW 0x004d1c60
 // FUNCTION: CARMA2_SW 0x004ce360
 // FUNCTION: CARMA2_CHEAT 0x004d7800
@@ -363,7 +376,7 @@ void C2_HOOK_FASTCALL SetCharacterMoveAR(tPed_character_instance* pCharacter, in
     }
     mat = GetCharacterMatrixPtr(pCharacter);
     BrVector3Copy(&old_pos, (br_vector3*)mat->m[3]);
-    old_move = pCharacter->personality->form->moves[pCharacter->field_0x7].id;
+    old_move = GetCurrentPedMoveId(pCharacter);
     old_frame = pCharacter->field_0x1c;
     old_speed = (float)(tS16)pCharacter->field_0x1e;
     SetCharacterMove(pCharacter, pMove_action, pSpeed, pArg4, pArg5, pTime);
@@ -1210,7 +1223,7 @@ void C2_HOOK_FASTCALL SetPedMove(tPedestrian* pPed, int pMove_action, int pWalk_
     C2_HOOK_BUG_ON(REC2_ASIZE(gPed_move_fsm[0]) != 7);
 
     original_action = pPed->action;
-    original_move_id = pPed->character->personality->form->moves[pPed->character->field_0x7].id;
+    original_move_id = GetCurrentPedMoveId(pPed->character);
     original_field_0x1e = (tS16)pPed->character->field_0x1e;
     original_field_0x1c = pPed->character->field_0x1c;
     character_matrix = GetCharacterMatrixPtr(pPed->character);
@@ -1275,7 +1288,7 @@ void C2_HOOK_FASTCALL SetPedMove(tPedestrian* pPed, int pMove_action, int pWalk_
         (tS16)pMove_action, (float)original_field_0x1e, (float)pWalk_speed_factor, pArg5, pArg4,
         &original_pos, (br_vector3*)character_matrix->m[3], original_action, pPed->action, &pPed->character->field_0x8c);
 #ifdef REC2_CHEAT
-    if (pPed->action == ePed_action_impacting && pPed->character->personality->form->moves[pPed->character->field_0x7].id == 0x29) {
+    if (pPed->action == ePed_action_impacting && GetCurrentPedMoveId(pPed->character) == 0x29) {
         PDFatalError("Earwig alert! (My uncle has some spam.)");
     }
 #endif
