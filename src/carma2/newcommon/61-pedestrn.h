@@ -137,7 +137,7 @@ extern tPed_move* C2_HOOK_FASTCALL ReadMove(const char* pName, tPed_form* pForm,
 
 extern void C2_HOOK_FASTCALL RemapVector(br_vector3* pV, const tPed_remap_bone* pRemap);
 
-// RemapPowerupVector
+extern void C2_HOOK_FASTCALL RemapPowerupVector(br_vector3* pDest, const br_vector3* pSrc, const tPed_remap_bone* pRemap);
 
 extern void C2_HOOK_FASTCALL RemapModelAxis(br_model* pModel, const tPed_remap_bone* pRemap);
 
@@ -265,13 +265,13 @@ extern int C2_HOOK_FASTCALL DismemberCharacter(tPed_character_instance* pCharact
 
 extern float C2_HOOK_FASTCALL GetClearanceFromCharacterInstance(tPed_character_instance* pCharacter, int pMoveNum);
 
-// VectorScaleVector
+extern void C2_HOOK_FASTCALL VectorScaleVector(br_vector3* pV, const br_vector3* pScale);
 
-// ScaleCharacterBone
+extern void C2_HOOK_FASTCALL ScaleCharacterBone(tPed_personality* pPersonality, int pBone_index, br_vector3* pScale, int pArg4);
 
-// ScaleCollisionObject
+extern void C2_HOOK_FASTCALL ScaleCollisionObject(tPhysics_object* pObject, br_bounds3* pBounds, const br_vector3* pScale);
 
-// ScaleFormBone
+extern void C2_HOOK_FASTCALL ScaleFormBone(tPed_form* pForm, int pBone_index, br_vector3* pScale, int pArg4);
 
 extern void C2_HOOK_FASTCALL ScaleBone(int pBone_index, br_vector3* pScale, int pArg3);
 
