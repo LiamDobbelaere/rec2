@@ -90,16 +90,16 @@ void C2_HOOK_CDECL BrMatrix4Identity(br_matrix4* mat) {
 void C2_HOOK_CDECL BrMatrix4Scale(br_matrix4* mat, br_scalar sx, br_scalar sy, br_scalar sz) {
 
     M(0, 0) = sx;
-    M(1, 1) = sy;
-    M(2, 2) = sz;
     M(0, 1) = BR_SCALAR(0.f);
     M(0, 2) = BR_SCALAR(0.f);
     M(0, 3) = BR_SCALAR(0.f);
     M(1, 0) = BR_SCALAR(0.f);
+    M(1, 1) = sy;
     M(1, 2) = BR_SCALAR(0.f);
     M(1, 3) = BR_SCALAR(0.f);
     M(2, 0) = BR_SCALAR(0.f);
     M(2, 1) = BR_SCALAR(0.f);
+    M(2, 2) = sz;
     M(2, 3) = BR_SCALAR(0.f);
     M(3, 0) = BR_SCALAR(0.f);
     M(3, 1) = BR_SCALAR(0.f);
@@ -114,15 +114,15 @@ br_scalar C2_HOOK_CDECL BrMatrix4Inverse(br_matrix4* A, const br_matrix4* B) {
     int i;
     int j;
     br_scalar det;
-    br_scalar idet;
+    double idet;
 
     BrMatrix4Adjoint(A, B);
     det = BrMatrix4Determinant(B);
 
-    if (fabs(det) < BR_SCALAR_EPSILON * 2)
+    if ((br_scalar)fabs(det) < BR_SCALAR_EPSILON * 2)
         return 0;
 
-    idet = 1.0f / det;
+    idet = 1.0 / det;
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 4; j++) {
             A(i, j) = A(i, j) * idet;
@@ -133,7 +133,8 @@ br_scalar C2_HOOK_CDECL BrMatrix4Inverse(br_matrix4* A, const br_matrix4* B) {
 }
 
 // FUNCTION: CARMA2_HW 0x005367b0
-// FUNCTION: CARMA2_SW 0x00531790
+// FUNCTION: CARMA2_SW 0x00531e50
+// FUNCTION: CARMA2_CHEAT 0x0053c3a0
 br_scalar C2_HOOK_STDCALL Determinant3(br_scalar a1, br_scalar a2, br_scalar a3, br_scalar b1, br_scalar b2, br_scalar b3, br_scalar c1, br_scalar c2, br_scalar c3) {
 
     return BR_MAC3(a1, BR_MAC2(b2, c3, -b3, c2),
@@ -142,7 +143,8 @@ br_scalar C2_HOOK_STDCALL Determinant3(br_scalar a1, br_scalar a2, br_scalar a3,
 }
 
 // FUNCTION: CARMA2_HW 0x005360f0
-// FUNCTION: CARMA2_SW 0x00531960
+// FUNCTION: CARMA2_SW 0x00531790
+// FUNCTION: CARMA2_CHEAT 0x0053bce0
 br_scalar C2_HOOK_CDECL BrMatrix4Determinant(const br_matrix4* mat) {
     br_scalar a1;
     br_scalar a2;
@@ -188,7 +190,8 @@ br_scalar C2_HOOK_CDECL BrMatrix4Determinant(const br_matrix4* mat) {
 }
 
 // FUNCTION: CARMA2_HW 0x005362c0
-// FUNCTION: CARMA2_SW 0x00531e50
+// FUNCTION: CARMA2_SW 0x00531960
+// FUNCTION: CARMA2_CHEAT 0x0053beb0
 void C2_HOOK_CDECL BrMatrix4Adjoint(br_matrix4* A, const br_matrix4* B) {
     br_scalar a1;
     br_scalar a2;
