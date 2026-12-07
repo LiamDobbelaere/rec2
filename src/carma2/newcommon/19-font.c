@@ -65,9 +65,13 @@ const char* gFont_names[24] = {
 };
 
 // GLOBAL: CARMA2_HW 0x00764f00
+// GLOBAL: CARMA2_SW 0x0075b460
+// GLOBAL: CARMA2_CHEAT 0x0076c5a0
 br_pixelmap* gPixelmap_buffer[1000];
 
 // GLOBAL: CARMA2_HW 0x007663d0
+// GLOBAL: CARMA2_SW 0x0075c930
+// GLOBAL: CARMA2_CHEAT 0x0076da70
 size_t gPixelmap_buffer_size;
 
 // GLOBAL: CARMA2_HW 0x0076d960
@@ -82,6 +86,7 @@ int gSize_font_texture_pages;
 
 // GLOBAL: CARMA2_HW 0x00765ec0
 // GLOBAL: CARMA2_SW 0x0075c420
+// GLOBAL: CARMA2_CHEAT 0x0076d560
 tPolyFontBorderColours gPoly_font_border_colours[27];
 
 // GLOBAL: CARMA2_HW 0x00686488
@@ -538,19 +543,19 @@ void C2_HOOK_FASTCALL CreatePolyFont(int pFont, const char* pName, float pFactor
     gPoly_fonts[kPolyfont_ingame_big_timer].glyphs[58].glyph_width = 11; /* FIXME: What is gyph 58? */
 }
 
-br_model* C2_HOOK_FASTCALL CreateFontCharacterModel(int pIndex, int pAscii, int pWidth, int pHeight, const char* pName) {
+inline br_model* C2_HOOK_FASTCALL CreateFontCharacterModel(int pIndex, int pAscii, int pWidth, int pHeight, const char* pName) {
     br_model* model;
 
     model = gPoly_fonts[pIndex].model;
     while (model != NULL) {
-        if (model->bounds.max.v[0] == pWidth && model->bounds.min.v[1] == -pHeight) {
+        if (model->bounds.max.v[0] == (float)pWidth && (float)-pHeight == model->bounds.min.v[1]) {
             return model;
         }
         model = model->user;
     }
     model = BrModelAllocate("String Model", 4, 2);
-    model->user = gPoly_fonts[pIndex].glyphs[pIndex].model;
-    gPoly_fonts[pIndex].glyphs[pIndex].model = model;
+    model->user = gPoly_fonts[pIndex].model;
+    gPoly_fonts[pIndex].model = model;
     if (model == NULL) {
         FatalError(kFatalError_CouldNotCreateTexturesPages_S, pName);
     }
@@ -575,13 +580,20 @@ br_model* C2_HOOK_FASTCALL CreateFontCharacterModel(int pIndex, int pAscii, int 
 }
 
 // FUNCTION: CARMA2_HW 0x00464a70
+// FUNCTION: CARMA2_SW 0x004645d0
+// FUNCTION: CARMA2_CHEAT 0x00464ee0
 br_pixelmap* C2_HOOK_FASTCALL GetThisFuckingPixelmap(const char* path, const char* glyph_name, int loadFromDisk) {
     tPath_name pathBuffer;
     FILE* f;
     char* str;
     size_t i;
 
+#ifdef REC2_HW
     PathCat(pathBuffer, path, "PIXIES.P16");
+#endif
+#ifdef REC2_SW
+    PathCat(pathBuffer, path, "PIXIES.P08");
+#endif
     f = PFfopen(pathBuffer, "rb");
     if (f != NULL) {
         PFfclose(f);
@@ -733,7 +745,6 @@ void C2_HOOK_FASTCALL LoadPolyFont(const char* pName, int pSize, int pIndex) {
     FILE* f;
     br_pixelmap *blank_map;
     int count_characters;
-    tPolyFontGlyph* glyph;
     int ascii;
     br_pixelmap* map;
 
@@ -767,13 +778,11 @@ void C2_HOOK_FASTCALL LoadPolyFont(const char* pName, int pSize, int pIndex) {
     gPoly_fonts[pIndex].available = 1;
     C2_HOOK_BUG_ON(REC2_ASIZE(gPoly_fonts[pIndex].glyphs) != 256);
     for (i = 0; i < REC2_ASIZE(gPoly_fonts[pIndex].glyphs); i++) {
-        glyph = &gPoly_fonts[pIndex].glyphs[i];
-
-        glyph->model = NULL;
-        glyph->material = NULL;
-        glyph->used = 0;
-        glyph->index = 0;
-        glyph->glyph_width = pSize;
+        gPoly_fonts[pIndex].glyphs[i].model = NULL;
+        gPoly_fonts[pIndex].glyphs[i].material = NULL;
+        gPoly_fonts[pIndex].glyphs[i].used = 0;
+        gPoly_fonts[pIndex].glyphs[i].index = 0;
+        gPoly_fonts[pIndex].glyphs[i].glyph_width = pSize;
     }
     PFfclose(f);
     strcpy(s, the_path);
@@ -799,7 +808,7 @@ void C2_HOOK_FASTCALL LoadPolyFont(const char* pName, int pSize, int pIndex) {
                 BrMapAdd(gTexture_maps[gSize_font_texture_pages]);
             }
             if (map->type != gTexture_maps[gSize_font_texture_pages]->type) {
-                printf("FONT:%s  CHAR:%c (%i)\n", pName, ascii, ascii);
+                printf("FONT:%s  CHAR:%c (%i)\n", pName, gPoly_fonts[pIndex].asciiOffset + i, gPoly_fonts[pIndex].asciiOffset + i);
                 fflush(stdout);
                 BrFailure("BLOODY FONTS :(");
             } else {
@@ -841,14 +850,14 @@ void C2_HOOK_FASTCALL LoadPolyFont(const char* pName, int pSize, int pIndex) {
 }
 
 // FUNCTION: CARMA2_HW 0x00464b80
+// FUNCTION: CARMA2_SW 0x004646e0
 // FUNCTION: CARMA2_CHEAT 0x00464ff0
 br_model* C2_HOOK_FASTCALL CreateCharacterModel(int width, int height, int texture_id_x, int texture_id_y, const char* pageName) {
     br_model* pModel;
     br_scalar f_width;
+    br_scalar f_height;
     br_scalar f_map_x1;
     br_scalar f_map_y1;
-    br_scalar f_map_x2;
-    br_scalar f_map_y2;
 
     pModel = BrModelAllocate("String Model", 4, 2);
     if (pModel == NULL) {
@@ -865,14 +874,14 @@ br_model* C2_HOOK_FASTCALL CreateCharacterModel(int width, int height, int textu
     BrVector3Set(&pModel->vertices[1].p, f_width, 0.0f, -1.2f);
     BrVector3Set(&pModel->vertices[2].p, 0.0f, (float)-height, -1.2f);
     BrVector3Set(&pModel->vertices[3].p, f_width, (float)-height, -1.2f);
+    f_width = f_width / 64.0f;
+    f_height = (br_scalar)height / 64.0f;
     f_map_x1 = (br_scalar)texture_id_x / 64.0f;
     f_map_y1 = (br_scalar)texture_id_y / 64.0f;
-    f_map_x2 = f_map_x1 + f_width / 64.0f;
-    f_map_y2 = f_map_y1 + (br_scalar)height / 64.0f;
     BrVector2Set(&pModel->vertices[0].map, f_map_x1, f_map_y1);
-    BrVector2Set(&pModel->vertices[1].map, f_map_x2, f_map_y1);
-    BrVector2Set(&pModel->vertices[2].map, f_map_x1, f_map_y2);
-    BrVector2Set(&pModel->vertices[3].map, f_map_x2, f_map_y2);
+    BrVector2Set(&pModel->vertices[1].map, f_map_x1 + f_width, f_map_y1);
+    BrVector2Set(&pModel->vertices[2].map, f_map_x1, f_map_y1 + f_height);
+    BrVector2Set(&pModel->vertices[3].map, f_map_x1 + f_width, f_map_y1 + f_height);
     pModel->flags |= BR_MODF_UPDATEABLE;
     BrModelAdd(pModel);
     return pModel;
@@ -894,6 +903,7 @@ br_material* C2_HOOK_FASTCALL CreatePolyMaterial(int pTexture_id) {
 
 // FUNCTION: CARMA2_HW 0x00464d40
 // FUNCTION: CARMA2_SW 0x004648a0
+// FUNCTION: CARMA2_CHEAT 0x004651b0
 void C2_HOOK_FASTCALL ColourVertices(br_model* pModel, int pFont_index) {
 
     if (pModel == NULL) {
