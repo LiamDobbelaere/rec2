@@ -528,19 +528,18 @@ br_error C2_HOOK_CDECL _M_br_device_pixelmap_gen_text(br_device_pixelmap* self, 
         return 0;
     }
 
-    p.x = point->x;
-    p.y = point->y;
+    p = *point;
 
     r.x = 0;
     r.y = 0;
     r.h = font->glyph_y;
 
     if (font->flags & BR_FONTF_VARIABLE_WIDTH) {
-        for (;*text != '\0'; text++) {
-            r.w = font->width[*(br_uint_8*)text];
+        for (; *text != '\0'; text++) {
+            r.w = font->width[(br_int_8)*text];
             s_stride = (r.w + 7) / 8;
             if (x + r.w > 0) {
-                self->dispatch->_copyBits(self, &p, &font->glyphs[font->encoding[*(br_uint_8*)text]], s_stride, &r, colour);
+                self->dispatch->_copyBits(self, &p, &font->glyphs[font->encoding[(br_int_8)*text]], s_stride, &r, colour);
             }
             x += r.w + 1;
             p.x += r.w + 1;
@@ -553,10 +552,10 @@ br_error C2_HOOK_CDECL _M_br_device_pixelmap_gen_text(br_device_pixelmap* self, 
         s_stride = (r.w + 7) / 8;
         for (; *text != '\0'; text++) {
             if (x + r.w > 0) {
-                self->dispatch->_copyBits(self, &p, &font->glyphs[font->encoding[*(br_uint_8*)text]], s_stride, &r, colour);
+                self->dispatch->_copyBits(self, &p, &font->glyphs[font->encoding[(br_int_8)*text]], s_stride, &r, colour);
             }
             x += r.w + 1;
-            p.x += r.w  + 1;
+            p.x += r.w + 1;
             if (x > self->pm_width) {
                 break;
             }
@@ -576,18 +575,17 @@ br_error C2_HOOK_CDECL _M_br_device_pixelmap_gen_textBounds(br_device_pixelmap* 
     rect->y = 0;
     rect->w = 0;
     rect->h = font->glyph_y;
-    if (text == NULL) {
-        return 0;
+
+    if (text != NULL) {
+        if (font->flags & BR_FONTF_VARIABLE_WIDTH) {
+            for (i = 0, j = BrStrLen(text); i < j; i++, text++) {
+                rect->w += font->width[(br_int_8)*text] + 1;
+            }
+            rect->w -= 1;
+        } else {
+            rect->w = (font->glyph_x + 1) * BrStrLen(text) - 1;
+        }
     }
-    if (!(font->flags & BR_FONTF_VARIABLE_WIDTH)) {
-        rect->w = BrStrLen(text) * (font->glyph_x + 1) - 1;
-        return 0;
-    }
-    j = BrStrLen(text);
-    for (i = 0; i < j; i++) {
-        rect->w += font->width[(br_uint_8)text[i]] + 1;
-    }
-    rect->w -= 1;
     return 0;
 }
 
