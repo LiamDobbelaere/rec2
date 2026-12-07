@@ -232,7 +232,30 @@ int C2_HOOK_FASTCALL ActorPick2D(br_actor* pActor, br_model* pModel, br_material
     return r;
 }
 
-// DRScenePick2DXY
+// FUNCTION: CARMA2_HW 0x004e36f0
+// FUNCTION: CARMA2_SW 0x004dfa80
+// FUNCTION: CARMA2_CHEAT 0x004e9270
+int C2_HOOK_FASTCALL DRScenePick2DXY(br_actor* pWorld, br_actor* pCamera, br_pixelmap* pViewport, int pPick_x, int pPick_y, dr_pick2d_cbfn* pCallback, void* pArg) {
+    br_matrix34 camera_tfm;
+    br_scalar scale;
+    br_scalar cos_angle;
+    br_scalar sin_angle;
+    br_camera* camera_data;
+    br_angle view_over_2;
+
+    camera_data = pCamera->type_data;
+    DRActorToRoot(pCamera, pWorld, &camera_tfm);
+    BrMatrix34Inverse(&gPick_model_to_view__raycast, &camera_tfm);
+    view_over_2 = camera_data->field_of_view / 2;
+    cos_angle = BR_COS(view_over_2);
+    sin_angle = BR_SIN(view_over_2);
+    scale = cos_angle / sin_angle;
+    BrMatrix34PostScale(&gPick_model_to_view__raycast, scale / camera_data->aspect, scale, 1.0f);
+    BrMatrix34PostShearZ(&gPick_model_to_view__raycast,
+        (float)(2 * pPick_x) / (float)pViewport->width,
+        (float)(-2 * pPick_y) / (float)pViewport->height);
+    return ActorPick2D(pWorld, NULL, gBlack_material, pCallback, pArg);
+}
 
 inline int C2_HOOK_FASTCALL DRScenePick2D(br_actor* world, br_actor* camera, dr_pick2d_cbfn* callback, void* arg) {
     br_matrix34 camera_tfm;
