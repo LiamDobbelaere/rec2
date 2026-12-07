@@ -45,6 +45,7 @@ br_framework_state fw;
 
 // GLOBAL: CARMA2_HW 0x00665518
 // GLOBAL: CARMA2_SW 0x0065fcb0
+// GLOBAL: CARMA2_CHEAT 0x0066cdd0
 br_resource_class fw_resourceClasses[25] = {
     { 0u, "REGISTRY", BR_MEMORY_REGISTRY, NULL, 0u },
     { 0u, "ANCHOR", BR_MEMORY_ANCHOR, NULL, 0u },
