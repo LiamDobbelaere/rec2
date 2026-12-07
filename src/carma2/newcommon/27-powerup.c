@@ -82,6 +82,21 @@ undefined4 gDAT_006a0958;
 // GLOBAL: CARMA2_CHEAT 0x006a85e0
 tU32 gNext_pissed_sound_time; /* FIXME: name is a guess */
 
+// GLOBAL: CARMA2_HW 0x006a0a64
+// GLOBAL: CARMA2_SW 0x0069aabc
+// GLOBAL: CARMA2_CHEAT 0x006a85dc
+tPowerup_respawn_spec* gPowerup_respawn_specs;
+
+// GLOBAL: CARMA2_HW 0x006a0aec
+// GLOBAL: CARMA2_SW 0x0069ab44
+// GLOBAL: CARMA2_CHEAT 0x006a8664
+tU32 gNext_goody_time;
+
+// GLOBAL: CARMA2_HW 0x006a0958
+// GLOBAL: CARMA2_SW 0x0069a9b0
+// GLOBAL: CARMA2_CHEAT 0x006a84d0
+undefined4 gDAT_006a0958;
+
 // GLOBAL: CARMA2_HW 0x006a0960
 // GLOBAL: CARMA2_SW 0x0069a9b8
 // GLOBAL: CARMA2_CHEAT 0x006a84d8
@@ -868,6 +883,30 @@ void C2_HOOK_FASTCALL ResetPowerups(void) {
     int i;
     tPowerup* powerup;
 
+    gRace_powerup_respawn_bools = gPowerup_respawn_specs[gNet_mode != eNet_mode_none].bools;
+    powerup = gPowerup_array;
+    for (i = 0; i < gNumber_of_powerups; i++, powerup++) {
+        powerup->got_time = 0;
+        powerup->current_value = -1;
+    }
+    for (i = 0; i < (int)REC2_ASIZE(gRespawn_powerups); i++) {
+        gRespawn_powerups[i].actor = NULL;
+    }
+    for (i = 0; i < (int)REC2_ASIZE(gPickedup_powerups); i++) {
+        if (gPickedup_powerups[i].icon_actor != NULL) {
+            gPickedup_powerups[i].icon_actor->render_style = BR_RSTYLE_NONE;
+        }
+    }
+    EmptyInventory();
+    gNumber_of_icons = 0;
+    gDAT_006a0958 = 0;
+    gInventory_cycling = 0;
+    gInventory_timeout = 0;
+    gCount_cloaked_cars = 0;
+    ResetRepulseEffects();
+    gNext_goody_time = 0;
+}
+
     gRace_powerup_respawn_bools = gPowerup_respawn_specs[gNet_mode == eNet_mode_none ? 0 : 1].bools;
     powerup = gPowerup_array;
     for (i = 0; i < gNumber_of_powerups; i++, powerup++) {
@@ -941,7 +980,18 @@ void C2_HOOK_FASTCALL NewRepulseRay(tU32 pTime, tCar_spec* pCar, tCar_spec* pVic
     gRepulse_links[link_index].field_0x24 = pVictim_car;
 }
 
-// RemoveRepulsiveReferences
+// FUNCTION: CARMA2_HW 0x004da910
+// FUNCTION: CARMA2_SW 0x004d6de0
+// FUNCTION: CARMA2_CHEAT 0x004e04d0
+void C2_HOOK_FASTCALL RemoveRepulsiveReferences(tCar_spec* pCar) {
+    int i;
+
+    for (i = 0; i < (int)REC2_ASIZE(gRepulse_links); i++) {
+        if (gRepulse_links[i].time != 0 && (gRepulse_links[i].car == pCar || gRepulse_links[i].field_0x24 == pCar)) {
+            RemoveRepulseEffect(i);
+        }
+    }
+}
 
 #ifdef REC2_MATCHING
 #pragma auto_inline(off)
