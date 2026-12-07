@@ -497,6 +497,7 @@ tS3_error_codes C2_HOOK_FASTCALL DRS3LoadSound(tS3_sound_id pThe_sound) {
 
 // FUNCTION: CARMA2_HW 0x004558a0
 // FUNCTION: CARMA2_SW 0x00455630
+// FUNCTION: CARMA2_CHEAT 0x00455de0
 void C2_HOOK_FASTCALL DRS3Service(void) {
 
     if (gSound_enabled) {
@@ -1004,6 +1005,7 @@ void C2_HOOK_FASTCALL StartMusicTrack(int pMusic_track) {
 }
 
 // FUNCTION: CARMA2_HW 0x004568c0
+// FUNCTION: CARMA2_SW 0x00456650
 void C2_HOOK_FASTCALL StartMusic(void) {
 
     if (!gINT_00595c44 || gProgram_state.music_volume >= 128) {
