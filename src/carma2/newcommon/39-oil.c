@@ -430,6 +430,7 @@ void C2_HOOK_FASTCALL GetOilSpillDetails(int pIndex, br_actor** pActor, br_scala
 // FUNCTION: CARMA2_HW 0x004a77d0
 // FUNCTION: CARMA2_SW 0x004a3940
 // FUNCTION: CARMA2_CHEAT 0x004a8ae0
+// STUB: CARMA2_CHEAT 0x004a8ae0
 int C2_HOOK_FASTCALL PointInSpill(const br_vector3* pPoint, int pIndex) {
     br_scalar x;
     br_scalar size;
@@ -452,6 +453,7 @@ int C2_HOOK_FASTCALL PointInSpill(const br_vector3* pPoint, int pIndex) {
 
 // FUNCTION: CARMA2_HW 0x004a7530
 // FUNCTION: CARMA2_SW 0x004a36a0
+// FUNCTION: CARMA2_CHEAT 0x004a8840
 void C2_HOOK_FASTCALL GetOilFrictionFactors(tCar_spec* pCar, br_scalar* pFl_factor, br_scalar* pFr_factor, br_scalar* pRl_factor, br_scalar* pRr_factor) {
     int i;
     br_vector3 wheel_world;
