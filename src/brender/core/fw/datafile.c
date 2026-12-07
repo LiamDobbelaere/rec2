@@ -769,18 +769,21 @@ br_uint_32 C2_HOOK_STDCALL StructWriteTextSub(br_datafile* df, br_file_struct* s
     void* mp;
     br_file_struct_member* sm;
 
-    for (m = 0; m < str->nmembers; m++) {
-        sm = &str->members[m];
-        mp = ((unsigned char*)base) + sm->offset;
-        w = 0;
-        add_comment = 1;
+    for (m = 0, sm = str->members; m < str->nmembers; m++, sm++) {
+        mp = (char*)base + sm->offset;
 
         for (i = 0; i < indent; i++) {
             BrFilePutChar(' ', df->h);
         }
 
-        // Modified from "%-10s", to ensure space after long type names
+#ifdef BRENDER_FIX_BUGS
+        /* Leave a space after type names of 10 characters or more */
         BrFilePrintf(df->h, "%-9s ", member_type_names[sm->type]);
+#else
+        BrFilePrintf(df->h, "%-10s", member_type_names[sm->type]);
+#endif
+
+        add_comment = 1;
 
         switch (scalarTypeConvert(df, sm->type)) {
         case DF_TYPE_BR_INT_8:
@@ -825,13 +828,11 @@ br_uint_32 C2_HOOK_STDCALL StructWriteTextSub(br_datafile* df, br_file_struct* s
             w = BrFilePrintf(df->h, "%s", EnumToString(sm->extra, *(br_uint_32*)mp));
             break;
         case DF_TYPE_STRUCT:
-            add_comment = 0;
             w = BrFilePrintf(df->h, "%s", ((br_file_struct*)sm->extra)->name);
+            add_comment = 0;
             if (sm->name != NULL) {
-                if (w < 40) {
-                    for (i = 40 - w; i != 0; i--) {
-                        BrFilePutChar(' ', df->h);
-                    }
+                for (i = w; i < 40; i++) {
+                    BrFilePutChar(' ', df->h);
                 }
                 BrFilePrintf(df->h, " # %s", sm->name);
             }
@@ -839,10 +840,10 @@ br_uint_32 C2_HOOK_STDCALL StructWriteTextSub(br_datafile* df, br_file_struct* s
             StructWriteTextSub(df, sm->extra, mp, indent + 2);
             break;
         case DF_TYPE_ASCIZ:
-            if (*(char**)mp == NULL) {
-                w = BrFilePrintf(df->h, "NULL");
-            } else {
+            if (*(char**)mp != NULL) {
                 w = BrFilePrintf(df->h, "\"%s\"", *(char**)mp);
+            } else {
+                w = BrFilePrintf(df->h, "NULL");
             }
             break;
         case DF_TYPE_BR_COLOUR:
@@ -873,11 +874,9 @@ br_uint_32 C2_HOOK_STDCALL StructWriteTextSub(br_datafile* df, br_file_struct* s
             w = BrFilePrintf(df->h, "%g,%g,%g,%g", ((float*)mp)[0], ((float*)mp)[1], ((float*)mp)[2], ((float*)mp)[3]);
             break;
         }
-        if ((add_comment != 0) && (sm->name != NULL)) {
-            if (w < 40) {
-                for (i = 40 - w; i != 0; i--) {
-                    BrFilePutChar(' ', df->h);
-                }
+        if (add_comment && sm->name != NULL) {
+            for (i = w; i < 40; i++) {
+                BrFilePutChar(' ', df->h);
             }
             BrFilePrintf(df->h, " # %s\n", sm->name);
         }
