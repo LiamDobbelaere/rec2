@@ -808,7 +808,20 @@ tPed_form* C2_HOOK_FASTCALL FindOrOpenForm(const char* pName) {
 
 // MakeRotationMatrix
 
-// SetBoner
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
+// STUB: CARMA2_HW 0x00407e70
+// STUB: CARMA2_SW 0x00407e60
+// STUB: CARMA2_CHEAT 0x00407e60
+void C2_HOOK_FASTCALL SetBoner(tPed_character_instance* pPed, br_matrix34* pMat, br_matrix34* pParent_mat, br_matrix34* pArg4, tU8 pAngle_x, tU8 pAngle_y, tU8 pAngle_z, br_vector3* pArg8, br_vector3* pArg9) {
+    NOT_IMPLEMENTED();
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 // CalcBoundsRadius
 
@@ -994,11 +1007,79 @@ br_actor* C2_HOOK_FASTCALL GetCharacterActorPtr(const tPed_character_instance* p
 // #pragma auto_inline(off)
 #endif
 
-// STUB: CARMA2_HW 0x00407b30
-// STUB: CARMA2_SW 0x00407b20
-// STUB: CARMA2_CHEAT 0x00407b20
+// FUNCTION: CARMA2_HW 0x00407b30
+// FUNCTION: CARMA2_SW 0x00407b20
+// FUNCTION: CARMA2_CHEAT 0x00407b20
 void C2_HOOK_FASTCALL SetCharacterBonePositions(tPed_character_instance* pPed, int pArg2, int pArg3) {
-    NOT_IMPLEMENTED();
+    tPed_personality* personality;
+    tPed_form* form;
+    tPed_form_actor_set* actor_set;
+    tPed_move_frame* frame;
+    int i;
+    int parent_index;
+    br_matrix34* mat;
+    br_matrix34* parent_mat;
+    br_vector3 original_pos;
+    br_vector3 move;
+    br_vector3 delta;
+
+    if (pPed->field_0x7 < 0) {
+        return;
+    }
+    if ((pPed->field_0x14 & 0x4) && (pPed->field_0x14 & 0x2) && pPed->field_0xe8 == NULL) {
+        return;
+    }
+    pPed->field_0x9 &= ~0x1;
+    if (pPed->field_0xbc != NULL) {
+        MorphCharacterBonePositions(pPed, 0);
+        return;
+    }
+    personality = pPed->personality;
+    form = personality->form;
+    if (pPed->field_0x4 >= 0) {
+        actor_set = &form->actor_sets[pPed->field_0x4];
+    } else {
+        actor_set = NULL;
+    }
+    frame = &form->moves[pPed->field_0x7].move->frames[pPed->field_0x1c];
+    for (i = 0; i < form->count_bones; i++) {
+        parent_index = form->bones[i].indices[0];
+        if (parent_index >= 0) {
+            if (!(gPow2_array[i] & pPed->field_0xc) && !(gPow2_array[parent_index] & pPed->field_0xc)
+                && pArg2 != 1 && pArg2 != 2 && actor_set != NULL) {
+                if (pPed->field_0xe8 != NULL) {
+                    parent_mat = &pPed->field_0xe8[parent_index];
+                } else {
+                    parent_mat = &actor_set->actors[parent_index]->t.t.mat;
+                }
+                if (pPed->field_0xe8 != NULL) {
+                    mat = &pPed->field_0xe8[i];
+                } else {
+                    mat = &actor_set->actors[i]->t.t.mat;
+                }
+                SetBoner(pPed, mat, parent_mat, &pPed->field_0x8c,
+                    frame->axis[i].euler1, frame->axis[i].euler2, frame->axis[i].euler3,
+                    &personality->bones[i].field_0x20, &personality->bones[i].field_0x2c);
+            }
+        } else if (pArg2 != 3 && !(pPed->field_0x14 & 0x4)) {
+            mat = GetCharacterMatrixPtr(pPed);
+            BrVector3Copy(&original_pos, (br_vector3*)mat->m[3]);
+            if (pArg2 != 2) {
+                BrMatrix34Mul(mat, &frame->mat, &pPed->field_0x8c);
+            }
+            if (pArg3 != 0 && !gPed_overall_movement_disabled) {
+                BrVector3Scale(&move, (br_vector3*)frame->mat.m[3], personality->moves[pPed->field_0x7].scale_factor);
+                BrMatrix34ApplyV(&delta, &move, &pPed->field_0x5c);
+                if (gAction_replay_mode && ARGetReplayRate() < 0.0f) {
+                    BrVector3Sub((br_vector3*)mat->m[3], &original_pos, &delta);
+                } else {
+                    BrVector3Add((br_vector3*)mat->m[3], &delta, &original_pos);
+                }
+            } else {
+                BrVector3Copy((br_vector3*)mat->m[3], &original_pos);
+            }
+        }
+    }
 }
 
 #ifdef REC2_MATCHING
@@ -1458,11 +1539,154 @@ void C2_HOOK_FASTCALL StopCharacterMorphing(tPed_character_instance* pCharacter)
     }
 }
 
-// MorphCharacterBonePositions
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
 
-// StopCharacterMove
+// STUB: CARMA2_HW 0x004097b0
+// STUB: CARMA2_SW 0x004097b0
+// STUB: CARMA2_CHEAT 0x00409820
+int C2_HOOK_FASTCALL MorphCharacterBonePositions(tPed_character_instance* pPed, tU32 pArg2) {
+    NOT_IMPLEMENTED();
+}
 
-// MungeCharacterAnimation
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
+
+// FUNCTION: CARMA2_HW 0x00409c20
+// FUNCTION: CARMA2_SW 0x00409c20
+// FUNCTION: CARMA2_CHEAT 0x00409c90
+inline int C2_HOOK_FASTCALL StopCharacterMove(tPed_character_instance* pCharacter, tU32 pTime) {
+    int result;
+
+    result = 0;
+    pCharacter->field_0x1c = pCharacter->personality->form->moves[pCharacter->field_0x7].move->count_frames - 1;
+    if (pCharacter->field_0x9 & 0x2) {
+        pCharacter->field_0x9 &= ~0x2;
+        result = gPed_vtable->move_completed(pCharacter);
+    }
+    if (pCharacter->field_0x8 >= 0) {
+        SetCharacterMove(pCharacter, pCharacter->field_0x8, (float)pCharacter->field_0x20, 0, (pCharacter->field_0x9 & 0x4) >> 2, pTime);
+        return 1;
+    } else {
+        pCharacter->field_0x1c = 0;
+        return result;
+    }
+}
+
+// FUNCTION: CARMA2_HW 0x00409ca0
+// FUNCTION: CARMA2_SW 0x00409ca0
+// FUNCTION: CARMA2_CHEAT 0x00409d10
+void C2_HOOK_FASTCALL MungeCharacterAnimation(tPed_character_instance* pCharacter, tU32 pTime, int pArg3) {
+    br_matrix34* mat;
+    tPed_move* move;
+    int i;
+    double t;
+    br_vector3 old_pos;
+    int frames;
+    float f;
+
+    frames = 0;
+    if (0 > pCharacter->field_0x7) {
+        return;
+    }
+    if ((pCharacter->field_0x14 & 0x4) && (pCharacter->field_0x14 & 0x2) && pCharacter->field_0xe8 == NULL) {
+        return;
+    }
+    if (pCharacter->field_0xbc != NULL) {
+        if (MorphCharacterBonePositions(pCharacter, pTime - pCharacter->field_0x24)) {
+            pCharacter->field_0x24 = pTime;
+            return;
+        }
+        pCharacter->field_0x24 = pTime - pCharacter->field_0x1e;
+    }
+    move = pCharacter->personality->form->moves[pCharacter->field_0x7].move;
+    mat = GetCharacterMatrixPtr(pCharacter);
+    old_pos = *(br_vector3*)mat->m[3];
+    if (pCharacter->field_0x1e != 0) {
+        if (!pCharacter->field_0x24) {
+            SetCharacterBonePositions(pCharacter, 0, 0);
+        } else {
+            f = (float)(int)(pTime - pCharacter->field_0x24) / pCharacter->field_0x1e;
+            if (f > 10.0f) {
+                f = 10.0f;
+            } else if (f < -10.0f) {
+                f = -10.0f;
+            }
+            t = pCharacter->field_0x1c + (f + pCharacter->field_0x18);
+#if defined(_MSC_VER) && _MSC_VER >= 1400
+#pragma warning(push)
+#pragma warning(disable : 4244) // '=' : conversion from 'double ' to 'float '/'int ', possible loss of data
+#endif
+            pCharacter->field_0x18 = t - floor(t);
+            frames = floor(t) - pCharacter->field_0x1c;
+#if defined(_MSC_VER) && _MSC_VER >= 1400
+#pragma warning(pop)
+#endif
+            if (0 < frames) {
+                for (i = 0; i < frames; i++) {
+                    pCharacter->field_0x1c++;
+                    if (pCharacter->personality->form->moves[pCharacter->field_0x7].move->count_frames <= pCharacter->field_0x1c) {
+                        if (gAction_replay_mode) {
+                            if (move->move_flags & 0x1) {
+                                pCharacter->field_0x1c--;
+                                i = frames - 1;
+                            } else {
+                                pCharacter->field_0x1c = 0;
+                            }
+                        } else if (StopCharacterMove(pCharacter, pTime)) {
+                            SetCharacterBonePositions(pCharacter, 0, 0);
+                            break;
+                        }
+                    }
+                    if (i == frames - 1) {
+                        SetCharacterBonePositions(pCharacter, 0, 1);
+                    } else {
+                        SetCharacterBonePositions(pCharacter, 2, 1);
+                    }
+                }
+            } else if (frames < 0) {
+                for (i = frames; i < 0; i++) {
+                    if (i < -1) {
+                        SetCharacterBonePositions(pCharacter, 2, 1);
+                    } else {
+                        SetCharacterBonePositions(pCharacter, 0, 1);
+                    }
+                    pCharacter->field_0x1c--;
+                    if (pCharacter->field_0x1c < 0) {
+                        if (move->move_flags & 0x1) {
+                            pCharacter->field_0x1c++;
+                            SetCharacterBonePositions(pCharacter, 3, 1);
+                            i = 0;
+                        } else {
+                            pCharacter->field_0x1c = pCharacter->personality->form->moves[pCharacter->field_0x7].move->count_frames - 1;
+                        }
+                    }
+                }
+            }
+            if (!frames && ((pCharacter->field_0x14 & 0x4) || gAction_replay_mode)) {
+                SetCharacterBonePositions(pCharacter, 0, 0);
+            }
+        }
+    }
+    pCharacter->field_0x24 = pTime;
+    if (frames != 0) {
+        BrVector3Sub(&pCharacter->field_0xd8, (br_vector3*)mat->m[3], &old_pos);
+#if defined(_MSC_VER) && _MSC_VER >= 1400
+#pragma warning(push)
+#pragma warning(disable : 4244) // '/=' : conversion from 'double ' to 'br_scalar ', possible loss of data
+#endif
+        pCharacter->field_0xd8.v[0] /= pCharacter->field_0x1e * (float)frames * 0.001;
+        pCharacter->field_0xd8.v[1] /= pCharacter->field_0x1e * (float)frames * 0.001;
+        pCharacter->field_0xd8.v[2] /= (float)frames * pCharacter->field_0x1e * 0.001;
+#if defined(_MSC_VER) && _MSC_VER >= 1400
+#pragma warning(pop)
+#endif
+    } else if (!pCharacter->field_0x1e) {
+        BrVector3Set(&pCharacter->field_0xd8, 0.0, 0.0f, 0.0f);
+    }
+}
 
 inline void C2_HOOK_FASTCALL SetOnGroundVector(tPed_character_instance* pCharacter, br_vector3* pPos, br_vector3* pNew_pos) {
     br_scalar y;
