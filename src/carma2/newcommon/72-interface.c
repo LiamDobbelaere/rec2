@@ -6826,9 +6826,11 @@ inline void C2_HOOK_FASTCALL NetSync_Draw(tFrontend_spec* pFrontend) {
 // FUNCTION: CARMA2_CHEAT 0x00473940
 int C2_HOOK_FASTCALL NetSync_Start(tFrontend_spec* pFrontend) {
 
+#ifndef REC2_CHEAT
     if (gNumber_of_net_players <= 1) {
         return 0;
     }
+#endif
     SignalToStartRace();
     gStart_race_sent = 1;
     gNo_races_yet = 0;
