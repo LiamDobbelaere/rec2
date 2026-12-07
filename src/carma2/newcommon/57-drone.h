@@ -13,6 +13,9 @@
 #include "rec2_types.h"
 
 extern br_vector3 gRender_bounds_centre;
+extern int gDrones_unmodified;
+extern undefined4 gDAT_006820d4;
+extern undefined4 gDAT_006844fc;
 extern int gINT_00681fb0;
 extern const char* gDrone_type_names[4];
 extern int gFrame;
@@ -34,6 +37,11 @@ extern char gDrone_path_output_file[256];
 extern int gStatic_drone_path_model_max_vertices;
 extern int gStatic_drone_path_model_max_faces;
 extern int gSelected_edit_drone_path;
+extern tDrone_form_within_rendering_distance_cbfn* gDrone_form_within_rendering_distance_functions[4];
+extern tDrone_form_within_processing_distance_cbfn* gDrone_form_within_processing_distance_functions[4];
+extern int gSelected_drone_path_node_index;
+extern int gSelected_drone_path_index;
+extern tU32 gNext_drone_edit_path_munge;
 extern int gCount_drones;
 extern int gCurrent_selected_drone;
 
@@ -43,7 +51,7 @@ extern int gCurrent_selected_drone;
 
 extern void C2_HOOK_CDECL DoNotDprintf_drone(const char* pMessage, ...);
 
-// CrappyLittleVector3DPrintf
+extern void C2_HOOK_FASTCALL CrappyLittleVector3DPrintf(const char* pName, br_vector3* pVector);
 
 // CrappyLittleDrivingStateInfoDprintf
 
@@ -57,13 +65,13 @@ extern void C2_HOOK_FASTCALL ReallyRemoveDroneFromPHIL(tDrone_spec* pDrone);
 
 extern void C2_HOOK_FASTCALL RemoveDroneFromPHIL(tDrone_spec* pDrone);
 
-// InitDroneCollisionObject
+extern void C2_HOOK_FASTCALL InitDroneCollisionObject(tDrone_spec* pDrone);
 
 extern int C2_HOOK_FASTCALL ReallyAddDroneToPHIL(tDrone_spec* pDrone);
 
 extern void C2_HOOK_FASTCALL DoDefaultDroneStateAction(tDrone_spec* pDrone);
 
-// AddDroneToPHIL
+extern int C2_HOOK_FASTCALL AddDroneToPHIL(tDrone_spec* pDrone);
 
 extern void C2_HOOK_FASTCALL PreprocessDronePaths(void);
 
@@ -71,9 +79,9 @@ extern int C2_HOOK_CDECL LinkyCallback(br_actor* pActor, void* pData);
 
 // LinkDroneActorsToModelsAndSetRenderStyle
 
-// LoadDroneActorsModels
+extern void C2_HOOK_FASTCALL LoadDroneActorsModels(tDrone_spec* pDrone_spec);
 
-// ReadPastBoundsShapesHeader
+extern int C2_HOOK_FASTCALL ReadPastBoundsShapesHeader(FILE* pF);
 
 // ReadPastThisLine
 
@@ -89,21 +97,21 @@ extern br_actor* C2_HOOK_CDECL MrFindy(br_actor* pActor, const char* pName);
 
 // GetReversenessFromString
 
-// LoadFunksAndGrooves
+extern void C2_HOOK_FASTCALL LoadFunksAndGrooves(tDrone_spec* pDrone_spec, FILE* pF);
 
-// LoadDrone
+extern void C2_HOOK_FASTCALL LoadDrone(int pIndex);
 
 // CalculateDrivingInfo
 
-// PauseDroneState
+extern void C2_HOOK_FASTCALL PauseDroneState(tDrone_spec* pDrone);
 
-// UnPauseDroneState
+extern void C2_HOOK_FASTCALL UnPauseDroneState(tDrone_spec* pDrone);
 
 extern void C2_HOOK_FASTCALL NewDroneState(tDrone_spec* pDrone, int pNew_state);
 
-// ResetDroneCrushyModel
+extern void C2_HOOK_FASTCALL ResetDroneCrushyModel(br_model* pSource, br_model* pDest);
 
-// ResetDroneModel
+extern void C2_HOOK_FASTCALL ResetDroneModel(tDrone_spec* pDrone);
 
 extern int C2_HOOK_FASTCALL DroneCarWithinRenderingDistance(const br_vector3* pPos);
 
@@ -111,25 +119,25 @@ extern int C2_HOOK_FASTCALL DronePlaneWithinRenderingDistance(const br_vector3* 
 
 extern int C2_HOOK_FASTCALL DroneTrainWithinRenderingDistance(const br_vector3* pPos);
 
-// SemiInitDroneSpec
+extern void C2_HOOK_FASTCALL SemiInitDroneSpec(tDrone_spec* pDrone);
 
 extern void C2_HOOK_FASTCALL InitDroneSpec(tDrone_spec* pDrone_spec, int pNode);
 
 // ChooseNextNode
 
-// DroneOrientationChanged
+extern int C2_HOOK_FASTCALL DroneOrientationChanged(tDrone_spec* pDrone, float pDot);
 
-// DroneyObjectInSensiblePlace
+extern int C2_HOOK_FASTCALL DroneyObjectInSensiblePlace(tPhysics_object* pObject, tPhysics_object* pList);
 
-// StopRenderingThisDrone
+extern void C2_HOOK_FASTCALL StopRenderingThisDrone(tDrone_spec* pDrone);
 
-// StopProcessingThisDrone
+extern void C2_HOOK_FASTCALL StopProcessingThisDrone(tDrone_spec* pDrone, int pForce);
 
-// StartRenderingThisDrone
+extern void C2_HOOK_FASTCALL StartRenderingThisDrone(tDrone_spec* pDrone);
 
-// CheckDroneInSensiblePlaceBeforeStartingToProcessTheCuntingThing
+extern int C2_HOOK_FASTCALL CheckDroneInSensiblePlaceBeforeStartingToProcessTheCuntingThing(tDrone_spec* pDrone);
 
-// StartProcessingThisDrone
+extern void C2_HOOK_FASTCALL StartProcessingThisDrone(tDrone_spec* pDrone);
 
 extern int C2_HOOK_FASTCALL DroneCarWithinProcessingDistance(const br_vector3* pPos);
 
@@ -137,13 +145,13 @@ extern int C2_HOOK_FASTCALL DronePlaneWithinProcessingDistance(const br_vector3*
 
 extern int C2_HOOK_FASTCALL DroneTrainWithinProcessingDistance(const br_vector3* pPos);
 
-// CalcRenderBoundsCentre
+extern void C2_HOOK_FASTCALL CalcRenderBoundsCentre(void);
 
-// DoDroneDistanceChecks
+extern void C2_HOOK_FASTCALL DoDroneDistanceChecks(tDrone_spec* pDrone);
 
 // DoDroneFunkyGroovyThings
 
-// ProcessThisDrone
+extern void C2_HOOK_FASTCALL ProcessThisDrone(int pIndex);
 
 extern void C2_HOOK_FASTCALL DroneStateFuncReset(tDrone_spec* pDrone, tDroneStateFuncState pState);
 
@@ -223,7 +231,7 @@ extern void C2_HOOK_FASTCALL CalcNFacesAndVerticesInEditModel(int* pCount_faces,
 
 extern int C2_HOOK_FASTCALL InitialiseEditModelsEtc(void);
 
-// UpdateEditModels
+extern void C2_HOOK_FASTCALL UpdateEditModels(void);
 
 extern void C2_HOOK_FASTCALL WriteOutDronePaths(void);
 

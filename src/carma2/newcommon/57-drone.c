@@ -8,12 +8,16 @@
 
 #include "57-drone.h"
 
+#include "00-car.h"
+
 #include "08-loading1.h"
+#include "10-loading2.h"
 #include "15-displays.h"
 #include "23-piping.h"
 #include "27-powerup.h"
 #include "28-world3.h"
 #include "30-opponent.h"
+#include "34-finteray.h"
 #include "41-utility.h"
 #include "49-physics.h"
 #include "52-errors.h"
@@ -29,6 +33,11 @@
 
 #include <math.h>
 
+// GLOBAL: CARMA2_HW 0x006820b8
+// GLOBAL: CARMA2_SW 0x0067c7f8
+// GLOBAL: CARMA2_CHEAT 0x00689960
+int gDrones_unmodified;
+
 // GLOBAL: CARMA2_HW 0x006820c0
 // GLOBAL: CARMA2_SW 0x0067c800
 // GLOBAL: CARMA2_CHEAT 0x00689968
@@ -38,6 +47,11 @@ br_vector3 gRender_bounds_centre;
 // GLOBAL: CARMA2_SW 0x0067c810
 // GLOBAL: CARMA2_CHEAT 0x00689978
 int gCount_drones;
+
+// GLOBAL: CARMA2_HW 0x006820d4
+// GLOBAL: CARMA2_SW 0x0067c814
+// GLOBAL: CARMA2_CHEAT 0x0068997c
+undefined4 gDAT_006820d4;
 
 // GLOBAL: CARMA2_HW 0x00682178
 // GLOBAL: CARMA2_SW 0x0067c8b8
@@ -58,6 +72,11 @@ int gCount_drone_path_nodes;
 // GLOBAL: CARMA2_SW 0x0067ec38
 // GLOBAL: CARMA2_CHEAT 0x0068bda0
 int gCurrent_selected_drone;
+
+// GLOBAL: CARMA2_HW 0x006844fc
+// GLOBAL: CARMA2_SW 0x0067ec3c
+// GLOBAL: CARMA2_CHEAT 0x0068bda4
+undefined4 gDAT_006844fc;
 
 // GLOBAL: CARMA2_HW 0x00684504
 // GLOBAL: CARMA2_SW 0x0067ec44
@@ -120,15 +139,52 @@ int gStatic_drone_path_model_max_vertices;
 // GLOBAL: CARMA2_CHEAT 0x0068bde4
 int gStatic_drone_path_model_max_faces;
 
+// GLOBAL: CARMA2_HW 0x00594760
+// GLOBAL: CARMA2_SW 0x0058f6c0
+// GLOBAL: CARMA2_CHEAT 0x0059b0b8
+tDrone_form_within_rendering_distance_cbfn* gDrone_form_within_rendering_distance_functions[4] = {
+    DroneCarWithinRenderingDistance,
+    DronePlaneWithinRenderingDistance,
+    DroneTrainWithinRenderingDistance,
+    DronePlaneWithinRenderingDistance,
+};
+
+// GLOBAL: CARMA2_HW 0x00594750
+// GLOBAL: CARMA2_SW 0x0058f6b0
+// GLOBAL: CARMA2_CHEAT 0x0059b0a8
+tDrone_form_within_processing_distance_cbfn* gDrone_form_within_processing_distance_functions[4] = {
+    DroneCarWithinProcessingDistance,
+    DronePlaneWithinProcessingDistance,
+    DroneTrainWithinProcessingDistance,
+    DronePlaneWithinProcessingDistance,
+};
+
+// GLOBAL: CARMA2_HW 0x005947b0
+// GLOBAL: CARMA2_SW 0x0058f710
+// GLOBAL: CARMA2_CHEAT 0x0059b108
+int gSelected_drone_path_node_index = -1;
+
 // GLOBAL: CARMA2_HW 0x005947b4
 // GLOBAL: CARMA2_SW 0x0058f714
 // GLOBAL: CARMA2_CHEAT 0x0059b10c
 int gSelected_edit_drone_path = -1;
 
+// GLOBAL: CARMA2_HW 0x005947b8
+// GLOBAL: CARMA2_SW 0x0058f718
+// GLOBAL: CARMA2_CHEAT 0x0059b110
+int gSelected_drone_path_index = -1;
+
+// GLOBAL: CARMA2_HW 0x006820cc
+// GLOBAL: CARMA2_SW 0x0067c80c
+// GLOBAL: CARMA2_CHEAT 0x00689974
+tU32 gNext_drone_edit_path_munge;
+
 // GLOBAL: CARMA2_HW 0x00684518
 // GLOBAL: CARMA2_SW 0x0067ec58
 // GLOBAL: CARMA2_CHEAT 0x0068bdc0
 int gTraffic_disabled;
+
+extern float gDrone_delta_time;
 
 // GLOBAL: CARMA2_HW 0x00681fb0
 // GLOBAL: CARMA2_SW 0x0067c6f0
@@ -166,6 +222,21 @@ tDrone_state_function* gDrone_state_functions[6] = {
     NULL,
 };
 
+// GLOBAL: CARMA2_HW 0x00681fb4
+// GLOBAL: CARMA2_SW 0x0067c6f4
+// GLOBAL: CARMA2_CHEAT 0x0068985c
+int gCount_active_drones;
+
+// GLOBAL: CARMA2_HW 0x00684500
+// GLOBAL: CARMA2_SW 0x0067ec40
+// GLOBAL: CARMA2_CHEAT 0x0068bda8
+int gCount_rendered_drones;
+
+// GLOBAL: CARMA2_HW 0x0068452c
+// GLOBAL: CARMA2_SW 0x0067ec6c
+// GLOBAL: CARMA2_CHEAT 0x0068bdd4
+int gShow_drone_paths;
+
 // GLOBAL: CARMA2_HW 0x00684514
 // GLOBAL: CARMA2_SW 0x0067ec54
 // GLOBAL: CARMA2_CHEAT 0x0068bdbc
@@ -178,7 +249,12 @@ void C2_HOOK_CDECL DoNotDprintf_drone(const char* pMessage, ...) {
 
 }
 
-// CrappyLittleVector3DPrintf
+// FUNCTION: CARMA2_HW 0x00451620
+// FUNCTION: CARMA2_SW 0x004513b0
+// FUNCTION: CARMA2_CHEAT 0x00451b70
+inline void C2_HOOK_FASTCALL CrappyLittleVector3DPrintf(const char* pName, br_vector3* pVector) {
+    DoNotDprintf_drone("%d: %s: %3.3f, %3.3f, %3.3f", gFrame, pName, pVector->v[0], pVector->v[1], pVector->v[2]);
+}
 
 // CrappyLittleDrivingStateInfoDprintf
 
@@ -333,7 +409,62 @@ void C2_HOOK_FASTCALL RemoveDroneFromPHIL(tDrone_spec* pDrone) {
     ReallyRemoveDroneFromPHIL(pDrone);
 }
 
-// InitDroneCollisionObject
+// FUNCTION: CARMA2_HW 0x0044f980
+// FUNCTION: CARMA2_SW 0x0044f720
+// FUNCTION: CARMA2_CHEAT 0x0044fed0
+inline void C2_HOOK_FASTCALL InitDroneCollisionObject(tDrone_spec* pDrone) {
+    br_bounds3 bnds;
+    br_vector3 size;
+    tPhysics_shape* original_shape;
+    tPhysics_object* object;
+
+    object = &pDrone->collision_info;
+    BrActorToBounds(&bnds, pDrone->actor);
+    bnds.min.v[1] -= -0.001f;
+    if (pDrone->field_0x46) {
+        original_shape = object->shape;
+    }
+    memset(object, 0, sizeof(*object));
+    if (pDrone->field_0x46) {
+        object->shape = original_shape;
+    } else {
+        object->shape = (tPhysics_shape*)AllocateShapeBox(kMem_drone_collision_stuff);
+        object->shape->box.common.bb = bnds;
+        object->shape->box.common.field_0x1c = bnds;
+        object->shape->box.common.next = NULL;
+        pDrone->field_0x46 = 1;
+    }
+    object->flags_0x238 = 0x10;
+    object->owner = pDrone;
+    object->actor = pDrone->actor;
+    object->M = pDrone->form->M;
+    BrVector3Set(&object->cmpos, 0.0f, 0.09f, 0.0f);
+    BrVector3Set(&object->field_0x54, 0.0f, -0.4f / WORLD_SCALE, 0.0f);
+    BrMatrix34Copy(&object->transform_matrix, &pDrone->actor->t.t.mat);
+    object->box_face_ref = gFace_num__car - 2;
+    object->field_0x1a0 = 0x100000;
+    FillInShape(object->shape);
+    UpdateCollisionObject(object);
+    GetNewBoundingBox(&object->field_0xf4, &object->bb1, &object->transform_matrix);
+    BrVector3Sub(&size, &bnds.max, &bnds.min);
+    object->I.v[0] = (size.v[2] * size.v[2] + size.v[1] * size.v[1]) * (object->M / 12.0f);
+    object->I.v[1] = (size.v[2] * size.v[2] + size.v[0] * size.v[0]) * (object->M / 12.0f);
+    object->I.v[2] = (size.v[1] * size.v[1] + size.v[0] * size.v[0]) * (object->M / 12.0f);
+    object->cmpos.v[0] = (br_scalar)(bnds.min.v[0] - pDrone->form->center.v[1] * size.v[0] * -0.01);
+    object->cmpos.v[1] = (br_scalar)(bnds.min.v[1] - pDrone->form->center.v[2] * size.v[1] * -0.01);
+    object->cmpos.v[2] = (br_scalar)(bnds.min.v[2] - pDrone->form->center.v[0] * size.v[2] * -0.01);
+    if (pDrone->form->type == kDroneType_train) {
+        object->world_friction = -0.75f;
+    }
+    object->disable_move_rotate = 1;
+    object->field_0xed = 1;
+    object->flags |= 0x40;
+    object->drivable_on = (pDrone->form->flags >> 3) & 0x1;
+    BrVector3SetFloat(&object->v, 0.0f, 0.0f, 0.0f);
+    BrVector3SetFloat(&object->omega, 0.0f, 0.0f, 0.0f);
+    BrVector3SetFloat(&object->rotate_omega, 0.0f, 0.0f, 0.0f);
+    BrVector3SetFloat(&object->velocity_car_space, 0.0f, 0.0f, 0.0f);
+}
 
 // FUNCTION: CARMA2_HW 0x00451650
 // FUNCTION: CARMA2_SW 0x004513e0
@@ -360,7 +491,10 @@ void C2_HOOK_FASTCALL DoDefaultDroneStateAction(tDrone_spec* pDrone) {
     }
 }
 
-// AddDroneToPHIL
+inline int C2_HOOK_FASTCALL AddDroneToPHIL(tDrone_spec* pDrone) {
+
+    return ReallyAddDroneToPHIL(pDrone);
+}
 
 // FUNCTION: CARMA2_HW 0x00451070
 // FUNCTION: CARMA2_SW 0x00450e00
@@ -402,9 +536,33 @@ int C2_HOOK_CDECL LinkyCallback(br_actor* pActor, void* pData) {
 
 // LinkDroneActorsToModelsAndSetRenderStyle
 
-// LoadDroneActorsModels
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
 
-// ReadPastBoundsShapesHeader
+// STUB: CARMA2_HW 0x00450150
+// STUB: CARMA2_SW 0x0044fef0
+// STUB: CARMA2_CHEAT 0x004506a0
+void C2_HOOK_FASTCALL LoadDroneActorsModels(tDrone_spec* pDrone_spec) {
+    NOT_IMPLEMENTED();
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
+
+inline int C2_HOOK_FASTCALL ReadPastBoundsShapesHeader(FILE* pF) {
+    char s[256];
+
+    while (!PFfeof(pF)) {
+        GetALineAndDontArgue(pF, s);
+        if (strcmp(s, "START OF BOUNDING SHAPES") == 0) {
+            DoNotDprintf_drone("ReadPastBoundsShapesHeader() returning TRUE");
+            return 1;
+        }
+    }
+    return 0;
+}
 
 // ReadPastThisLine
 
@@ -430,15 +588,62 @@ br_actor* C2_HOOK_CDECL MrFindy(br_actor* pActor, const char* pName) {
 
 // GetReversenessFromString
 
-// LoadFunksAndGrooves
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
 
-// LoadDrone
+// STUB: CARMA2_HW 0x00450680
+// STUB: CARMA2_SW 0x00450410
+// STUB: CARMA2_CHEAT 0x00450bd0
+void C2_HOOK_FASTCALL LoadFunksAndGrooves(tDrone_spec* pDrone_spec, FILE* pF) {
+    NOT_IMPLEMENTED();
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
+
+inline void C2_HOOK_FASTCALL LoadDrone(int pIndex) {
+    tPath_name the_path;
+    tDrone_spec* drone;
+    tTWTVFS twt;
+    FILE* f;
+
+    drone = &gDrone_specs[pIndex];
+    strcpy(the_path, gApplication_path);
+    PathCat(the_path, the_path, "DRONES");
+    PathCat(the_path, the_path, drone->form->name);
+    twt = OpenPackFileAndSetTiffLoading(the_path);
+    LoadDroneActorsModels(drone);
+    f = OpenDroneFile(drone->form->name);
+    if (ReadPastBoundsShapesHeader(f)) {
+        DoNotDprintf_drone("DRONE.C: Reading mechanics data for drone of type %s", drone->form->name);
+        ReadMechanicsShapes(&drone->collision_info.shape, f);
+        if (drone->collision_info.shape != NULL) {
+            drone->field_0x46 = 1;
+        }
+    } else {
+        FatalError(kFatalError_UnableToOpenDroneFileOrFileCorrupted_S, drone->form->name);
+    }
+    LoadFunksAndGrooves(drone, f);
+    PFfclose(f);
+    ClosePackFileAndSetTiffLoading(twt);
+}
 
 // CalculateDrivingInfo
 
-// PauseDroneState
+inline void C2_HOOK_FASTCALL PauseDroneState(tDrone_spec* pDrone) {
+    if (gDrone_state_functions[pDrone->current_state] != NULL) {
+        gDrone_state_functions[pDrone->current_state](pDrone, 2);
+    }
+}
 
-// UnPauseDroneState
+inline void C2_HOOK_FASTCALL UnPauseDroneState(tDrone_spec* pDrone) {
+
+    if (gDrone_state_functions[pDrone->current_state] != NULL) {
+        gDrone_state_functions[pDrone->current_state](pDrone, eDrone_state_DEFAULT);
+    }
+}
 
 inline void C2_HOOK_FASTCALL NewDroneState(tDrone_spec* pDrone, int pNew_state) {
     int old_state;
@@ -459,9 +664,22 @@ inline void C2_HOOK_FASTCALL NewDroneState(tDrone_spec* pDrone, int pNew_state) 
     }
 }
 
-// ResetDroneCrushyModel
+inline void C2_HOOK_FASTCALL ResetDroneCrushyModel(br_model* pSource, br_model* pDest) {
 
-// ResetDroneModel
+    pDest->faces = pSource->faces;
+    pDest->nfaces = pSource->nfaces;
+    memcpy(pDest->vertices, pSource->vertices, pDest->nvertices * sizeof(br_vertex));
+}
+
+inline void C2_HOOK_FASTCALL ResetDroneModel(tDrone_spec* pDrone) {
+
+    if (pDrone->field_0xf4 >= 0) {
+        ResetDroneCrushyModel(gDroneStorage.models[pDrone->form->model_index], pDrone->form->models[pDrone->field_0xf4]);
+        pDrone->form->field_0x80[pDrone->field_0xf4] = 0;
+        pDrone->field_0xf4 = -1;
+        pDrone->model_actor->model = gDroneStorage.models[pDrone->form->model_index];
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x0044ca90
 // FUNCTION: CARMA2_SW 0x0044c840
@@ -505,7 +723,24 @@ int C2_HOOK_FASTCALL DroneTrainWithinRenderingDistance(const br_vector3* pPos) {
     }
 }
 
-// SemiInitDroneSpec
+inline void C2_HOOK_FASTCALL SemiInitDroneSpec(tDrone_spec* pDrone) {
+
+    DoNotDprintf_drone("SemiInitDroneSpec() - REINITIALISING DRONE SPEC");
+    pDrone->field_0xa_pathnode_id = pDrone->field_0x8_pathnode_id;
+    pDrone->field_0xe = -1;
+    pDrone->field_0xc = -1;
+    pDrone->field_0x14 = 0;
+    pDrone->field_0x10 = 0;
+    BrVector3Set(&pDrone->field_0x18, 0.0f, 0.0f, 0.0f);
+    BrVector3Copy(&pDrone->pos, &gDrone_path_nodes[pDrone->field_0xa_pathnode_id].position);
+    pDrone->field_0xdc = 0;
+    pDrone->field_0xe4 = 1.0f;
+    pDrone->field_0x48 = 1.0f;
+    ResetDroneModel(pDrone);
+    pDrone->field_0x45 = gDrone_form_within_rendering_distance_functions[pDrone->form->type](&pDrone->actor->t.t.translate.t);
+    pDrone->field_0x5d4 = 0;
+    PipeDroneMatrix(pDrone);
+}
 
 // FUNCTION: CARMA2_HW 0x00451210
 // FUNCTION: CARMA2_SW 0x00450fa0
@@ -531,19 +766,108 @@ void C2_HOOK_FASTCALL InitDroneSpec(tDrone_spec* pDrone_spec, int pNode) {
 
 // ChooseNextNode
 
-// DroneOrientationChanged
+inline int C2_HOOK_FASTCALL DroneOrientationChanged(tDrone_spec* pDrone, float pDot) {
+    if (BrVector3Dot((br_vector3*)pDrone->collision_info.transform_matrix.m[0], (br_vector3*)pDrone->actor->t.t.mat.m[0]) < pDot) {
+        return 1;
+    }
+    if (BrVector3Dot((br_vector3*)pDrone->collision_info.transform_matrix.m[1], (br_vector3*)pDrone->actor->t.t.mat.m[1]) < pDot) {
+        return 1;
+    }
+    if (BrVector3Dot((br_vector3*)pDrone->collision_info.transform_matrix.m[2], (br_vector3*)pDrone->actor->t.t.mat.m[2]) < pDot) {
+        return 1;
+    }
+    return 0;
+}
 
-// DroneyObjectInSensiblePlace
+inline int C2_HOOK_FASTCALL DroneyObjectInSensiblePlace(tPhysics_object* pObject, tPhysics_object* pList) {
+    tPhysics_object* object;
 
-// StopRenderingThisDrone
+    for (object = pList; object != NULL; object = object->next) {
+        if (pObject != object && TestObjectOverlap(pObject, object)) {
+            return 0;
+        }
+    }
+    return 1;
+}
 
-// StopProcessingThisDrone
+// FUNCTION: CARMA2_HW 0x004516d0
+// FUNCTION: CARMA2_SW 0x00451460
+// FUNCTION: CARMA2_CHEAT 0x00451c20
+inline void C2_HOOK_FASTCALL StopRenderingThisDrone(tDrone_spec* pDrone) {
+    if (pDrone->actor->render_style == BR_RSTYLE_FACES) {
+        DoNotDprintf_drone("STOP RENDERING: %d", pDrone->id);
+        gCount_rendered_drones--;
+        pDrone->actor->render_style = BR_RSTYLE_NONE;
+        PipeSingleDroneRender(pDrone, 0);
+    }
+}
 
-// StartRenderingThisDrone
+// FUNCTION: CARMA2_HW 0x00451710
+// FUNCTION: CARMA2_SW 0x004514a0
+// FUNCTION: CARMA2_CHEAT 0x00451c60
+void C2_HOOK_FASTCALL StopProcessingThisDrone(tDrone_spec* pDrone, int pForce) {
 
-// CheckDroneInSensiblePlaceBeforeStartingToProcessTheCuntingThing
+    if (pDrone->field_0x44) {
+        if (pForce || (!(pDrone->form->flags & 0x4) && pDrone->current_state != 3 && gCount_active_drones > 0)) {
+            pDrone->field_0x44 = 0;
+            gCount_active_drones--;
+            StopRenderingThisDrone(pDrone);
+            RemoveDroneFromPHIL(pDrone);
+            PauseDroneState(pDrone);
+            DoNotDprintf_drone("PROCESSING OFF: Frame %d, Drone %d, state %d", gFrame, pDrone->id, pDrone->current_state);
+            CrappyLittleVector3DPrintf("     Pos", &pDrone->actor->t.t.translate.t);
+        }
+    }
+}
 
-// StartProcessingThisDrone
+// FUNCTION: CARMA2_HW 0x00451810
+// FUNCTION: CARMA2_SW 0x004515a0
+// FUNCTION: CARMA2_CHEAT 0x00451d60
+void C2_HOOK_FASTCALL StartRenderingThisDrone(tDrone_spec* pDrone) {
+    tU8 render_style;
+
+    render_style = pDrone->actor->render_style;
+    if (render_style != BR_RSTYLE_FACES && (!gShow_drone_paths || render_style != BR_RSTYLE_BOUNDING_FACES)) {
+        if (!gShow_drone_paths && (!pDrone->field_0x44 || gCount_rendered_drones >= 10)) {
+            NewDroneState(pDrone, 1);
+        } else {
+            DoNotDprintf_drone("START RENDERING: %d", pDrone->id);
+            gCount_rendered_drones++;
+            pDrone->actor->render_style = BR_RSTYLE_FACES;
+            PipeSingleDroneRender(pDrone, 1);
+        }
+    }
+}
+
+// FUNCTION: CARMA2_HW 0x004518e0
+// FUNCTION: CARMA2_SW 0x00451670
+// FUNCTION: CARMA2_CHEAT 0x00451e30
+int C2_HOOK_FASTCALL CheckDroneInSensiblePlaceBeforeStartingToProcessTheCuntingThing(tDrone_spec* pDrone) {
+
+    if (gTime_stamp_for_this_munging > pDrone->last_collide_check + 1000) {
+        pDrone->last_collide_check = gTime_stamp_for_this_munging;
+        InitDroneCollisionObject(pDrone);
+        return DroneyObjectInSensiblePlace(&pDrone->collision_info, gPHIL_list_collision_infos);
+    } else {
+        return 0;
+    }
+}
+
+inline void C2_HOOK_FASTCALL StartProcessingThisDrone(tDrone_spec* pDrone) {
+
+    if (!gShow_drone_paths && pDrone->field_0x44 == 0 && ((pDrone->form->flags & 0x4) || gCount_active_drones < 12)) {
+        if (CheckDroneInSensiblePlaceBeforeStartingToProcessTheCuntingThing(pDrone) && AddDroneToPHIL(pDrone)) {
+            BrMatrix34Copy(&pDrone->collision_info.transform_matrix, &pDrone->actor->t.t.mat);
+            pDrone->field_0x44 = 1;
+            if (!(pDrone->form->flags & 0x4)) {
+                gCount_active_drones++;
+            }
+            UnPauseDroneState(pDrone);
+            DoNotDprintf_drone("PROCESSING ON: Frame %d, Drone %d, state %d", gFrame, pDrone->id, pDrone->current_state);
+            CrappyLittleVector3DPrintf("    Pos", &pDrone->actor->t.t.translate.t);
+        }
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x0044cb80
 // FUNCTION: CARMA2_SW 0x0044c930
@@ -587,19 +911,106 @@ int C2_HOOK_FASTCALL DroneTrainWithinProcessingDistance(const br_vector3* pPos) 
     }
 }
 
-// CalcRenderBoundsCentre
+// FUNCTION: CARMA2_HW 0x00451bd0
+// FUNCTION: CARMA2_SW 0x00451960
+// FUNCTION: CARMA2_CHEAT 0x00452120
+void C2_HOOK_FASTCALL CalcRenderBoundsCentre(void) {
+    br_vector3 direction;
 
-// DoDroneDistanceChecks
+    BrVector3Negate(&direction, (br_vector3*)gCamera_to_world.m[2]);
+    BrVector3Normalise(&direction, &direction);
+    BrVector3Scale(&direction, &direction, 5.0f);
+    BrVector3Add(&gRender_bounds_centre, &direction, (br_vector3*)gCamera_to_world.m[3]);
+}
+
+#ifdef REC2_MATCHING
+#pragma inline_depth(1)
+#endif
+inline void C2_HOOK_FASTCALL DoDroneDistanceChecks(tDrone_spec* pDrone) {
+    int within_distance;
+
+    if (pDrone->actor->t.t.translate.t.v[1] < gTrack_drone_min_y - 50.0f) {
+        NewDroneState(pDrone, 5);
+    } else {
+        CalcRenderBoundsCentre();
+        within_distance = gDrone_form_within_rendering_distance_functions[pDrone->form->type](&pDrone->actor->t.t.translate.t);
+        pDrone->field_0x45 = within_distance;
+        if (!pDrone->field_0x45) {
+            if ((pDrone->form->flags & 0x4) || gDrone_form_within_processing_distance_functions[pDrone->form->type](&pDrone->actor->t.t.translate.t)) {
+                within_distance = 1;
+            } else {
+                within_distance = 0;
+            }
+        }
+        if (!within_distance) {
+            StopProcessingThisDrone(pDrone, 0);
+        } else if (!pDrone->field_0x45 || gFirst_drone_processing) {
+            StartProcessingThisDrone(pDrone);
+        }
+        if (pDrone->field_0x45) {
+            StartRenderingThisDrone(pDrone);
+        } else {
+            StopRenderingThisDrone(pDrone);
+        }
+    }
+}
+#ifdef REC2_MATCHING
+#pragma inline_depth()
+#endif
 
 // DoDroneFunkyGroovyThings
 
-// ProcessThisDrone
+// FUNCTION: CARMA2_HW 0x00451ca0
+// FUNCTION: CARMA2_SW 0x00451a30
+// FUNCTION: CARMA2_CHEAT 0x004521f0
+void C2_HOOK_FASTCALL ProcessThisDrone(int pIndex) {
+    tDrone_spec* drone;
+    br_scalar length;
 
-// STUB: CARMA2_HW 0x0044cc70
-// STUB: CARMA2_SW 0x0044ca20
-// STUB: CARMA2_CHEAT 0x0044d1c0
+    drone = &gDrone_specs[pIndex];
+    BrVector3Copy(&drone->pos, &drone->actor->t.t.translate.t);
+    if (gDrone_state_functions[drone->current_state] != NULL) {
+        gDrone_state_functions[drone->current_state](drone, eDrone_state_RUN);
+    }
+    if (drone->field_0x45) {
+        DoDroneFunkyGroovyThings(drone);
+    }
+    BrVector3Sub(&drone->field_0x18, &drone->actor->t.t.translate.t, &drone->pos);
+    if ((drone->field_0x44 && DroneOrientationChanged(drone, 0.92f)) || (length = BrVector3Length(&drone->field_0x18)) > 1.) {
+        BrMatrix34Copy(&drone->collision_info.transform_matrix, &drone->actor->t.t.mat);
+        DoNotDprintf_drone("REASSERTING OBJECT MATRIX: v length %f, Frame %d, Drone %d, state %d: ",
+            length, gFrame, drone->id, drone->current_state);
+    }
+    drone->field_0x18.v[0] /= gDrone_delta_time;
+    drone->field_0x18.v[1] /= gDrone_delta_time;
+    drone->field_0x18.v[2] /= gDrone_delta_time;
+}
+
+// FUNCTION: CARMA2_HW 0x0044cc70
+// FUNCTION: CARMA2_SW 0x0044ca20
+// FUNCTION: CARMA2_CHEAT 0x0044d1c0
 void C2_HOOK_FASTCALL DroneStateFuncReset(tDrone_spec* pDrone, tDroneStateFuncState pState) {
-    NOT_IMPLEMENTED();
+
+    switch (pState) {
+    case eDrone_state_START:
+        DoNotDprintf_drone("DroneStateFuncReset() START");
+        StopRenderingThisDrone(pDrone);
+        StopProcessingThisDrone(pDrone, 1);
+        SemiInitDroneSpec(pDrone);
+        BrVector3Copy(&pDrone->actor->t.t.translate.t, &gDrone_path_nodes[pDrone->field_0x8_pathnode_id].position);
+        break;
+    case eDrone_state_RUN:
+        DoNotDprintf_drone("DroneStateFuncReset() RUN");
+        if (!gShow_drone_paths) {
+            NewDroneState(pDrone, 2);
+        }
+        break;
+    case eDrone_state_STOP:
+        DoNotDprintf_drone("DroneStateFuncReset() STOP");
+        break;
+    default:
+        break;
+    }
 }
 
 // InitDroneDrivingInfo
@@ -744,12 +1155,25 @@ void C2_HOOK_FASTCALL LoadPanGameDroneInfo(void) {
     PFfclose(f);
 }
 
-// STUB: CARMA2_HW 0x0044f700
-// STUB: CARMA2_SW 0x0044f4a0
-// STUB: CARMA2_CHEAT 0x0044fc50
+// FUNCTION: CARMA2_HW 0x0044f700
+// FUNCTION: CARMA2_SW 0x0044f4a0
+// FUNCTION: CARMA2_CHEAT 0x0044fc50
 void C2_HOOK_FASTCALL InitDrones(tRace_info* pRace_info) {
     /* FIXME: InitialiseAIWorldForRace passes pRace_info in ecx; the Mac version has no parameter */
-    NOT_IMPLEMENTED();
+    int i;
+
+    gDrones_unmodified = 1;
+    gCount_rendered_drones = 0;
+    gCurrent_selected_drone = 0;
+    gDAT_006820d4 = 0;
+    gDAT_006844fc = 0;
+    gINT_00681fb0 = 0;
+    for (i = 0; i < gCount_drones; i++) {
+        NewDroneState(&gDrone_specs[i], 1);
+        if (gDrone_specs[i].form->type == kDroneType_plane) {
+            StartProcessingThisDrone(&gDrone_specs[i]);
+        }
+    }
 }
 
 // FUNCTION: CARMA2_HW 0x0044fc10
@@ -808,11 +1232,56 @@ void C2_HOOK_FASTCALL DisposeDronesRaceStuff(void) {
     gCount_drone_path_nodes = 0;
 }
 
-// STUB: CARMA2_HW 0x0044fda0
-// STUB: CARMA2_SW 0x0044fb40
-// STUB: CARMA2_CHEAT 0x004502f0
+// FUNCTION: CARMA2_HW 0x0044fda0
+// FUNCTION: CARMA2_SW 0x0044fb40
+// FUNCTION: CARMA2_CHEAT 0x004502f0
 void C2_HOOK_FASTCALL LoadPerRaceDroneStuff(void) {
-    NOT_IMPLEMENTED();
+    int i;
+    int j;
+    int count;
+    tDrone_form* form;
+    br_model* model;
+
+    for (i = 0; i < gCount_drone_forms; i++) {
+        form = &gDrone_forms[i];
+        form->field_0x6c = 0;
+        form->model_start = -1;
+        form->model_end = 0;
+        form->model_index = -1;
+        form->count_models = 0;
+        form->field_0x80 = NULL;
+        form->models = NULL;
+    }
+    for (i = 0; i < gCount_drones; i++) {
+        gDrone_specs[i].form->field_0x6c++;
+        LoadDrone(i);
+    }
+    for (i = 0; i < gCount_drone_forms; i++) {
+        form = &gDrone_forms[i];
+        if (form->field_0x6c != 0) {
+            if (form->crushability != 0.0f) {
+                if ((int)form->field_0x6c > 10) {
+                    count = 10;
+                } else {
+                    count = form->field_0x6c;
+                }
+            } else {
+                count = 0;
+            }
+            form->count_models = count;
+            if (form->count_models != 0) {
+                form->models = BrMemCalloc(form->count_models, sizeof(br_model*), kMem_drone_model_dup);
+                form->field_0x80 = BrMemCalloc(form->count_models, sizeof(tU8), kMem_drone_model_dup);
+                for (j = 0; j < form->count_models; j++) {
+                    model = gDroneStorage.models[form->model_index];
+                    form->models[j] = BrModelAllocate(model->identifier, model->nvertices, 0);
+                    form->models[j]->flags |= BR_MODF_UPDATEABLE;
+                    ResetDroneCrushyModel(model, form->models[j]);
+                    BrModelAdd(form->models[j]);
+                }
+            }
+        }
+    }
 }
 
 // GetDroneCrushData
@@ -935,11 +1404,24 @@ void C2_HOOK_FASTCALL DronePreCollisionStuff(void) {
     gFrame++;
 }
 
-// STUB: CARMA2_HW 0x004512f0
-// STUB: CARMA2_SW 0x00451080
-// STUB: CARMA2_CHEAT 0x00451840
+// FUNCTION: CARMA2_HW 0x004512f0
+// FUNCTION: CARMA2_SW 0x00451080
+// FUNCTION: CARMA2_CHEAT 0x00451840
 void C2_HOOK_FASTCALL DoDronePerGameFrameStuff(void) {
-    NOT_IMPLEMENTED();
+    int i;
+
+    UpdateEditModels();
+    gDAT_006844fc = 0;
+    gDAT_006820d4 = 0;
+    if (gDrones_unmodified) {
+        for (i = 0; i < gCount_drones; i++) {
+            DoDroneDistanceChecks(&gDrone_specs[i]);
+            if (gDrone_specs[i].current_state != 5) {
+                ProcessThisDrone(i);
+            }
+            DoNotDprintf_drone("FINISHED processing Drone %d, state %d", gDrone_specs[i].id, gDrone_specs[i].current_state);
+        }
+    }
 }
 
 #ifdef REC2_MATCHING
@@ -1367,7 +1849,24 @@ int C2_HOOK_FASTCALL InitialiseEditModelsEtc(void) {
     return 1;
 }
 
-// UpdateEditModels
+inline void C2_HOOK_FASTCALL UpdateEditModels(void) {
+
+    if (gDrone_path_model_actor != NULL && gElasticatey_drone_path_model != NULL && gDrone_paths_elasticating && gSelected_drone_path_node_index >= 0) {
+        MakeAISimpleEditSectionHere(gElasticatey_drone_path_model, 0, 0, &gDrone_path_nodes[gSelected_drone_path_node_index].position, &gProgram_state.current_car.car_master_actor->t.t.translate.t, gMat_dk_grn, gMat_lt_grn);
+        BrModelUpdate(gElasticatey_drone_path_model, BR_MODU_ALL);
+    }
+    if (gSelected_edit_drone_path >= 0 && gTime_stamp_for_this_munging > gNext_drone_edit_path_munge) {
+        gSelected_edit_drone_path = -1;
+        InitialiseEditModelsEtc();
+    }
+    if (gSelected_drone_path_index >= 0) {
+        if (gTime_stamp_for_this_munging % 1000 > 700) {
+            gDrone_specs[gSelected_drone_path_index].actor->render_style = BR_RSTYLE_BOUNDING_FACES;
+        } else {
+            gDrone_specs[gSelected_drone_path_index].actor->render_style = BR_RSTYLE_FACES;
+        }
+    }
+}
 
 #ifdef REC2_MATCHING
 #pragma auto_inline(off)
