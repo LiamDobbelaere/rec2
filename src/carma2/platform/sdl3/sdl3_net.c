@@ -303,6 +303,11 @@ void C2_HOOK_FASTCALL PDNetHostFinishGame(tNet_game_details* pDetails) {
     gDiscovery_socket = NULL;
 }
 
+int PDNetInitClient(void) {
+    dr_dprintf("PDNetInitClient()");
+    return 0;
+}
+
 void C2_HOOK_FASTCALL PDNetLeaveGame(tNet_game_details* pDetails) {
 
     dr_dprintf("PDNetLeaveGame()");
