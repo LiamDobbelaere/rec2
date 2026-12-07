@@ -104,6 +104,7 @@ extern br_material* gLine_material;
 
 extern br_model* gBlend_model;
 extern br_model* gBlend_model2;
+extern int gJoystick_self_centre;
 extern br_actor* gBlend_actor;
 extern tBRender_smoke gBR_smoke_structs[35];
 
