@@ -390,7 +390,7 @@ br_fixed_ls C2_HOOK_CDECL BrParseFixed(br_lexer* l) {
 // FUNCTION: CARMA2_HW 0x0052fb40
 // FUNCTION: CARMA2_SW 0x0052b1e0
 // FUNCTION: CARMA2_CHEAT 0x00535730
-br_float C2_HOOK_CDECL BrParseFloat(br_lexer* l) {
+inline br_float C2_HOOK_CDECL BrParseFloat(br_lexer* l) {
     br_boolean neg;
     br_float f;
 
@@ -449,43 +449,46 @@ br_int_32 C2_HOOK_CDECL BrParseInteger(br_lexer* l) {
     }
 }
 
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
 // FUNCTION: CARMA2_HW 0x0052fc00
 // FUNCTION: CARMA2_SW 0x0052b2a0
 // FUNCTION: CARMA2_CHEAT 0x005357f0
 br_int_32 C2_HOOK_CDECL BrParseVectorFixed(br_lexer* l, br_fixed_ls* v, br_int_32 max) {
     int n;
 
-    if (l->current.id == T_LSQUARE) {
-        l->advance(l);
-    } else {
+    if (l->current.id != T_LSQUARE) {
         BrLexerTokenError(l, T_LSQUARE);
+    } else {
+        l->advance(l);
     }
+
     for (n = 0; n < max; n++) {
 #ifdef BRENDER_FIX_BUGS
         if (l->current.id == T_RSQUARE) {
             break;
         }
 #endif
-        *v = BrParseFixed(l);
-        v++;
+        *v++ = BrParseFixed(l);
+
         if (l->current.id == T_RSQUARE) {
-            n++;
             break;
         }
-        if (n != max - 1) {
-            if (l->current.id == T_COMMA) {
-                l->advance(l);
-            } else {
-                BrLexerTokenError(l, T_COMMA);
-            }
+        if (l->current.id != T_COMMA) {
+            BrLexerTokenError(l, T_COMMA);
+        } else {
+            l->advance(l);
         }
     }
-    if (l->current.id == T_RSQUARE) {
-        l->advance(l);
-    } else {
+
+    if (l->current.id != T_RSQUARE) {
         BrLexerTokenError(l, T_RSQUARE);
+    } else {
+        l->advance(l);
     }
-    return n;
+    return n + 1;
 }
 
 // FUNCTION: CARMA2_HW 0x0052fc90
@@ -499,33 +502,36 @@ br_int_32 C2_HOOK_CDECL BrParseVectorFloat(br_lexer* l, br_float* v, br_int_32 m
     } else {
         l->advance(l);
     }
+
     for (n = 0; n < max; n++) {
 #ifdef BRENDER_FIX_BUGS
         if (l->current.id == T_RSQUARE) {
             break;
         }
 #endif
-        *v = BrParseFloat(l);
-        v++;
+        *v++ = BrParseFloat(l);
+
         if (l->current.id == T_RSQUARE) {
-            n++;
             break;
         }
-        if (n != max - 1) {
-            if (l->current.id == T_COMMA) {
-                l->advance(l);
-            } else {
-                BrLexerTokenError(l, T_COMMA);
-            }
+        if (l->current.id != T_COMMA) {
+            BrLexerTokenError(l, T_COMMA);
+        } else {
+            l->advance(l);
         }
     }
-    if (l->current.id == T_RSQUARE) {
-        l->advance(l);
-    } else {
+
+    if (l->current.id != T_RSQUARE) {
         BrLexerTokenError(l, T_RSQUARE);
+    } else {
+        l->advance(l);
     }
-    return n;
+    return n + 1;
 }
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 // FUNCTION: CARMA2_HW 0x0052fd80
 // FUNCTION: CARMA2_SW 0x0052b420
@@ -533,35 +539,37 @@ br_int_32 C2_HOOK_CDECL BrParseVectorFloat(br_lexer* l, br_float* v, br_int_32 m
 br_int_32 C2_HOOK_CDECL BrParseMatrixFixed(br_lexer* l, br_fixed_ls* m, br_int_32 width, br_int_32 max_h) {
     int n;
 
-    if (l->current.id == T_LSQUARE) {
-        l->advance(l);
-    } else {
+    if (l->current.id != T_LSQUARE) {
         BrLexerTokenError(l, T_LSQUARE);
+    } else {
+        l->advance(l);
     }
-    for (n = 0; n < max_h; n++, m = m + width) {
+
+    for (n = 0; n < max_h; n++, m += width) {
 #ifdef BRENDER_FIX_BUGS
         if (l->current.id == T_RSQUARE) {
             break;
         }
 #endif
         BrParseVectorFixed(l, m, width);
+
         if (l->current.id == T_RSQUARE) {
-            n++;
             break;
         }
-        if (n != max_h - 1) {
-            if (l->current.id == T_COMMA) {
-                l->advance(l);
-            } else {
-                BrLexerTokenError(l, T_COMMA);
-            }
+
+        if (l->current.id != T_COMMA) {
+            BrLexerTokenError(l, T_COMMA);
+        } else {
+            l->advance(l);
         }
     }
-    if (l->current.id == T_RSQUARE) {
-        l->advance(l);
-    } else {
+
+    if (l->current.id != T_RSQUARE) {
         BrLexerTokenError(l, T_RSQUARE);
+    } else {
+        l->advance(l);
     }
+
     return n;
 }
 
@@ -571,34 +579,36 @@ br_int_32 C2_HOOK_CDECL BrParseMatrixFixed(br_lexer* l, br_fixed_ls* m, br_int_3
 br_int_32 C2_HOOK_CDECL BrParseMatrixFloat(br_lexer* l, br_float* m, br_int_32 width, br_int_32 max_h) {
     int n;
 
-    if (l->current.id == T_LSQUARE) {
-        l->advance(l);
-    } else {
+    if (l->current.id != T_LSQUARE) {
         BrLexerTokenError(l, T_LSQUARE);
+    } else {
+        l->advance(l);
     }
-    for (n = 0; n < max_h; n++, m = m + width) {
+
+    for (n = 0; n < max_h; n++, m += width) {
 #ifdef BRENDER_FIX_BUGS
         if (l->current.id == T_RSQUARE) {
             break;
         }
 #endif
         BrParseVectorFloat(l, m, width);
+
         if (l->current.id == T_RSQUARE) {
-            n++;
             break;
         }
-        if (n != max_h - 1) {
-            if (l->current.id == T_COMMA) {
-                l->advance(l);
-            } else {
-                BrLexerTokenError(l, T_COMMA);
-            }
+
+        if (l->current.id != T_COMMA) {
+            BrLexerTokenError(l, T_COMMA);
+        } else {
+            l->advance(l);
         }
     }
-    if (l->current.id == T_RSQUARE) {
-        l->advance(l);
-    } else {
+
+    if (l->current.id != T_RSQUARE) {
         BrLexerTokenError(l, T_RSQUARE);
+    } else {
+        l->advance(l);
     }
+
     return n;
 }
