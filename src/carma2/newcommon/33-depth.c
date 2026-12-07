@@ -122,6 +122,18 @@ int gSwap_depth_effect_start;
 // GLOBAL: CARMA2_CHEAT 0x007a62e8
 int gSwap_depth_effect_end;
 
+// GLOBAL: CARMA2_HW 0x0074caa8
+// GLOBAL: CARMA2_CHEAT 0x00754148
+int gTrack_depth_colour_red;
+
+// GLOBAL: CARMA2_HW 0x0074cf2c
+// GLOBAL: CARMA2_CHEAT 0x007545cc
+int gTrack_depth_colour_green;
+
+// GLOBAL: CARMA2_HW 0x0074cad0
+// GLOBAL: CARMA2_CHEAT 0x00754170
+int gTrack_depth_colour_blue;
+
 // GLOBAL: CARMA2_HW 0x0079ec34
 // GLOBAL: CARMA2_SW 0x00795194
 // GLOBAL: CARMA2_CHEAT 0x007a62d4
@@ -403,6 +415,33 @@ void C2_HOOK_FASTCALL InstantDepthChange(tDepth_effect_type pType, br_pixelmap* 
 #endif
 #else
 inline void C2_HOOK_FASTCALL InstantDepthChange(tDepth_effect_type pType, br_pixelmap* pSky_texture, int pStart, int pEnd, int pRed, int pGreen, int pBlue, int pParam_8) {
+#else
+inline void C2_HOOK_FASTCALL InstantDepthChange(tDepth_effect_type pType, br_pixelmap* pSky_texture, int pStart, int pEnd, int pRed, int pGreen, int pBlue, int pParam_8) {
+
+    if (pType == eDepth_effect_none) {
+        pStart = 3;
+        pEnd = 3;
+    }
+    /* FIXME: pSky_texture and pParam_8 are unused on SW */
+    gHorizon_material->colour_map = gProgram_state.current_depth_effect.sky_texture;
+    BrMaterialUpdate(gHorizon_material, BR_MATU_ALL);
+    MungeSkyVs(gForward_sky_model, gHorizon_material);
+
+    gProgram_state.current_depth_effect.type = pType;
+    gProgram_state.current_depth_effect.start = pStart;
+    gProgram_state.current_depth_effect.end = pEnd;
+    gProgram_state.current_depth_effect.colour.red = pRed;
+    gProgram_state.current_depth_effect.colour.green = pGreen;
+    gProgram_state.current_depth_effect.colour.blue = pBlue;
+
+    gProgram_state.default_depth_effect.type = pType;
+    gProgram_state.default_depth_effect.start = pStart;
+    gProgram_state.default_depth_effect.end = pEnd;
+    gProgram_state.default_depth_effect.colour.red = pRed;
+    gProgram_state.default_depth_effect.colour.green = pGreen;
+    gProgram_state.default_depth_effect.colour.blue = pBlue;
+}
+#endif
 
     if (pType == eDepth_effect_none) {
         pStart = 3;
@@ -1101,6 +1140,36 @@ void C2_HOOK_STDCALL DecreaseAngle(void) {
         sprintf(s, "Camera angle decreased to %d", gProgram_state.current_depth_effect.end);
         NewTextHeadupSlot(4, 0, 500, -1, s);
     }
+}
+
+// FUNCTION: CARMA2_HW 0x00446cc0
+// FUNCTION: CARMA2_SW 0x00446d40
+// FUNCTION: CARMA2_CHEAT 0x004471e0
+void C2_HOOK_FASTCALL ToggleDepthMode(void) {
+
+    switch (gProgram_state.current_depth_effect.type) {
+    case eDepth_effect_fog:
+        InstantDepthChange(eDepth_effect_none, gProgram_state.current_depth_effect.sky_texture, 0, 0, 0, 0, 0, gProgram_state.racing);
+#ifdef REC2_HW
+        InstantDepthChange(eDepth_effect_colour, gProgram_state.current_depth_effect.sky_texture, 10, 0, gTrack_depth_colour_red, gTrack_depth_colour_green, gTrack_depth_colour_blue, gProgram_state.racing);
+#endif
+        NewTextHeadupSlot(4, 0, 500, -1, "Colour Fog mode");
+        break;
+    case eDepth_effect_colour:
+        InstantDepthChange(eDepth_effect_none, gProgram_state.current_depth_effect.sky_texture, 0, 0, 0, 0, 0, gProgram_state.racing);
+        NewTextHeadupSlot(4, 0, 500, -1, "Depth effects disabled");
+        break;
+    case eDepth_effect_none:
+        InstantDepthChange(eDepth_effect_darkness, gProgram_state.current_depth_effect.sky_texture, 8, 0, 0, 0, 0, gProgram_state.racing);
+        NewTextHeadupSlot(4, 0, 500, -1, "Darkness mode");
+        break;
+    case eDepth_effect_darkness:
+        InstantDepthChange(eDepth_effect_none, gProgram_state.current_depth_effect.sky_texture, 0, 0, 0, 0, 0, gProgram_state.racing);
+        InstantDepthChange(eDepth_effect_fog, gProgram_state.current_depth_effect.sky_texture, 10, 0, 0xf8, 0xf8, 0xf8, gProgram_state.racing);
+        NewTextHeadupSlot(4, 0, 500, -1, "Fog mode");
+        break;
+    }
+    gProgram_state.default_depth_effect.type = gProgram_state.current_depth_effect.type;
 }
 
 // FUNCTION: CARMA2_HW 0x00446e00
