@@ -2612,9 +2612,95 @@ void C2_HOOK_FASTCALL DoFullyDetaching(void) {
 
 // SplitModel
 
-// CreateSplitPoints
+// FUNCTION: CARMA2_HW 0x00430600
+// FUNCTION: CARMA2_SW 0x00430630
+// FUNCTION: CARMA2_CHEAT 0x004307d0
+void C2_HOOK_FASTCALL CreateSplitPoints(br_vector3* pDest1, br_vector3* pDest2, const br_vector3* pV1, const br_vector3* pV2, float pMin, float pMax) {
+    float t;
+    br_vector3 a;
+    br_vector3 b;
 
-// SplitCollisionShape
+    t = -((pMin - 0.007246377f) / (pMax - pMin));
+    BrVector3Scale(&a, pV1, 1.0f - t);
+    BrVector3Scale(&b, pV2, t);
+    BrVector3Add(pDest1, &a, &b);
+    t = -((pMin + 0.007246377f) / (pMax - pMin));
+    BrVector3Scale(&a, pV1, 1.0f - t);
+    BrVector3Scale(&b, pV2, t);
+    BrVector3Add(pDest2, &a, &b);
+
+}
+
+// FUNCTION: CARMA2_HW 0x004303c0
+// FUNCTION: CARMA2_SW 0x004303f0
+// FUNCTION: CARMA2_CHEAT 0x00430590
+void C2_HOOK_FASTCALL SplitCollisionShape(tPhysics_shape* pShape, tCollision_shape_polyhedron* pPositive, tCollision_shape_polyhedron* pNegative, const br_vector4* pPlane) {
+    br_vector3* positive;
+    br_vector3* negative;
+    int count_positive;
+    int count_negative;
+    int i;
+    int a;
+    int b;
+    float distances[16];
+    int sides[16];
+
+    if (pShape->common.type != kCollisionShapeType_Polyhedron) {
+        PDFatalError("Oooh no. I can't split that sort of shape, Mrs Jabberwok.");
+    }
+    positive = pPositive->polyhedron.points;
+    negative = pNegative->polyhedron.points;
+    count_positive = 0;
+    count_negative = 0;
+    for (i = 0; i < pShape->polyhedron.polyhedron.count_points && i < (int)REC2_ASIZE(distances); i++) {
+        distances[i] = BrVector3Dot(&pShape->polyhedron.polyhedron.points[i], pPlane) - pPlane->v[3];
+        if (distances[i] > 0.0f) {
+            BrVector3Copy(positive, &pShape->polyhedron.polyhedron.points[i]);
+            positive++;
+            count_positive++;
+            sides[i] = 1;
+        } else {
+            BrVector3Copy(negative, &pShape->polyhedron.polyhedron.points[i]);
+            negative++;
+            count_negative++;
+            sides[i] = 2;
+        }
+    }
+    for (i = 0; i < pShape->polyhedron.polyhedron.count_edges; i++) {
+        if (count_positive >= 16 || count_negative >= 16) {
+            break;
+        }
+        a = pShape->polyhedron.polyhedron.edges[i].index1;
+        b = pShape->polyhedron.polyhedron.edges[i].index2;
+        if (sides[a] != sides[b]) {
+            if (sides[a] == 1) {
+                CreateSplitPoints(positive, negative, &pShape->polyhedron.polyhedron.points[a], &pShape->polyhedron.polyhedron.points[b], distances[a], distances[b]);
+            } else {
+                CreateSplitPoints(positive, negative, &pShape->polyhedron.polyhedron.points[b], &pShape->polyhedron.polyhedron.points[a], distances[b], distances[a]);
+            }
+            positive++;
+            negative++;
+            count_positive++;
+            count_negative++;
+        }
+    }
+    pPositive->polyhedron.count_points = count_positive;
+    pNegative->polyhedron.count_points = count_negative;
+    if (count_positive >= 4) {
+        FillInShape((tPhysics_shape*)pPositive);
+    } else {
+        pPositive->polyhedron.count_points = 0;
+        pPositive->polyhedron.count_edges = 0;
+        pPositive->polyhedron.count_planes = 0;
+    }
+    if (count_negative >= 4) {
+        FillInShape((tPhysics_shape*)pNegative);
+    } else {
+        pNegative->polyhedron.count_points = 0;
+        pNegative->polyhedron.count_edges = 0;
+        pNegative->polyhedron.count_planes = 0;
+    }
+}
 
 // SplitCarCollisionShapes
 
