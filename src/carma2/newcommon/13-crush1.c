@@ -46,6 +46,7 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include "26-oppoproc.h"
+#include "globvrme.h"
 
 // GLOBAL: CARMA2_HW 0x0058f808
 // GLOBAL: CARMA2_SW 0x0058a808
@@ -1584,10 +1585,10 @@ inline void C2_HOOK_FASTCALL InitModelCrushData(tCar_spec* pCar_spec) {
 // FUNCTION: CARMA2_SW 0x0042c390
 // FUNCTION: CARMA2_CHEAT 0x0042c4a0
 float C2_HOOK_FASTCALL PointEdgeDistSq(const br_vector3* pP, const br_vector3* pA, const br_vector3* pB) {
-    float proj;
+    br_vector3 pAB;
     br_vector3 pAP;
     br_vector3 pProj;
-    br_vector3 pAB;
+    float proj;
 
     BrVector3Sub(&pAB, pB, pA);
     BrVector3Sub(&pAP, pP, pA);
@@ -1599,8 +1600,7 @@ float C2_HOOK_FASTCALL PointEdgeDistSq(const br_vector3* pP, const br_vector3* p
     }
     BrVector3Scale(&pProj, &pAB, proj);
     BrVector3Add(&pProj, &pProj, pA);
-    BrVector3Sub(&pProj, pP, &pProj);
-    return BrVector3LengthSquared(&pProj);
+    return Vector3DistanceSquared(pP, &pProj);
 }
 
 #ifdef REC2_MATCHING
@@ -7223,6 +7223,7 @@ int C2_HOOK_FASTCALL RepairModel(br_model* pModel, tRepair_model_context* pConte
     float delta;
     int i;
     int j;
+    br_vertex* vertex;
 
     if (pModel == NULL || (user_detail_model = pModel->user) == NULL || (vertex_data = user_detail_model->field_0x4) == NULL) {
         return 0;
@@ -7231,32 +7232,35 @@ int C2_HOOK_FASTCALL RepairModel(br_model* pModel, tRepair_model_context* pConte
         PDFatalError("Dog gone it, there's a lot of vertices on that model.");
     }
     repaired = 0.0f;
-    for (i = 0; i < pModel->nvertices; i++) {
+    vertex = pModel->vertices;
+    for (i = 0; i < pModel->nvertices; i++, vertex++) {
         ExpandVector3(&pos, &vertex_data[i].p, -10.0f, 10.0f);
-        BrVector3Copy(&old_pos, &pModel->vertices[i].p);
+        BrVector3Copy(&old_pos, &vertex->p);
         for (j = 0; j < 3; j++) {
             deflection = (float)fabs(pos.v[j] - old_pos.v[j]);
-            if (deflection <= 0.0f) {
-                mash[i].v[j] = 0.0f;
-            } else {
+            if (deflection > 0.0f) {
                 *pContext->total_deflection += deflection;
-                if (pos.v[j] >= old_pos.v[j]) {
-                    pModel->vertices[i].p.v[j] += pContext->repair_step;
-                    if (pos.v[j] < pModel->vertices[i].p.v[j]) {
-                        pModel->vertices[i].p.v[j] = pos.v[j];
+                if (pos.v[j] < old_pos.v[j]) {
+                    vertex->p.v[j] -= pContext->repair_step;
+                    if (vertex->p.v[j] < pos.v[j]) {
+                        vertex->p.v[j] = pos.v[j];
                     }
-                    delta = pModel->vertices[i].p.v[j] - old_pos.v[j];
-                    repaired += delta;
-                } else {
-                    pModel->vertices[i].p.v[j] = pModel->vertices[i].p.v[j] - pContext->repair_step;
-                    if (pos.v[j] > pModel->vertices[i].p.v[j]) {
-                        pModel->vertices[i].p.v[j] = pos.v[j];
-                    }
-                    delta = pModel->vertices[i].p.v[j] - old_pos.v[j];
+                    delta = vertex->p.v[j] - old_pos.v[j];
                     repaired -= delta;
+                    mash[i].v[j] = delta;
+                    vertex_data[i].flags &= ~0x4;
+                } else {
+                    vertex->p.v[j] += pContext->repair_step;
+                    if (vertex->p.v[j] > pos.v[j]) {
+                        vertex->p.v[j] = pos.v[j];
+                    }
+                    delta = vertex->p.v[j] - old_pos.v[j];
+                    repaired += delta;
+                    mash[i].v[j] = delta;
+                    vertex_data[i].flags &= ~0x4;
                 }
-                mash[i].v[j] = delta;
-                vertex_data[i].flags &= ~0x4;
+            } else {
+                mash[i].v[j] = 0.0f;
             }
         }
     }
