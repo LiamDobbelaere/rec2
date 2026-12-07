@@ -491,6 +491,7 @@ tNet_game_details* gCurrent_net_game;
 int gPratcam_on = 1;
 
 // GLOBAL: CARMA2_HW 0x006aaa30
+// GLOBAL: CARMA2_SW 0x006a4480
 // GLOBAL: CARMA2_CHEAT 0x006b25a8
 int gCockpit_on;
 
@@ -806,6 +807,11 @@ int gJump_start_fine[3];
 //float gCar_time_value[3];
 //int gTyping_slot;
 //int gCunning_stunt_bonus[3];
+
+// GLOBAL: CARMA2_HW 0x007634ec
+// GLOBAL: CARMA2_SW 0x00759a4c
+// GLOBAL: CARMA2_CHEAT 0x0076ab8c
+int gCountRaceGroups;
 
 // GLOBAL: CARMA2_HW 0x007634f0
 // GLOBAL: CARMA2_SW 0x00759a50
