@@ -234,6 +234,7 @@ br_pixelmap* C2_HOOK_CDECL BrMapFind(const char* pattern) {
 }
 
 // FUNCTION: CARMA2_HW 0x0051f000
+// FUNCTION: CARMA2_SW 0x0051a6a0
 // FUNCTION: CARMA2_CHEAT 0x00524bf0
 br_map_find_cbfn* C2_HOOK_CDECL BrMapFindHook(br_map_find_cbfn* hook) {
     br_map_find_cbfn* old;
@@ -373,6 +374,7 @@ br_uint_32 C2_HOOK_CDECL BrTableRemoveMany(br_pixelmap** items, int n) {
 }
 
 // FUNCTION: CARMA2_HW 0x0051f1f0
+// FUNCTION: CARMA2_SW 0x0051a890
 // FUNCTION: CARMA2_CHEAT 0x00524de0
 br_uint_32 C2_HOOK_CDECL BrTableFindMany(const char* pattern, br_pixelmap** items, int max) {
 
@@ -380,6 +382,7 @@ br_uint_32 C2_HOOK_CDECL BrTableFindMany(const char* pattern, br_pixelmap** item
 }
 
 // FUNCTION: CARMA2_HW 0x0051f210
+// FUNCTION: CARMA2_SW 0x0051a8b0
 // FUNCTION: CARMA2_CHEAT 0x00524e00
 br_uint_32 C2_HOOK_CDECL BrTableCount(const char* pattern) {
 

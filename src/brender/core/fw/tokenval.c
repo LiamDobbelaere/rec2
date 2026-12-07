@@ -862,6 +862,7 @@ void C2_HOOK_STDCALL DumpObject(br_object* h, char* prefix, char* info, br_putli
 }
 
 // FUNCTION: CARMA2_HW 0x0052e9e0
+// FUNCTION: CARMA2_SW 0x0052a080
 // FUNCTION: CARMA2_CHEAT 0x005345d0
 void C2_HOOK_CDECL BrTokenValueDump(br_token_value* tv, char* prefix, br_putline_cbfn* putline, void* arg) {
 #ifdef REC2_MATCHING

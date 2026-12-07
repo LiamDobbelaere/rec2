@@ -313,6 +313,7 @@ void C2_HOOK_FASTCALL KillLightingEffects(void) {
 }
 
 // FUNCTION: CARMA2_HW 0x00486d80
+// FUNCTION: CARMA2_SW 0x00483eb0
 // FUNCTION: CARMA2_CHEAT 0x004870a0
 void C2_HOOK_FASTCALL InitLightingEffects(void) {
 

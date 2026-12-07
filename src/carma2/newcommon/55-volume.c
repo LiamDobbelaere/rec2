@@ -50,6 +50,7 @@ const char* gSpecial_effects_boundary_choices[4] = {
 };
 
 // FUNCTION: CARMA2_HW 0x004ff110
+// FUNCTION: CARMA2_SW 0x004fa9f0
 tSpecial_volume* C2_HOOK_FASTCALL GetDefaultSpecialVolumeForWater(void) {
     return gDefault_water_spec_vol_real;
 }

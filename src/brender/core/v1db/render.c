@@ -417,6 +417,7 @@ void C2_HOOK_CDECL BrDbSceneRenderBegin(br_actor* world, br_actor* camera) {
 }
 
 // FUNCTION: CARMA2_HW 0x00521e10
+// FUNCTION: CARMA2_SW 0x0051d4b0
 // FUNCTION: CARMA2_CHEAT 0x00527a00
 br_renderbounds_cbfn* C2_HOOK_CDECL BrDbSetRenderBoundsCallback(br_renderbounds_cbfn* new_cbfn) {
     br_renderbounds_cbfn* old_cbfn;
@@ -444,6 +445,7 @@ void C2_HOOK_STDCALL SetViewport(br_pixelmap* buffer) {
 }
 
 // FUNCTION: CARMA2_HW 0x00521e50
+// FUNCTION: CARMA2_SW 0x0051d4f0
 // FUNCTION: CARMA2_CHEAT 0x00527a40
 void C2_HOOK_CDECL BrZbSceneRenderBegin(br_actor* world, br_actor* camera, br_pixelmap* colour_buffer, br_pixelmap* depth_buffer) {
 
@@ -460,6 +462,7 @@ void C2_HOOK_CDECL BrZbSceneRenderBegin(br_actor* world, br_actor* camera, br_pi
 }
 
 // FUNCTION: CARMA2_HW 0x00521fd0
+// FUNCTION: CARMA2_SW 0x0051d670
 // FUNCTION: CARMA2_CHEAT 0x00527bc0
 void C2_HOOK_CDECL BrZbSceneRenderAdd(br_actor* tree) {
 
@@ -467,6 +470,7 @@ void C2_HOOK_CDECL BrZbSceneRenderAdd(br_actor* tree) {
 }
 
 // FUNCTION: CARMA2_HW 0x005226a0
+// FUNCTION: CARMA2_SW 0x0051dd40
 // FUNCTION: CARMA2_CHEAT 0x00528290
 void C2_HOOK_CDECL BrZbSceneRenderEnd(void) {
 
@@ -516,6 +520,7 @@ void C2_HOOK_CDECL BrZsSceneRenderBegin(br_actor* world, br_actor* camera, br_pi
 }
 
 // FUNCTION: CARMA2_HW 0x00522ae0
+// FUNCTION: CARMA2_SW 0x0051e180
 // FUNCTION: CARMA2_CHEAT 0x005286d0
 void C2_HOOK_CDECL BrZsSceneRenderAdd(br_actor* tree) {
 
@@ -523,6 +528,7 @@ void C2_HOOK_CDECL BrZsSceneRenderAdd(br_actor* tree) {
 }
 
 // FUNCTION: CARMA2_HW 0x00522af0
+// FUNCTION: CARMA2_SW 0x0051e190
 // FUNCTION: CARMA2_CHEAT 0x005286e0
 void C2_HOOK_CDECL BrZsSceneRenderEnd(void) {
 
@@ -554,6 +560,7 @@ void C2_HOOK_CDECL BrZsSceneRender(br_actor* world, br_actor* camera, br_pixelma
 }
 
 // FUNCTION: CARMA2_HW 0x00522c70
+// FUNCTION: CARMA2_SW 0x0051e310
 // FUNCTION: CARMA2_CHEAT 0x00528860
 br_primitive_cbfn* C2_HOOK_CDECL BrZsPrimitiveCallbackSet(br_primitive_cbfn* new_cbfn) {
     br_primitive_cbfn* old_cbfn;
@@ -633,6 +640,7 @@ void C2_HOOK_CDECL BrZsbSceneRender(br_actor* world, br_actor* camera, br_pixelm
 }
 
 // FUNCTION: CARMA2_HW 0x00523040
+// FUNCTION: CARMA2_SW 0x0051e6e0
 // FUNCTION: CARMA2_CHEAT 0x00528c30
 void C2_HOOK_CDECL BrZbModelRender(br_actor* actor, br_model* model, br_material* material, br_uint_8 style, int on_screen, int use_custom) {
 
@@ -648,6 +656,7 @@ void C2_HOOK_CDECL BrZsModelRender(br_actor* actor, br_model* model, br_material
 }
 
 // FUNCTION: CARMA2_HW 0x005230a0
+// FUNCTION: CARMA2_SW 0x0051e740
 // FUNCTION: CARMA2_CHEAT 0x00528c90
 br_renderbounds_cbfn* C2_HOOK_CDECL BrZbRenderBoundsCallbackSet(br_renderbounds_cbfn* new_cbfn) {
 
@@ -659,6 +668,7 @@ br_renderbounds_cbfn* C2_HOOK_CDECL BrZbRenderBoundsCallbackSet(br_renderbounds_
 }
 
 // FUNCTION: CARMA2_HW 0x00523100
+// FUNCTION: CARMA2_SW 0x0051e7a0
 // FUNCTION: CARMA2_CHEAT 0x00528cf0
 br_renderbounds_cbfn* C2_HOOK_CDECL BrZsRenderBoundsCallbackSet(br_renderbounds_cbfn* new_cbfn) {
 

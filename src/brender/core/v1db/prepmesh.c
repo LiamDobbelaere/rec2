@@ -298,6 +298,7 @@ int C2_HOOK_CDECL TVCompare_MVN(const void* p1, const void* p2) {
 }
 
 // FUNCTION: CARMA2_HW 0x0051f5f0
+// FUNCTION: CARMA2_SW 0x0051ac90
 // FUNCTION: CARMA2_CHEAT 0x005251e0
 br_fraction C2_HOOK_STDCALL BrScalarToFractionClamp(br_scalar s) {
     if (s <= -1.0f) {

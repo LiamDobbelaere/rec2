@@ -42,6 +42,7 @@ br_filesystem BrStdioFilesystem = {
 br_filesystem* _BrDefaultFilesystem = &BrStdioFilesystem;
 
 // FUNCTION: CARMA2_HW 0x0053f660
+// FUNCTION: CARMA2_SW 0x0053ad00
 // FUNCTION: CARMA2_CHEAT 0x00545250
 br_uint_32 C2_HOOK_CDECL BrStdioAttributes(void) {
     return BR_FS_ATTR_READABLE | BR_FS_ATTR_WRITEABLE | BR_FS_ATTR_HAS_TEXT | BR_FS_ATTR_HAS_BINARY | BR_FS_ATTR_HAS_ADVANCE;
@@ -135,6 +136,7 @@ void* C2_HOOK_CDECL BrStdioOpenWrite(const char* name, int mode) {
 }
 
 // FUNCTION: CARMA2_HW 0x0053f8d0
+// FUNCTION: CARMA2_SW 0x0053af70
 // FUNCTION: CARMA2_CHEAT 0x005454c0
 void C2_HOOK_CDECL BrStdioClose(void* f) {
 
@@ -142,12 +144,14 @@ void C2_HOOK_CDECL BrStdioClose(void* f) {
 }
 
 // FUNCTION: CARMA2_HW 0x0053f8e0
+// FUNCTION: CARMA2_SW 0x0053af80
 // FUNCTION: CARMA2_CHEAT 0x005454d0
 int C2_HOOK_CDECL BrStdioEof(void* f) {
     return feof((FILE*)f);
 }
 
 // FUNCTION: CARMA2_HW 0x0053f8f0
+// FUNCTION: CARMA2_SW 0x0053af90
 // FUNCTION: CARMA2_CHEAT 0x005454e0
 int C2_HOOK_CDECL BrStdioGetChar(void* f) {
 
@@ -155,12 +159,14 @@ int C2_HOOK_CDECL BrStdioGetChar(void* f) {
 }
 
 // FUNCTION: CARMA2_HW 0x0053f920
+// FUNCTION: CARMA2_SW 0x0053afc0
 // FUNCTION: CARMA2_CHEAT 0x00545510
 void C2_HOOK_CDECL BrStdioPutChar(int c, void* f) {
     fputc(c, f);
 }
 
 // FUNCTION: CARMA2_HW 0x0053f940
+// FUNCTION: CARMA2_SW 0x0053afe0
 // FUNCTION: CARMA2_CHEAT 0x00545530
 br_size_t C2_HOOK_CDECL BrStdioRead(void* buf, br_size_t size, unsigned int n, void* f) {
     int i;

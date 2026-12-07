@@ -272,6 +272,7 @@ br_error C2_HOOK_CDECL BrDevContainedFind(br_object** ph, br_token type, const c
 }
 
 // FUNCTION: CARMA2_HW 0x00528b90
+// FUNCTION: CARMA2_SW 0x00524210
 // FUNCTION: CARMA2_CHEAT 0x0052e780
 br_error C2_HOOK_CDECL BrDevContainedFindMany(br_object** objects, br_int_32 max_objects, br_int_32* pnum_objects, br_token type, const char* pattern, br_token_value* tv) {
     int i;

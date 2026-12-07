@@ -629,6 +629,7 @@ void C2_HOOK_FASTCALL KillThePixies(void) {
 }
 
 // FUNCTION: CARMA2_HW 0x004640d0
+// FUNCTION: CARMA2_SW 0x00463b30
 void C2_HOOK_FASTCALL CheckAvailabilityOfThisFont(int pFont) {
 
     if (!gPoly_fonts[pFont].available) {
@@ -886,6 +887,7 @@ br_model* C2_HOOK_FASTCALL CreateCharacterModel(int width, int height, int textu
 }
 
 // FUNCTION: CARMA2_HW 0x00464cf0
+// FUNCTION: CARMA2_SW 0x00464850
 br_material* C2_HOOK_FASTCALL CreatePolyMaterial(int pTexture_id) {
     br_material *material;
 

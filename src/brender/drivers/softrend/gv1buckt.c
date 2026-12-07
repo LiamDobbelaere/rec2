@@ -107,6 +107,7 @@ br_int_32 C2_HOOK_CDECL _M_br_geometry_v1_buckets_soft_space(br_geometry_v1_buck
 }
 
 // FUNCTION: CARMA2_HW 0x00541360
+// FUNCTION: CARMA2_SW 0x0053ca00
 // FUNCTION: CARMA2_CHEAT 0x00546f50
 br_tv_template* C2_HOOK_CDECL _M_br_geometry_v1_buckets_soft_templateQuery(br_geometry_v1_buckets_soft* self) {
 

@@ -14,6 +14,7 @@
 #include "core/std/brstdlib.h"
 
 // FUNCTION: CARMA2_HW 0x0053c230
+// FUNCTION: CARMA2_SW 0x005378d0
 br_error C2_HOOK_CDECL _M_br_device_pixelmap_gen_match(br_device_pixelmap* self, br_device_pixelmap** newpm, br_token_value* tv) {
 
     return 0;

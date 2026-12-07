@@ -220,6 +220,7 @@ void C2_HOOK_CDECL RenderConvert3(brp_block* block, brp_vertex* v0, brp_vertex* 
 }
 
 // FUNCTION: CARMA2_HW 0x005465e0
+// FUNCTION: CARMA2_SW 0x00541c80
 void C2_HOOK_CDECL RenderConvert4(brp_block* block, brp_vertex* v0, brp_vertex* v1, brp_vertex* v2, brp_vertex* v3) {
     int c;
     br_uint_32 m;

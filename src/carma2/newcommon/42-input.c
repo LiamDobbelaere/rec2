@@ -450,6 +450,7 @@ int C2_HOOK_FASTCALL PDKeyDown(int pKey_index) {
 }
 
 // FUNCTION: CARMA2_HW 0x004829f0
+// FUNCTION: CARMA2_SW 0x0047fb30
 // FUNCTION: CARMA2_CHEAT 0x00482d10
 int C2_HOOK_FASTCALL PDKeyDown3(int pIndex) {
 
@@ -745,6 +746,7 @@ void C2_HOOK_FASTCALL AddRollingNumber(tU32 pNumber, int pWidth, int pX, int pY)
 
 #ifdef REC2_MATCHING
 // FUNCTION: CARMA2_HW 0x00483e90
+// FUNCTION: CARMA2_SW 0x00480fd0
 void C2_HOOK_FASTCALL FUN_00483e90(void) {
     /* Unused */
 }

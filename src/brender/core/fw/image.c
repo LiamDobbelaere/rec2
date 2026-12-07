@@ -37,6 +37,7 @@ br_boolean C2_HOOK_CDECL BrImageRemove(br_image* img) {
 }
 
 // FUNCTION: CARMA2_HW 0x0052ff10
+// FUNCTION: CARMA2_SW 0x0052b5b0
 // FUNCTION: CARMA2_CHEAT 0x00535b00
 br_image* C2_HOOK_CDECL BrImageFind(const char* pattern) {
     char* c;
