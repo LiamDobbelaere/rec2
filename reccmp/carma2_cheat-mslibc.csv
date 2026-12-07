@@ -78,6 +78,7 @@ address,type,name
 0x0057e2c0,library,_ceil
 0x0057e3c0,library,_strpbrk
 0x0057e280,library,_clearerr
+0x0057e200,library,_fgets
 0x0057e400,library,_ctime
 0x0057e420,library,__aulldiv
 0x0057e630,library,__amsg_exit
