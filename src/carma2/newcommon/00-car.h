@@ -34,6 +34,8 @@ extern int gOver_shoot;
 extern int gFace_num__car;
 extern tFace_ref gFace_list__car[300];
 extern br_scalar gMin_world_y;
+extern tControl_car_cbfn* ControlCar[6];
+extern int gControl__car;
 
 extern void C2_HOOK_FASTCALL DamageUnit(tCar_spec* pCar, tDamage_type pUnit_type, int pDamage_amount);
 
@@ -79,7 +81,7 @@ extern void C2_HOOK_FASTCALL NewFaceListCallBack(tPhysics_object* pObject, tFace
 
 extern int C2_HOOK_FASTCALL IsCarInTheSea(void);
 
-// RememberSafePosition
+extern void C2_HOOK_FASTCALL RememberSafePosition(tCar_spec* car, tU32 pTime_difference);
 
 // ControlNetCars
 
@@ -232,6 +234,7 @@ extern void C2_HOOK_FASTCALL AdjustDownForce(void);
 extern void C2_HOOK_FASTCALL FreezeMechanics(void);
 
 extern void C2_HOOK_FASTCALL PutOpponentsInNeutral(void);
+extern void C2_HOOK_FASTCALL FlyCar(tCar_spec* pCar, float pDelta_time);
 
 extern void C2_HOOK_FASTCALL FlyCar(tCar_spec* pCar, float pDelta_time);
 
