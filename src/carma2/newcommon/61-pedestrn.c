@@ -3547,16 +3547,47 @@ int C2_HOOK_FASTCALL FUN_0040b5a0(tPed_character_instance* pCharacter, const cha
     return -1;
 }
 
-// BonerPassiveCollision
+// FUNCTION: CARMA2_HW 0x0040b620
+// FUNCTION: CARMA2_SW 0x0040b610
+// FUNCTION: CARMA2_CHEAT 0x0040b690
+int C2_HOOK_FASTCALL BonerPassiveCollision(tPed_character_instance* pCharacter, tPhysics_object* pOther) {
+    tPhysics_object* object;
+
+    if (pCharacter->field_0x14 == 0) {
+        return 1;
+    }
+    object = TurnPhysicsOn(pCharacter);
+    pCharacter->field_0x14 |= 0x4;
+    if (gPed_vtable->passive_collision != NULL) {
+        gPed_vtable->passive_collision(pCharacter, object, pOther);
+    }
+    return 0;
+}
 
 // FUNCTION: CARMA2_HW 0x0040b760
 // FUNCTION: CARMA2_SW 0x0040b750
+// FUNCTION: CARMA2_CHEAT 0x0040b7e0
 int C2_HOOK_FASTCALL BonerActiveHalted(tPed_character_instance* pCharacter) {
 
     return BonerActiveHalted2(pCharacter, 0);
 }
 
-// BonerPedMovedByPhysics
+// FUNCTION: CARMA2_HW 0x0040b770
+// FUNCTION: CARMA2_SW 0x0040b760
+// FUNCTION: CARMA2_CHEAT 0x0040b7f0
+void C2_HOOK_FASTCALL BonerPedMovedByPhysics(tPed_character_instance* pCharacter, undefined4 pArg2) {
+    tPhysics_object* object;
+
+    if (pCharacter->field_0x14 & 0x1) {
+        RecalculateOrientationOfRoot(pCharacter);
+        SetCharacterBonePositions(pCharacter, 3, 0);
+        object = pCharacter->personality->form->simple_physicing[(tS8)pCharacter->field_0x5].collision_info;
+        BrVector3Copy(&pCharacter->field_0xd8, &object->v);
+        if (gPed_vtable->moved_by_physics != NULL) {
+            gPed_vtable->moved_by_physics(pCharacter, object, pArg2);
+        }
+    }
+}
 
 #ifdef REC2_MATCHING
 #pragma auto_inline(off)
