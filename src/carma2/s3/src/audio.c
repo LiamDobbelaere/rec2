@@ -1634,10 +1634,23 @@ tS3_error_codes C2_HOOK_FASTCALL S3MIDILoadSong(tS3_channel* pChannel) {
 // FUNCTION: CARMA2_SW 0x005603ea
 // FUNCTION: CARMA2_CHEAT 0x0056a93a
 void C2_HOOK_FASTCALL S3ReverseSample(tS3_effect_tag pEffect, tS3_sound_tag pTag) {
-    tS3_channel* channel = S3GetChannelForTag(pTag);
-    if (channel != NULL) {
-        PDReverseAudio(channel);
+    int unused1;
+    int unused4;
+    int unused5;
+    int unused13;
+    tS3_channel* channel;
+    int unused8;
+
+    (void)unused1;
+    (void)unused4;
+    (void)unused5;
+    (void)unused13;
+    (void)unused8;
+    channel = S3GetChannelForTag(pTag);
+    if (channel == NULL) {
+        return;
     }
+    PDReverseAudio(channel);
 }
 
 // FUNCTION: CARMA2_HW 0x00564d75
