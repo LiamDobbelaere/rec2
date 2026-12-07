@@ -617,7 +617,19 @@ void C2_HOOK_CDECL ARDoSingleVariedSession(int pType, uintptr_t pOwner, int pCou
     AREndPipingSession();
 }
 
-// ARResetPipePlayToEnd
+// FUNCTION: CARMA2_HW 0x00402dd0
+// FUNCTION: CARMA2_SW 0x00402dd0
+// FUNCTION: CARMA2_CHEAT 0x00402dd0
+void C2_HOOK_FASTCALL ARResetPipePlayToEnd(void) {
+    gPipe_play_ptr = gPipe_record_ptr;
+}
+
+// FUNCTION: CARMA2_HW 0x00402de0
+// FUNCTION: CARMA2_SW 0x00402de0
+// FUNCTION: CARMA2_CHEAT 0x00402de0
+void C2_HOOK_FASTCALL ARResetPipePlayToBeginning(void) {
+    gPipe_play_ptr = gPipe_buffer_oldest;
+}
 
 // FUNCTION: CARMA2_HW 0x00402df0
 // FUNCTION: CARMA2_SW 0x00402df0
@@ -628,6 +640,7 @@ tU8* C2_HOOK_FASTCALL ARGetPipePlayPtr(void) {
 
 // FUNCTION: CARMA2_HW 0x00402e00
 // FUNCTION: CARMA2_SW 0x00402e00
+// FUNCTION: CARMA2_CHEAT 0x00402e00
 void C2_HOOK_FASTCALL ARSetPipePlayPtr(tU8* pPtr) {
     gPipe_play_ptr = pPtr;
 }
