@@ -18,7 +18,7 @@ tFrontend_spec gFrontend_NETWORK_SUMMARY = {
     "NetworkSummary",
     30000,
     80,
-    NULL /* FIXME: NetSummary_Infunc */,
+    NetSummary_Infunc,
     Generic_Outfunc,
     NetSummary_MenuHandler,
     &gFrontend_MAIN,
