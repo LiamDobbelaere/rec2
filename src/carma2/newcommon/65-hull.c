@@ -8,6 +8,10 @@
 
 #include "65-hull.h"
 
+#include "c2_stdlib.h"
+
+#include <string.h>
+
 // GLOBAL: CARMA2_HW 0x0067942c
 // GLOBAL: CARMA2_SW 0x00673b9c
 // GLOBAL: CARMA2_CHEAT 0x00680cdc
@@ -18,12 +22,110 @@ tCollision_shape_polyhedron_data* gPolyhedron_to_sort;
 // GLOBAL: CARMA2_CHEAT 0x00680cd0
 br_vector3 gPhysics_reference_normal_comparison;
 
-// STUB: CARMA2_HW 0x00420910
-// STUB: CARMA2_SW 0x00420990
-// STUB: CARMA2_CHEAT 0x00420b70
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
+#if defined(REC2_MATCHING) && defined(_MSC_VER)
+#pragma inline_depth(0)
+#endif
+
+// FUNCTION: CARMA2_HW 0x00420910
+// FUNCTION: CARMA2_SW 0x00420990
+// FUNCTION: CARMA2_CHEAT 0x00420b70
 tPhysicsError C2_HOOK_FASTCALL ConvexHull2D(tCollision_shape_polyhedron_data* pPolyhedron) {
-    NOT_IMPLEMENTED();
+    int first;
+    int i;
+    int index_min;
+    int new_count;
+    int read_index;
+    int write_index;
+    int indices[301];
+    br_vector3 saved_points[300];
+    br_vector3 edge1;
+    br_vector3 edge2;
+    br_vector3 normal;
+
+    first = 0;
+    while (Collinear(&pPolyhedron->points[first], &pPolyhedron->points[first + 1], &pPolyhedron->points[first + 2])) {
+        first += 1;
+        if (first == pPolyhedron->count_points - 3) {
+            return ePhysicsError_UnknownShapeType;
+        }
+    }
+
+    BrVector3Sub(&edge2, &pPolyhedron->points[first + 2], &pPolyhedron->points[first]);
+    BrVector3Sub(&edge1, &pPolyhedron->points[first + 1], &pPolyhedron->points[first]);
+    BrVector3Cross(&normal, &edge1, &edge2);
+    BrVector3Normalise(&gPhysics_reference_normal_comparison, &normal);
+
+    index_min = 0;
+    for (i = 1; i < pPolyhedron->count_points; i++) {
+        if (pPolyhedron->points[i].v[0] < pPolyhedron->points[index_min].v[0]
+            || (pPolyhedron->points[i].v[0] == pPolyhedron->points[index_min].v[0]
+                && (pPolyhedron->points[i].v[1] < pPolyhedron->points[index_min].v[1]
+                    || (pPolyhedron->points[i].v[1] == pPolyhedron->points[index_min].v[1]
+                        && pPolyhedron->points[i].v[2] < pPolyhedron->points[index_min].v[2])))) {
+            index_min = i;
+        }
+    }
+
+    BrVector3Copy(&edge1, &pPolyhedron->points[0]);
+    BrVector3Copy(&pPolyhedron->points[0], &pPolyhedron->points[index_min]);
+    BrVector3Copy(&pPolyhedron->points[index_min], &edge1);
+
+    for (i = 0; i < pPolyhedron->count_points; i++) {
+        indices[i + 1] = i;
+    }
+    gPolyhedron_to_sort = pPolyhedron;
+    qsort(&indices[2], pPolyhedron->count_points - 1, sizeof(indices[0]), CompareAngle);
+    indices[0] = indices[pPolyhedron->count_points];
+    indices[1] = 0;
+
+    new_count = 1;
+    write_index = 1;
+    for (read_index = 2; read_index <= pPolyhedron->count_points; ) {
+        BrVector3Sub(&edge1, &pPolyhedron->points[indices[write_index]], &pPolyhedron->points[indices[write_index - 1]]);
+        BrVector3Sub(&edge2, &pPolyhedron->points[indices[read_index]], &pPolyhedron->points[indices[write_index]]);
+        if (SignedTwiceAreaOf3DTriangle(&edge1, &edge2) <= 1e-6f) {
+            new_count -= 1;
+            write_index -= 1;
+        } else {
+            write_index += 1;
+            new_count += 1;
+            indices[write_index] = indices[read_index];
+            read_index += 1;
+        }
+    }
+
+    pPolyhedron->count_points = new_count;
+    pPolyhedron->count_edges = new_count;
+    pPolyhedron->count_planes = 1;
+    for (i = 0; i < new_count; i++) {
+        BrVector3Copy(&saved_points[i], &pPolyhedron->points[indices[i]]);
+    }
+    for (i = 0; i < pPolyhedron->count_points; i++) {
+        BrVector3Copy(&pPolyhedron->points[i], &saved_points[i]);
+        pPolyhedron->edges[i].index1 = i;
+        pPolyhedron->edges[i].index2 = i + 1;
+    }
+    pPolyhedron->edges[0].index2 = 0;
+    pPolyhedron->planes[0].v[0] = gPhysics_reference_normal_comparison.v[0];
+    pPolyhedron->planes[0].v[1] = gPhysics_reference_normal_comparison.v[1];
+    pPolyhedron->planes[0].v[2] = gPhysics_reference_normal_comparison.v[2];
+    pPolyhedron->planes[0].v[3] = pPolyhedron->planes[0].v[0] * pPolyhedron->points[0].v[0]
+        + pPolyhedron->planes[0].v[1] * pPolyhedron->points[0].v[1]
+        + pPolyhedron->planes[0].v[2] * pPolyhedron->points[0].v[2];
+    return ePhysicsError_Ok;
 }
+
+#if defined(REC2_MATCHING) && defined(_MSC_VER)
+#pragma inline_depth()
+#endif
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 // FUNCTION: CARMA2_HW 0x00420d60
 // FUNCTION: CARMA2_SW 0x00420de0
@@ -92,7 +194,20 @@ int C2_HOOK_FASTCALL Collinear(const br_vector3* pV1, const br_vector3* pV2, con
 
 // DRVector4Negate
 
-// ConstructTetrahedron
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
+// STUB: CARMA2_HW 0x004211f0
+// STUB: CARMA2_SW 0x00421270
+// STUB: CARMA2_CHEAT 0x00421440
+tPhysicsError C2_HOOK_FASTCALL ConstructTetrahedron(tCollision_shape_polyhedron_data* pPolyhedron, tPolyhedron_edge_indexes* pEdge_planes) {
+    NOT_IMPLEMENTED();
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 // CheckSignOfNormal
 
@@ -102,7 +217,20 @@ int C2_HOOK_FASTCALL Collinear(const br_vector3* pV1, const br_vector3* pV2, con
 
 // AdjustEdgePlanes
 
-// AddPointToPolyhedron
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
+// STUB: CARMA2_HW 0x00421790
+// STUB: CARMA2_SW 0x00421810
+// STUB: CARMA2_CHEAT 0x004219e0
+int C2_HOOK_FASTCALL AddPointToPolyhedron(tCollision_shape_polyhedron_data* pPolyhedron, br_vector3* pPoint, tU8 pPoint_index, tPolyhedron_edge_indexes* pEdge_planes) {
+    NOT_IMPLEMENTED();
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
 
 #ifdef REC2_MATCHING
 
@@ -133,19 +261,87 @@ tFUN_00421fd0* C2_HOOK_FASTCALL FUN_00421fd0(int pCount_points) {
 }
 #endif
 
-// AdjustEdges
+inline void C2_HOOK_FASTCALL AdjustEdges(tCollision_shape_polyhedron_data* pPolyhedron, tU8 pOld_index, tU8 pNew_index) {
+    int i;
 
-// PointOnShape
+    for (i = 0; i < pPolyhedron->count_edges; i++) {
+        if (pPolyhedron->edges[i].index1 == pOld_index) {
+            pPolyhedron->edges[i].index1 = pNew_index;
+        } else if (pPolyhedron->edges[i].index2 == pOld_index) {
+            pPolyhedron->edges[i].index2 = pNew_index;
+        }
+    }
+}
 
 #ifdef REC2_MATCHING
 #pragma auto_inline(off)
 #endif
 
-// STUB: CARMA2_HW 0x00420fb0
-// STUB: CARMA2_SW 0x00421030
-// STUB: CARMA2_CHEAT 0x00421200
+inline int C2_HOOK_FASTCALL PointOnShape(tCollision_shape_polyhedron_data* pPolyhedron, tU8 pIndex) {
+    int i;
+
+    for (i = 0; i < pPolyhedron->count_edges; i++) {
+        if (pPolyhedron->edges[i].index1 == pIndex) {
+            return 1;
+        }
+        if (pPolyhedron->edges[i].index2 == pIndex) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// FUNCTION: CARMA2_HW 0x00420fb0
+// FUNCTION: CARMA2_SW 0x00421030
+// FUNCTION: CARMA2_CHEAT 0x00421200
 tPhysicsError C2_HOOK_FASTCALL ConvexHull3D(tCollision_shape_polyhedron_data* pPolyhedron) {
-    NOT_IMPLEMENTED();
+    tU8 count;
+    tU8 i;
+    int original_count_points;
+    tPolyhedron_edge_indexes edge_planes[894];
+    br_vector3 original_points[300];
+    tPhysicsError error;
+
+    if (pPolyhedron->count_points > 300) {
+        pPolyhedron->count_points = 300;
+    }
+    memcpy(original_points, pPolyhedron->points, pPolyhedron->count_points * sizeof(br_vector3));
+    original_count_points = pPolyhedron->count_points;
+    error = ConstructTetrahedron(pPolyhedron, edge_planes);
+    if (error != ePhysicsError_Ok) {
+        if (error == ePhysicsError_UnknownShapeType) {
+            return ePhysicsError_UnknownShapeType;
+        }
+        pPolyhedron->count_points = original_count_points;
+        memcpy(pPolyhedron->points, original_points, pPolyhedron->count_points * sizeof(br_vector3));
+        error = ConvexHull2D(pPolyhedron);
+        if (error == ePhysicsError_Ok) {
+            return ePhysicsError_WireFrameHasNoPoints;
+        }
+        return error;
+    }
+    count = 4;
+    for (i = 0; i < original_count_points; i++) {
+        if (AddPointToPolyhedron(pPolyhedron, &original_points[i], count, edge_planes)) {
+            if (count != i) {
+                BrVector3Copy(&pPolyhedron->points[count], &original_points[i]);
+            }
+            count++;
+        }
+    }
+    pPolyhedron->count_points = count;
+    count = 0;
+    for (i = 0; i < pPolyhedron->count_points; i++) {
+        if (PointOnShape(pPolyhedron, i)) {
+            if (count != i) {
+                BrVector3Copy(&pPolyhedron->points[count], &pPolyhedron->points[i]);
+                AdjustEdges(pPolyhedron, i, count);
+            }
+            count++;
+        }
+    }
+    pPolyhedron->count_points = count;
+    return ePhysicsError_Ok;
 }
 
 #ifdef REC2_MATCHING
