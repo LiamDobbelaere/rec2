@@ -2653,7 +2653,7 @@ inline void C2_HOOK_FASTCALL InitializeCollisionInfo(tNon_car_spec* pNon_car, br
 
     pNon_car->collision_info->actor = pActor;
     pNon_car->car_master_actor = pActor;
-    pNon_car->field_0x4 = 0;
+    pNon_car->disabled = 0;
     pNon_car->field_0xc4 = -1.0f;
     if (gNet_mode != eNet_mode_none) {
         pNon_car->car_ID = pCar->car_ID;

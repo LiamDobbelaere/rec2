@@ -71,7 +71,7 @@ extern void C2_HOOK_FASTCALL SetInitialPosition(tRace_info* pThe_race, int pCar_
 
 extern void C2_HOOK_FASTCALL SetInitialPositions(tRace_info* pThe_race);
 
-// InitialiseNonCar
+extern void C2_HOOK_FASTCALL InitialiseNonCar(tNon_car_spec* pNon_car);
 
 extern void C2_HOOK_FASTCALL NewFaceListCallBack(tPhysics_object* pObject, tFace_ref* pFace);
 
@@ -141,9 +141,9 @@ extern void C2_HOOK_FASTCALL ControlCar1(tCar_spec* pCar, br_scalar pDt);
 
 // SteeringSelfCentre
 
-// NonCarSnapOff
+extern int C2_HOOK_FASTCALL NonCarSnapOff(tPhysics_object* pObject);
 
-// TestNonCarSnapOff
+extern int C2_HOOK_FASTCALL TestNonCarSnapOff(tPhysics_object* pObject);
 
 extern void C2_HOOK_FASTCALL TumbleObjectWithV(tPhysics_object* pObject, br_vector3* pV, float pArg3, float pArg4);
 
