@@ -22,6 +22,7 @@
 #include "23-piping.h"
 #include "25-grafdata.h"
 #include "27-powerup.h"
+#include "23-piping-ar.h"
 #include "30-opponent.h"
 #include "32-spark.h"
 #include "35-intrface.h"

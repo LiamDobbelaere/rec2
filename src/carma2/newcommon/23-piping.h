@@ -13,15 +13,6 @@
 #include "rec2_types.h"
 #include <s3/s3.h>
 
-extern tU8* gLocal_buffer;
-extern tU8* gPipe_buffer_working_end;
-extern int gReentrancy_count;
-extern tU32 gPipe_buffer_size;
-extern tU8* gPipe_buffer_phys_end;
-extern tU32 gLocal_buffer_size;
-extern tU8* gMr_chunky;
-extern tU8* gPipe_buffer_start;
-extern int gPlay_direction;
 extern int gDisable_piped_sounds;
 
 typedef void C2_HOOK_FASTCALL tReplay_session_callback(int pFrames);
