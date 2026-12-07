@@ -340,6 +340,11 @@ void C2_HOOK_FASTCALL PDNetSetPlayerSystemInfo(tNet_game_player_info* pPlayer, v
     SDL_memcpy(pPlayer->pd_net_info.addr, pSender_address, PD_NET_ADDRESS_SIZE);
 }
 
+void C2_HOOK_FASTCALL PDNetDisposePlayer(tNet_game_player_info* pPlayer) {
+
+    dr_dprintf("PDNetDisposePlayer()");
+}
+
 static void RecordHost(const NET_Datagram* pDatagram, tU32 pNow) {
     tPD_net_game_info game;
     int i;

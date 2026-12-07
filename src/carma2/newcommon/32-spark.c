@@ -2853,7 +2853,11 @@ void C2_HOOK_FASTCALL InitSplash(FILE* pF) {
         gNum_splash_types = 0;
         for (i = 0; i < num_files; i++) {
             GetAString(pF, s);
+#ifndef REC2_FIX_BUGS
+            /* Reads the_path before it is set (the strcpy below replaces the result): with no NUL in it, this
+             * overruns the stack */
             PathCat(the_path, the_path, s);
+#endif
             strcpy(the_path, s);
             num = DRLoadMultiplePix(the_path, &splash_maps[gNum_splash_types], REC2_ASIZE(splash_maps) - gNum_splash_types);
             if (num == 0) {

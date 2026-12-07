@@ -642,6 +642,15 @@ int C2_HOOK_FASTCALL SetJoystickCollisionFFB(int pForce, int pDirection) {
 void C2_HOOK_FASTCALL PlayExclusiveFFBEffect(const char* pEffect_name, int pArg2) {
 }
 
+void C2_HOOK_FASTCALL StopExclusiveFFBEffect(void) {
+}
+
+int C2_HOOK_FASTCALL PDFindJoystickEffect(const char* effectName) {
+    /* Force feedback effects aren't loaded on this platform */
+    (void)effectName;
+    return -1;
+}
+
 int C2_HOOK_FASTCALL PDIsJoystickDPadEnabled(void) {
     tButtonJoystickInfo* info = PDGetCurrentJoystickData();
 
