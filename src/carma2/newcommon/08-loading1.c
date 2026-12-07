@@ -42,6 +42,7 @@
 
 #ifdef REC2_MATCHING
 #include <windows.h>
+#include "00-car.h"
 #endif
 
 // GLOBAL: CARMA2_HW 0x00655e30

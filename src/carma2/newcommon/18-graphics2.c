@@ -26,6 +26,7 @@
 
 #include <limits.h>
 #include <string.h>
+#include "06-apo.h"
 
 // GLOBAL: CARMA2_HW 0x00656998
 // GLOBAL: CARMA2_SW 0x006517a8
