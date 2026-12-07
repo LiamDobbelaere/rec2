@@ -202,7 +202,7 @@ int C2_HOOK_FASTCALL PFgetc(FILE* pFile) {
         return EOF;
     }
     twtFile->error = 0;
-    result = (tS8)*twtFile->pos;
+    result = *twtFile->pos;
     twtFile->pos++;
     return result;
 }
