@@ -173,7 +173,7 @@ int C2_HOOK_FASTCALL PFfgetc(FILE* pFile) {
     tTwatVfsFile* twtFile;
     int result;
 
-    if ((intptr_t)pFile >= REC2_ASIZE(gTwatVfsFiles)) {
+    if ((uintptr_t)pFile >= REC2_ASIZE(gTwatVfsFiles)) {
         return fgetc(pFile);
     }
     twtFile = &gTwatVfsFiles[(uintptr_t)pFile];
@@ -182,7 +182,7 @@ int C2_HOOK_FASTCALL PFfgetc(FILE* pFile) {
         return EOF;
     }
     twtFile->error = 0;
-    result = (tS8)*twtFile->pos;
+    result = *(tS8*)twtFile->pos;
     twtFile->pos++;
     return result;
 }
@@ -267,25 +267,25 @@ int C2_HOOK_FASTCALL PFungetc(int ch, FILE* pFile) {
 // FUNCTION: CARMA2_SW 0x004b0b60
 // FUNCTION: CARMA2_CHEAT 0x004ba2c0
 br_size_t C2_HOOK_FASTCALL PFfread(void* buf, br_size_t size, unsigned int n, void* f) {
+    tU8* end;
+    tTwatVfsFile* twtFile;
     int read_size;
-    tU8 *pos;
-    tU8 *end;
 
-    if ((uintptr_t)f >= REC2_ASIZE(gTwatVfsFiles) + 1) {
+    if ((uintptr_t)f >= REC2_ASIZE(gTwatVfsFiles)) {
         return fread(buf, size, n, f);
     }
+    twtFile = &gTwatVfsFiles[(uintptr_t)f];
     read_size = size * n;
-    end = gTwatVfsFiles[(uintptr_t)f].end;
-    pos = gTwatVfsFiles[(uintptr_t)f].pos;
-    if (end - pos >= read_size) {
-        end = pos + read_size;
+    if (twtFile->end - twtFile->pos >= read_size) {
+        end = twtFile->pos + read_size;
     } else {
-        n = ((end - pos) / size) * size;
-        read_size = size * n;//
+        n = ((twtFile->end - twtFile->pos) / size) * size;
+        read_size = size * n;
+        end = twtFile->end;
     }
-    memcpy(buf, gTwatVfsFiles[(uintptr_t)f].pos, read_size);
-    gTwatVfsFiles[(uintptr_t)f].pos = end;
-    gTwatVfsFiles[(uintptr_t)f].error = 0;
+    memcpy(buf, twtFile->pos, read_size);
+    twtFile->pos = end;
+    twtFile->error = 0;
     return n;
 }
 
@@ -416,13 +416,10 @@ void C2_HOOK_FASTCALL PFrewind(FILE* pF) {
 // FUNCTION: CARMA2_SW 0x004b0d80
 // FUNCTION: CARMA2_CHEAT 0x004ba4e0
 int C2_HOOK_FASTCALL PFfeof(FILE* pFile) {
-    tTwatVfsFile* twtFile;
-
-    if ((int)pFile >= REC2_ASIZE(gTwatVfsFiles)) {
+    if ((uintptr_t)pFile >= REC2_ASIZE(gTwatVfsFiles)) {
         return feof(pFile);
     } else {
-        twtFile = &gTwatVfsFiles[(uintptr_t)pFile];
-        return twtFile->pos >= twtFile->end;
+        return gTwatVfsFiles[(uintptr_t)pFile].pos >= gTwatVfsFiles[(uintptr_t)pFile].end;
     }
 }
 
