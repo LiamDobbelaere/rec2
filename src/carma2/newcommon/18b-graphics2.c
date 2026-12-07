@@ -911,6 +911,7 @@ inline void C2_HOOK_FASTCALL DR8BitFancyDrawLine(br_pixelmap* pMap, int pX1, int
 // FUNCTION: CARMA2_HW 0x0047d2b0
 // FUNCTION: CARMA2_SW 0x0047d550
 // FUNCTION: CARMA2_CHEAT 0x0047d630
+// STUB: CARMA2_CHEAT 0x0047d630
 void C2_HOOK_FASTCALL FancyDrawLine(br_pixelmap* pMpDestap, int pX1, int pY1, int pX2, int pY2, br_uint_32 pColour, tU32 pTime_period) {
 
     if (pMpDestap->type == BR_PMT_INDEX_8) {
