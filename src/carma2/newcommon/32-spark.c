@@ -156,6 +156,16 @@ int gNext_column;
 // GLOBAL: CARMA2_CHEAT 0x006b20f8
 int gNext_shrapnel;
 
+// GLOBAL: CARMA2_HW 0x006aa578
+// GLOBAL: CARMA2_SW 0x006a3fc4
+// GLOBAL: CARMA2_CHEAT 0x006b20f0
+int gNext_spark;
+
+// GLOBAL: CARMA2_HW 0x006a82ac
+// GLOBAL: CARMA2_SW 0x006a230c
+// GLOBAL: CARMA2_CHEAT 0x006afe24
+int gNext_splash;
+
 // GLOBAL: CARMA2_HW 0x006aa584
 // GLOBAL: CARMA2_SW 0x006a3fd0
 // GLOBAL: CARMA2_CHEAT 0x006b20fc
@@ -706,20 +716,168 @@ void C2_HOOK_FASTCALL RenderSparks(br_pixelmap* pRender_screen, br_pixelmap* pDe
 #endif
 }
 
-// CreateSingleSpark
+inline void C2_HOOK_FASTCALL CreateSingleSpark(tCar_spec* pCar, const br_vector3* pPos, const br_vector3* pVelocity) {
 
-// STUB: CARMA2_HW 0x004f7d60
-// STUB: CARMA2_SW 0x004f33d0
-// STUB: CARMA2_CHEAT 0x004fda00
-void C2_HOOK_FASTCALL CreateSparks(const br_vector3* pPosition, br_vector3* pVelocity, const br_vector3* pForce, br_scalar pSparkiness, tCar_spec* pCar) {
-    NOT_IMPLEMENTED();
+    BrVector3Copy(&gSparks[gNext_spark].pos, pPos);
+    BrVector3SetFloat(&gSparks[gNext_spark].normal, 0.0f, 0.0f, 0.0f);
+    BrVector3Copy(&gSparks[gNext_spark].v, pVelocity);
+    gSparks[gNext_spark].count = 500;
+    gSparks[gNext_spark].car = pCar;
+    gSpark_flags |= 1 << gNext_spark;
+    gSparks[gNext_spark].time_sync = 1;
+    gSparks[gNext_spark].colour = 1;
+    gNext_spark += 1;
+    if (gNext_spark >= (int)REC2_ASIZE(gSparks)) {
+        gNext_spark = 0;
+    }
 }
 
-// STUB: CARMA2_HW 0x004f8290
-// STUB: CARMA2_SW 0x004f3910
-// STUB: CARMA2_CHEAT 0x004fdf30
+// FUNCTION: CARMA2_HW 0x004f7d60
+// FUNCTION: CARMA2_SW 0x004f33d0
+// FUNCTION: CARMA2_CHEAT 0x004fda00
+void C2_HOOK_FASTCALL CreateSparks(const br_vector3* pPosition, br_vector3* pVelocity, const br_vector3* pForce, br_scalar pSparkiness, tCar_spec* pCar) {
+    br_vector3 norm;
+    br_vector3 normal;
+    br_vector3 tv;
+    br_vector3 tv2;
+    br_vector3 pos2;
+    br_scalar ts;
+    br_scalar ts2;
+    int num;
+    int i;
+
+    ts = BrVector3Length(pForce);
+    BrVector3InvScale(&normal, pForce, ts);
+    ts2 = BrVector3Dot(pForce, pVelocity);
+    if (ts2 < 0.0f) {
+        ts2 = -(ts2 / REC2_SQR(ts)) + (br_scalar)(1.0 / (ts * 10.0f));
+    } else {
+        ts2 = (br_scalar)(1.0 / (ts * 10.0f));
+    }
+    BrVector3Scale(&norm, pForce, ts2);
+    BrVector3Accumulate(pVelocity, &norm);
+
+    num = (int)(FRandomBetween(0.0f, (br_scalar)(BrVector3Length(pVelocity) / 2.0f + 0.7)) * pSparkiness);
+    if (num > 10) {
+        num = 10;
+    }
+    for (i = 0; i < num; i++) {
+        BrVector3Copy(&gSparks[gNext_spark].pos, pPosition);
+        BrVector3Copy(&gSparks[gNext_spark].normal, &normal);
+        BrVector3Copy(&gSparks[gNext_spark].v, pVelocity);
+        gSparks[gNext_spark].v.v[0] *= FRandomBetween(0.5f, 0.9f);
+        gSparks[gNext_spark].v.v[1] *= FRandomBetween(0.5f, 0.9f);
+        gSparks[gNext_spark].v.v[2] *= FRandomBetween(0.5f, 0.9f);
+        gSparks[gNext_spark].count = 1000;
+        gSparks[gNext_spark].car = NULL;
+        gSpark_flags |= 1 << gNext_spark;
+        gSparks[gNext_spark].time_sync = gPHIL_mechanics_time_sync;
+        gSparks[gNext_spark].colour = 0;
+        gNext_spark++;
+        if (gNext_spark >= (int)REC2_ASIZE(gSparks)) {
+            gNext_spark = 0;
+        }
+    }
+
+    pSparkiness *= ts;
+    if (pSparkiness < 10.0f) {
+        return;
+    }
+    BrVector3Sub(&tv, pPosition, &pCar->car_master_actor->t.t.translate.t);
+    BrMatrix34TApplyV(&pos2, &tv, &pCar->car_master_actor->t.t.mat);
+    BrMatrix34TApplyV(&norm, &normal, &pCar->car_master_actor->t.t.mat);
+    BrVector3Scale(&tv, &norm, 0.01f);
+    BrVector3Accumulate(&pos2, &tv);
+    num = (int)(pSparkiness / 10.0f) + 3;
+    if (num > 10) {
+        num = 10;
+    }
+    for (i = 0; i < num; i++) {
+        BrVector3Copy(&gSparks[gNext_spark].pos, &pos2);
+        BrVector3Copy(&gSparks[gNext_spark].normal, &norm);
+        BrVector3SetFloat(&tv,
+            FRandomBetween(-1.0f, 1.0f),
+            FRandomBetween(-0.2f, 1.0f),
+            FRandomBetween(-1.0f, 1.0f));
+        ts2 = BrVector3Dot(&tv, &norm);
+        BrVector3Scale(&tv2, &norm, ts2);
+        BrVector3Sub(&gSparks[gNext_spark].v, &tv, &tv2);
+        gSparks[gNext_spark].count = 1000;
+        gSparks[gNext_spark].car = pCar;
+        gSpark_flags |= 1 << gNext_spark;
+        gSparks[gNext_spark].time_sync = gPHIL_mechanics_time_sync;
+        gSparks[gNext_spark].colour = 0;
+        gNext_spark++;
+        if (gNext_spark >= (int)REC2_ASIZE(gSparks)) {
+            gNext_spark = 0;
+        }
+    }
+    CreateShrapnelShower2(pPosition, pVelocity, &normal, ts, pCar, pCar, 0, NULL);
+}
+
+// FUNCTION: CARMA2_HW 0x004f8290
+// FUNCTION: CARMA2_SW 0x004f3910
+// FUNCTION: CARMA2_CHEAT 0x004fdf30
 void C2_HOOK_FASTCALL CreateSparkShower(br_vector3* pPosition, br_vector3* pVelocity, br_vector3* pForce, tCar_spec* pCar1, tCar_spec* pCar2) {
-    NOT_IMPLEMENTED();
+    br_vector3 normal;
+    br_vector3 tv;
+    br_vector3 tv2;
+    br_scalar ts;
+    br_scalar ts2;
+    tCar_spec* c;
+    int num;
+    int i;
+
+    ts = BrVector3Length(pForce);
+    if (pCar1 != NULL && pCar1->driver == eDriver_local_human) {
+        c = pCar1;
+    } else {
+        c = pCar2;
+    }
+    BrVector3InvScale(&normal, pForce, ts);
+    if (ts < 10.0f) {
+        return;
+    }
+    CreateShrapnelShower2(pPosition, pVelocity, &normal, ts, pCar1, pCar2, 0, NULL);
+    /* FIXME: the dword at tCar_spec+0x100 lies inside driver_name; PR #1505 names it flags */
+    if ((pCar1 != NULL && pCar1->driver > 5)
+            || (*(tU32*)&pCar1->driver_name[20] & 0x200000)
+            || (pCar2 != NULL && pCar2->driver > 5)
+            || (*(tU32*)&pCar2->driver_name[20] & 0x200000)) {
+        ts2 = BrVector3Dot(pForce, pVelocity) / REC2_SQR(ts);
+        BrVector3Scale(&tv, pForce, ts2);
+        BrVector3Sub(&tv, pVelocity, &tv);
+        BrMatrix34TApplyV(pVelocity, &tv, &pCar1->car_master_actor->t.t.mat);
+        BrVector3Sub(&tv, pPosition, &c->car_master_actor->t.t.translate.t);
+        BrMatrix34TApplyV(pPosition, &tv, &c->car_master_actor->t.t.mat);
+        BrMatrix34TApplyV(&tv, pForce, &c->car_master_actor->t.t.mat);
+        BrVector3Copy(pForce, &tv);
+        num = (int)(ts / 10.0f) + 3;
+        if (num > 20) {
+            num = 20;
+        }
+        for (i = 0; i < num; i++) {
+            BrVector3Copy(&gSparks[gNext_spark].pos, pPosition);
+            BrVector3SetFloat(&gSparks[gNext_spark].normal, 0.0f, 0.0f, 0.0f);
+            BrVector3SetFloat(&tv,
+                FRandomBetween(-1.0f, 1.0f),
+                FRandomBetween(-0.2f, 1.0f),
+                FRandomBetween(-1.0f, 1.0f));
+            ts2 = BrVector3Dot(pForce, &tv) / REC2_SQR(ts);
+            BrVector3Scale(&tv2, pForce, ts2);
+            BrVector3Sub(&gSparks[gNext_spark].v, &tv, &tv2);
+            BrVector3Accumulate(&gSparks[gNext_spark].v, pVelocity);
+            gSparks[gNext_spark].count = 1000;
+            gSparks[gNext_spark].car = c;
+            gSpark_flags |= 1 << gNext_spark;
+            gSparks[gNext_spark].time_sync = gPHIL_mechanics_time_sync;
+            gSparks[gNext_spark].colour = 0;
+            gNext_spark += 1;
+            if (gNext_spark >= (int)REC2_ASIZE(gSparks)) {
+                gNext_spark = 0;
+            }
+        }
+    }
 }
 
 // FUNCTION: CARMA2_HW 0x004f8630
@@ -2967,11 +3125,70 @@ void C2_HOOK_FASTCALL ConditionalSmokeColumn(tCar_spec* pCar, int pFire_point, i
 #pragma auto_inline(off)
 #endif
 
-// STUB: CARMA2_HW 0x004fd530
-// STUB: CARMA2_SW 0x004f8a90
-// STUB: CARMA2_CHEAT 0x005031d0
+// FUNCTION: CARMA2_HW 0x004fd530
+// FUNCTION: CARMA2_SW 0x004f8a90
+// FUNCTION: CARMA2_CHEAT 0x005031d0
 void C2_HOOK_FASTCALL SingleSplash(tPhysics_object* pObject, const br_matrix34* pMatrix, const br_vector3* pVelocity, const br_vector3* pNormal_velocity, const br_vector3* pOmega, const br_vector3* pPoint, const br_vector3* pNormal, tU32 pTime) {
-    NOT_IMPLEMENTED();
+    br_vector3 tv;
+    br_vector3 vel;
+    br_scalar speed;
+    br_scalar size;
+    br_scalar ts;
+    tCar_spec* car;
+
+    BrMatrix34ApplyP(&gSplash[gNext_splash].actor->t.t.translate.t, pPoint, pMatrix);
+    tv.v[0] = pOmega->v[1] * pPoint->v[2] - pOmega->v[2] * pPoint->v[1];
+    tv.v[1] = pOmega->v[2] * pPoint->v[0] - pOmega->v[0] * pPoint->v[2];
+    tv.v[2] = pOmega->v[0] * pPoint->v[1] - pOmega->v[1] * pPoint->v[0];
+    BrMatrix34ApplyV(&vel, &tv, pMatrix);
+    tv.v[0] = (br_scalar)(pVelocity->v[0] *  WORLD_SCALE);
+    tv.v[1] = (br_scalar)(pVelocity->v[1] *  WORLD_SCALE);
+    tv.v[2] = (br_scalar)(pVelocity->v[2] *  WORLD_SCALE);
+    BrVector3Accumulate(&vel, &tv);
+    speed = BrVector3Length(&vel);
+    size = (br_scalar)((fabs(BrVector3Dot(pNormal, &vel)) * 5.0f + speed) / 150.0f);
+    size += 99.0f / 300.0f / WORLD_SCALE;
+    if (size > 0.5f) {
+        size = 0.5f;
+    }
+    if (0.0f > BrVector3Dot(pNormal_velocity, pPoint)) {
+        size = size / 2.0f;
+    }
+    gSplash[gNext_splash].size = SRandomBetween(size / 2.0f, size);
+    if (!(gSplash_flags & (1 << gNext_splash))) {
+        BrActorAdd(gNon_track_actor, gSplash[gNext_splash].actor);
+    }
+    gSplash_flags |= 1 << gNext_splash;
+    gSplash[gNext_splash].just_done = 1;
+    if (pObject != NULL && !gAction_replay_mode) {
+        car = pObject->owner;
+        if (car == NULL || pObject->flags_0x238 != 1) {
+            car = NULL;
+        }
+        if (car != NULL) {
+            if (pTime * 0.003f > SRandomBetween(0.0f, 1.0f)) {
+                BrVector3InvScale(&vel, &vel, WORLD_SCALE);
+                BrVector3Scale(&tv, &vel, -0.1f);
+                ts = (br_scalar)sqrt(speed / 70.0f) * 15.0f;
+                if (ts > 15.0f) {
+                    ts = 15.0f;
+                }
+                tv.v[1] = (br_scalar)(tv.v[1] + SRandomBetween(5.0f, ts) / WORLD_SCALE_D);
+                BrMatrix34TApplyV(&vel, &tv, &pObject->actor->t.t.mat);
+                BrVector3Cross(&tv, &vel, &pObject->water_normal);
+                if (BrVector3Dot(pPoint, &tv) > 0.0f) {
+                    BrVector3Accumulate(&vel, &tv);
+                } else {
+                    BrVector3Sub(&vel, &vel, &tv);
+                }
+                CreateSingleSpark(car, pPoint, &vel);
+            }
+        }
+    }
+    gNext_splash += 1;
+    if (gNext_splash >= (int)REC2_ASIZE(gSplash)) {
+        gNext_splash = 0;
+    }
 }
 
 // FUNCTION: CARMA2_HW 0x004fcbb0
