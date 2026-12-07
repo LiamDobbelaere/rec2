@@ -11,4 +11,11 @@
 
 extern void *gHWnd;
 
+/* -PORT: UDP port of the game socket (0, the default, lets the system pick one) */
+extern void SDL3NetSetGamePort(int pPort);
+
+/* -JOIN host:port: a game to list in the join list next to the ones found on the LAN. Returns 0 if the
+ * argument is malformed or the list is full. */
+extern int SDL3NetAddDirectHost(const char* pHost_and_port);
+
 #endif /* REC2_SDL3_PLATFORM_H */

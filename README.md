@@ -73,6 +73,8 @@ Alt+Enter toggles desktop fullscreen. Besides the original switches (`-NOCUTSCEN
 | `-FULLSCREEN` | start in desktop fullscreen (the default is windowed)                  |
 | `-WINDOW`     | start windowed, even when `-FULLSCREEN` is also given                  |
 | `-NOVSYNC`    | swap without waiting for vertical sync (default: adaptive vsync, or vsync) |
+| `-PORT n`     | use UDP port `n` for network games (default: any free port); a host playing over the internet forwards this port |
+| `-JOIN host:port` | also list the network game at `host:port` (a name or IPv4 address) in the join list; up to 4 |
 
 ## Target binaries
 

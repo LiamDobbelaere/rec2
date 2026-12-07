@@ -37,10 +37,9 @@ The goal here is to make Carmageddon 2's network game playable over the internet
 
 1. **Build and run the SDL3 build on a LAN first.** Two machines, or two instances with different ports, to
    prove the decompiled network code works end to end before changing it.
-2. **Direct connect.** Join by host name or IP and port, next to LAN discovery
-   (`PDNetStartProducingJoinList` / `PDNetGetNextJoinGame` in `sdl3_net.c`).
-3. **Reachability.** For two players, a host with one forwarded UDP port is enough. That needs a fixed game
-   port: today the game socket binds port 0, so the port changes every run. From three players, clients send
+2. **Direct connect. Done:** `-PORT n` fixes the host's game port and `-JOIN host:port` adds a game to the join
+   list (see "Playing over the internet").
+3. **Reachability.** For two players, a host with one forwarded UDP port is enough. From three players, clients send
    some messages to each other directly, so every pair must reach each other over UDP. The practical answer is
    a relay: a small UDP server that forwards datagrams by game and player ID, with `PDNetSendMessageTo*` sending
    through it when playing online. That works behind any NAT. UDP hole punching through the same server can
@@ -78,10 +77,29 @@ The goal here is to make Carmageddon 2's network game playable over the internet
   folder needs `DATA.TWT` next to `DATA` (the game mounts a folder X as `X.TWT`; `GENERAL.TXT` is in it).
   Default keys: accelerate keypad 8, brake keypad 2, steer keypad 4 and 6.
 
+## Playing over the internet (two players)
+
+- **Host:** forward one UDP port on the router to the hosting PC (e.g. 25565, UDP or TCP+UDP; a TCP-only
+  forward doesn't work), allow the game through the firewall, and start with `-PORT 25565`. Host the game as on
+  a LAN.
+- **Joiner:** start with `-JOIN <host's public IP or name>:25565`. The game appears in the join list next to
+  any LAN games, under the host's driver name, once the host answers. The joiner forwards nothing: its first
+  packet to the host opens its own NAT, and the host replies to the address and port that packet came from
+  (logged on the host as `PDNetSetPlayerSystemInfo(): player at a.b.c.d:port`).
+- How it works: `-JOIN` entries come after the LAN entries in `PDNetGetNextJoinGame`. The join list asks each
+  entry for its details from the game socket (`DoNextJoinPoll`), so a direct entry needs no discovery reply.
+  Names resolve asynchronously (IPv4 only), again each time the join list opens after a network shutdown.
+- Testing on one PC: host with `-PORT 25565`, join with `-JOIN 127.0.0.1:25565`. Joining your own public IP
+  from inside your LAN only works if the router supports NAT loopback.
+- With three or more players this isn't enough, because clients also message each other directly (see the
+  topology above).
+
 ## Status
 
 - **LAN works between two instances on one PC.** Discovery, join, the lobby, race start, host-to-client car
   updates, race end and scores all worked. Client-to-host car movement wasn't checked visually.
+- **Direct join works on one PC** (`-PORT 25565`, `-JOIN 127.0.0.1:25565`): the joiner listed the game, joined
+  through the direct entry (the host logged the player at 127.0.0.1) and the race started.
 - Fixed on the way (SDL3 build only):
   - `PDNetDisposePlayer`, `StopExclusiveFFBEffect` and `PDFindJoystickEffect` were missing from the SDL3
     platform (link errors);

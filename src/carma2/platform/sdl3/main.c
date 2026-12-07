@@ -22,6 +22,8 @@ int main(int argc, char *argv[]) {
     char *path;
     bool fullscreen = false;
     bool windowed = false;
+    long port;
+    char* end;
 
     gAFE = 0;
     SetDefaultPedFolderNames();
@@ -42,6 +44,19 @@ int main(int argc, char *argv[]) {
             fullscreen = true;
         } else if (SDL_strcasecmp(argv[i], "-WINDOW") == 0) {
             windowed = true;
+        } else if (SDL_strcasecmp(argv[i], "-PORT") == 0 && i + 1 < argc) {
+            i++;
+            port = SDL_strtol(argv[i], &end, 10);
+            if (*end != '\0' || port <= 0 || port > 65535) {
+                SDL_Log("-PORT needs a port number from 1 to 65535, not \"%s\"", argv[i]);
+            } else {
+                SDL3NetSetGamePort((int)port);
+            }
+        } else if (SDL_strcasecmp(argv[i], "-JOIN") == 0 && i + 1 < argc) {
+            i++;
+            if (!SDL3NetAddDirectHost(argv[i])) {
+                SDL_Log("-JOIN needs host:port (at most 4 of them), not \"%s\"", argv[i]);
+            }
 //        } else if (SDL_strcmp(argv[i], "-SCALEMOUSE") == 0) {
 //            gScale_mouse = 1;
         } else {

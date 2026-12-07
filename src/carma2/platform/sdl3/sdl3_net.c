@@ -10,6 +10,7 @@
 #include "52-errors.h"
 #include "globvrpb.h"
 #include "platform.h"
+#include "sdl3_platform.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3_net/SDL_net.h>
@@ -26,6 +27,7 @@
 #define JOINABLE_GAMES_CAPACITY 16
 #define MAX_DATAGRAM_SIZE 512
 #define ADDRESS_CACHE_CAPACITY 32
+#define DIRECT_HOSTS_CAPACITY 4
 
 /*
  * A network address in the game's records (tPD_net_player_info::addr) is stored like a sockaddr_in:
@@ -39,6 +41,17 @@ typedef struct tNet_address_cache_entry {
     Uint8 ipv4[4];
     NET_Address* address;
 } tNet_address_cache_entry;
+
+/* A game given with -JOIN host:port. The join list asks it for its details from the game socket, as it does
+ * for games found on the LAN, which also opens the client's NAT for the host's replies. */
+typedef struct tDirect_host {
+    char name[256];
+    Uint16 port;
+    NET_Address* address; /* while resolving and after */
+    bool resolved;
+    bool failed;          /* don't retry until the next join list */
+    Uint8 endpoint[ENDPOINT_SIZE];
+} tDirect_host;
 
 static NET_DatagramSocket* gSocket;
 static NET_DatagramSocket* gDiscovery_socket;
@@ -58,6 +71,39 @@ static tU32 gLocal_player_id;
 static tU32 gNext_broadcast_time;
 static int gNumber_of_hosts;
 static tPD_net_game_info* gJoinable_games;
+static Uint16 gGame_port;
+static tDirect_host gDirect_hosts[DIRECT_HOSTS_CAPACITY];
+static int gNumber_of_direct_hosts;
+
+void SDL3NetSetGamePort(int pPort) {
+
+    gGame_port = (Uint16)pPort;
+}
+
+int SDL3NetAddDirectHost(const char* pHost_and_port) {
+    const char* colon;
+    char* end;
+    long port;
+    size_t length;
+    tDirect_host* host;
+
+    colon = SDL_strrchr(pHost_and_port, ':');
+    if (colon == NULL || colon == pHost_and_port || gNumber_of_direct_hosts >= DIRECT_HOSTS_CAPACITY) {
+        return 0;
+    }
+    port = SDL_strtol(colon + 1, &end, 10);
+    length = colon - pHost_and_port;
+    if (*end != '\0' || port <= 0 || port > 65535 || length >= sizeof(gDirect_hosts[0].name)) {
+        return 0;
+    }
+    host = &gDirect_hosts[gNumber_of_direct_hosts];
+    SDL_zerop(host);
+    SDL_memcpy(host->name, pHost_and_port, length);
+    host->name[length] = '\0';
+    host->port = (Uint16)port;
+    gNumber_of_direct_hosts++;
+    return 1;
+}
 
 static NET_Address* ResolveAddress(const char* pName) {
     NET_Address* address;
@@ -211,6 +257,97 @@ static void OpenBroadcastSockets(void) {
     NET_FreeLocalAddresses(addresses);
 }
 
+static void StartResolvingDirectHosts(void) {
+    tDirect_host* host;
+    int i;
+
+    for (i = 0; i < gNumber_of_direct_hosts; i++) {
+        host = &gDirect_hosts[i];
+        host->failed = false;
+        if (host->address == NULL) {
+            host->address = NET_ResolveHostname(host->name);
+            if (host->address == NULL) {
+                dr_dprintf("Can't resolve %s: %s", host->name, SDL_GetError());
+                host->failed = true;
+            }
+        }
+    }
+}
+
+static void PollDirectHosts(void) {
+    tDirect_host* host;
+    NET_Status status;
+    Uint8 ipv4[4];
+    int i;
+
+    for (i = 0; i < gNumber_of_direct_hosts; i++) {
+        host = &gDirect_hosts[i];
+        if (host->resolved || host->failed || host->address == NULL) {
+            continue;
+        }
+        status = NET_GetAddressStatus(host->address);
+        if (status == NET_WAITING) {
+            continue;
+        }
+        if (status == NET_SUCCESS && GetIPv4Address(host->address, ipv4)) {
+            host->endpoint[0] = ENDPOINT_FAMILY_IPV4;
+            host->endpoint[1] = 0;
+            host->endpoint[2] = host->port >> 8;
+            host->endpoint[3] = host->port & 0xff;
+            SDL_memcpy(&host->endpoint[4], ipv4, sizeof(ipv4));
+            if (FindCachedAddress(ipv4) == NULL) {
+                CacheAddress(ipv4, host->address);
+            }
+            host->resolved = true;
+            dr_dprintf("Direct game %s is at %u.%u.%u.%u:%u", host->name, ipv4[0], ipv4[1], ipv4[2], ipv4[3], (unsigned int)host->port);
+        } else {
+            dr_dprintf("Can't resolve %s to an IPv4 address: %s", host->name,
+                status == NET_SUCCESS ? NET_GetAddressString(host->address) : SDL_GetError());
+            NET_UnrefAddress(host->address);
+            host->address = NULL;
+            host->failed = true;
+        }
+    }
+}
+
+/* The pIndex'th resolved direct game that isn't also in the LAN list */
+static const Uint8* GetDirectHostEndpoint(int pIndex) {
+    tDirect_host* host;
+    int i;
+    int j;
+
+    for (i = 0; i < gNumber_of_direct_hosts; i++) {
+        host = &gDirect_hosts[i];
+        if (!host->resolved) {
+            continue;
+        }
+        for (j = 0; j < gNumber_of_hosts; j++) {
+            if (SDL_memcmp(gJoinable_games[j].addr, host->endpoint, ENDPOINT_SIZE) == 0) {
+                break;
+            }
+        }
+        if (j < gNumber_of_hosts) {
+            continue;
+        }
+        if (pIndex == 0) {
+            return host->endpoint;
+        }
+        pIndex--;
+    }
+    return NULL;
+}
+
+static void ForgetDirectHosts(void) {
+    int i;
+
+    for (i = 0; i < gNumber_of_direct_hosts; i++) {
+        NET_UnrefAddress(gDirect_hosts[i].address);
+        gDirect_hosts[i].address = NULL;
+        gDirect_hosts[i].resolved = false;
+        gDirect_hosts[i].failed = false;
+    }
+}
+
 void C2_HOOK_FASTCALL PDNetObtainSystemUserName(char* pName, int pMax_length) {
 #ifdef SDL_PLATFORM_WINDOWS
     DWORD size;
@@ -239,9 +376,12 @@ int C2_HOOK_FASTCALL PDNetInitialise(void) {
     }
     gAny_address = ResolveAddress("0.0.0.0");
     if (gAny_address != NULL) {
-        gSocket = OpenSocket(gAny_address, 0, false);
+        gSocket = OpenSocket(gAny_address, gGame_port, false);
     }
     if (gSocket == NULL) {
+        if (gGame_port != 0) {
+            dr_dprintf("PDNetInitialise(): can't use UDP port %u for the game (is another program using it?)", (unsigned int)gGame_port);
+        }
         NET_UnrefAddress(gAny_address);
         gAny_address = NULL;
         NET_Quit();
@@ -267,6 +407,7 @@ int C2_HOOK_FASTCALL PDNetShutdown(void) {
             gAddress_cache[i].address = NULL;
         }
         gNext_cached_address = 0;
+        ForgetDirectHosts();
         NET_Quit();
     }
     return 0;
@@ -336,7 +477,11 @@ tU32 C2_HOOK_FASTCALL PDNetExtractPlayerID(void) {
 
 void C2_HOOK_FASTCALL PDNetSetPlayerSystemInfo(tNet_game_player_info* pPlayer, void* pSender_address) {
 
-    dr_dprintf("PDNetSetPlayerSystemInfo()");
+    const Uint8* endpoint = pSender_address;
+
+    /* Replies to this player go to the address and port its packets came from, through its NAT */
+    dr_dprintf("PDNetSetPlayerSystemInfo(): player at %u.%u.%u.%u:%u", endpoint[4], endpoint[5], endpoint[6], endpoint[7],
+        (unsigned int)(endpoint[2] << 8 | endpoint[3]));
     SDL_memcpy(pPlayer->pd_net_info.addr, pSender_address, PD_NET_ADDRESS_SIZE);
 }
 
@@ -383,6 +528,7 @@ static void RespondToDiscovery(void) {
 
 int C2_HOOK_FASTCALL PDNetGetNextJoinGame(tNet_game_details* pGame, int pIndex) {
     NET_Datagram* datagram;
+    const Uint8* endpoint;
     tU32 now;
     int i;
 
@@ -413,10 +559,21 @@ int C2_HOOK_FASTCALL PDNetGetNextJoinGame(tNet_game_details* pGame, int pIndex) 
             NET_DestroyDatagram(datagram);
         }
     }
-    if (pIndex < 0 || pIndex >= gNumber_of_hosts) {
+    PollDirectHosts();
+    if (pIndex < 0) {
         return 0;
     }
-    SDL_memcpy(pGame->pd_net_info.addr, gJoinable_games[pIndex].addr, sizeof(pGame->pd_net_info.addr));
+    if (pIndex < gNumber_of_hosts) {
+        SDL_memcpy(pGame->pd_net_info.addr, gJoinable_games[pIndex].addr, sizeof(pGame->pd_net_info.addr));
+        return 1;
+    }
+    /* Games given with -JOIN come after the LAN ones */
+    endpoint = GetDirectHostEndpoint(pIndex - gNumber_of_hosts);
+    if (endpoint == NULL) {
+        return 0;
+    }
+    SDL_zero(pGame->pd_net_info.addr);
+    SDL_memcpy(pGame->pd_net_info.addr, endpoint, ENDPOINT_SIZE);
     return 1;
 }
 
@@ -485,6 +642,7 @@ void C2_HOOK_FASTCALL PDNetStartProducingJoinList(void) {
     PDNetEndJoinList();
     if (gSocket != NULL) {
         OpenBroadcastSockets();
+        StartResolvingDirectHosts();
     }
     gNumber_of_hosts = 0;
     gNext_broadcast_time = PDGetTotalTime();
