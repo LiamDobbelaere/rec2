@@ -32,6 +32,8 @@ extern int C2_HOOK_FASTCALL InitForceFeedback(void);
 
 extern void C2_HOOK_FASTCALL ResetDInputJoystickFFB(int pIndex);
 
+extern void C2_HOOK_FASTCALL ShowCurrentJoystickName(void);
+
 extern void C2_HOOK_FASTCALL RegisterJoystickFFBForces(void);
 
 extern int C2_HOOK_FASTCALL SetDinputEffectGain(int pIndex, int pGain);
