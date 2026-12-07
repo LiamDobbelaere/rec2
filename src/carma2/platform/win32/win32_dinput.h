@@ -24,6 +24,8 @@ extern int gForceFeedbackAvailable;
 
 extern void C2_HOOK_FASTCALL KeyBegin(void);
 
+extern void C2_HOOK_FASTCALL InitDirectInput(void);
+
 extern void C2_HOOK_FASTCALL CloseDirectInput(void);
 
 extern void C2_HOOK_FASTCALL SetMappedKey(int* pKeys, int pKey_index);
@@ -59,6 +61,12 @@ extern void C2_HOOK_FASTCALL RegisterJoystickFFBForces(void);
 extern int C2_HOOK_FASTCALL SetDinputEffectGain(int pIndex, int pGain);
 
 extern void C2_HOOK_FASTCALL UnacquireDInputJoystickDevice(int pIndex);
+
+extern void C2_HOOK_FASTCALL CloseDInputJoysticks(void);
+
+extern int C2_HOOK_FASTCALL SetDInputJoystickAxesRange(IDirectInputDevice2A* pDevice, int pMin, int pMax);
+
+extern int C2_HOOK_FASTCALL SetDInputJoystickAxesDeadzone(IDirectInputDevice2A* pDevice, int pPercentage);
 
 extern int C2_HOOK_FASTCALL JoystickDInputBegin(void);
 
