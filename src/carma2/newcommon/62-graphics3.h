@@ -86,17 +86,17 @@ extern void C2_HOOK_FASTCALL FinishMap(void);
 
 extern void C2_HOOK_FASTCALL CheckpointLine(br_pixelmap* pMap, int pCheckpoint, tU32 pTime, int pTarget);
 
-// DoDirectionFinderStuff
+extern void C2_HOOK_FASTCALL DoDirectionFinderStuff(br_pixelmap* pMap);
 
 // MungeMoodMessage
 
-// DoOpponentStatusHeadup
+extern void C2_HOOK_FASTCALL DoOpponentStatusHeadup(void);
 
 #ifdef REC2_HW
 extern void C2_HOOK_FASTCALL AllocateOppoBarActor(int pX, int pY);
 #endif
 
-// DoNearestOpponentRelativeHeightMarkerStuff
+extern void C2_HOOK_FASTCALL DoNearestOpponentRelativeHeightMarkerStuff(br_pixelmap* pMap);
 
 extern void C2_HOOK_FASTCALL MapOverlay(void);
 
