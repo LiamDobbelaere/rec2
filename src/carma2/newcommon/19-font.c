@@ -1331,26 +1331,30 @@ void C2_HOOK_FASTCALL DRPixelmapCleverText(br_pixelmap* pPixelmap, int pX, int p
     int x_text;
     int x_cursor;
     int len_text;
+    const char* c;
+    tDR_font* new_font;
+    int ch;
 
     s_end = -1;
     x_text = pX;
     x_cursor = pX;
     len_text = strlen(pText);
-    for (i = 0; i < len_text; i++) {
-
-        if (pText[i] < 0) {
+    for (i = 0, c = pText; i < len_text; i++, c++) {
+        if (*c < 0) {
             if (s_end >= 0) {
                 s[s_end + 1] = '\0';
                 PolyFontText(s, x_text, pY, GetPolyFontIndexToReplaceDRfontWith(pFont), eJust_left, gRender_poly_text);
                 s_end = -1;
                 x_text = x_cursor;
             }
-            pY -= (PolyFontHeight(GetPolyFontIndexToReplaceDRfontWith(&gFonts[-pText[i]])) - PolyFontHeight(GetPolyFontIndexToReplaceDRfontWith(pFont))) / 2;
-            pFont = &gFonts[-pText[i]];
+            new_font = &gFonts[-*c];
+            pY -= (PolyFontHeight(GetPolyFontIndexToReplaceDRfontWith(new_font)) - PolyFontHeight(GetPolyFontIndexToReplaceDRfontWith(pFont))) / 2;
+            pFont = new_font;
         } else {
-            s_end += 1;
-            s[s_end] = pText[i];
-            x_cursor += CharacterWidth(GetPolyFontIndexToReplaceDRfontWith(pFont), pText[i]) + GetSpacing(GetPolyFontIndexToReplaceDRfontWith(pFont));
+            ch = *c;
+            s_end++;
+            s[s_end] = ch;
+            x_cursor += CharacterWidth(GetPolyFontIndexToReplaceDRfontWith(pFont), ch) + GetSpacing(GetPolyFontIndexToReplaceDRfontWith(pFont));
         }
     }
     if (s_end >= 0) {
