@@ -51,6 +51,11 @@ int gAuto_increase_credits_dt[3];
 // GLOBAL: CARMA2_CHEAT 0x00752dc0
 tU32 gNet_auto_increase_credits_dt[8];
 
+// GLOBAL: CARMA2_HW 0x0074abf0
+// GLOBAL: CARMA2_SW 0x0074129c
+// GLOBAL: CARMA2_CHEAT 0x00752290
+tU32 gCamera_period;
+
 // GLOBAL: CARMA2_HW 0x007447d4
 // GLOBAL: CARMA2_SW 0x0073b294
 // GLOBAL: CARMA2_CHEAT 0x0074be74
