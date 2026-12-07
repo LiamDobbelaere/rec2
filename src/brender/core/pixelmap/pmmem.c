@@ -648,33 +648,28 @@ br_error C2_HOOK_CDECL _M_br_device_pixelmap_mem_rectangleCopyTo(br_device_pixel
     if (PixelmapRectangleClipTwo(&ar, &ap, r, p, (br_pixelmap*)self, (br_pixelmap*)src) == BR_CLIP_REJECT) {
         return 0;
     }
-    bytes = pmTypeInfo[self->pm_type].bits / 8;
-    if (ar.w == self->pm_width) {
-        if (self->pm_row_bytes == src->pm_row_bytes
-            && (self->pm_flags & (BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS)) == (BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS)
-            && (src->pm_flags & (BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS)) == (BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS)) {
-                if (self->pm_row_bytes > 0) {
-                    pm_mem_copy_colour(
-                        (br_uint_8*)self->pm_pixels + (self->pm_base_y + ap.y) * self->pm_row_bytes + (self->pm_base_x + ap.x) * bytes,
-                        self->pm_pixels_qualifier,
-                        (br_uint_8*)src->pm_pixels + (src->pm_base_y + ar.y) * src->pm_row_bytes + (src->pm_base_x + ar.x) * bytes,
-                        src->pm_pixels_qualifier,
-                        ar.w * ar.h,
-                        bytes);
-                    return 0;
-                } else {
-                    pm_mem_copy_colour(
-                        (br_uint_8*)self->pm_pixels + (self->pm_base_y + ap.y - 1 + ar.h) * self->pm_row_bytes + (self->pm_base_x + ap.x) * bytes,
-                        self->pm_pixels_qualifier,
-                        (br_uint_8*)src->pm_pixels + (src->pm_base_y + ar.y - 1 + ar.h) * src->pm_row_bytes + (src->pm_base_x + ar.x) * bytes,
-                        src->pm_pixels_qualifier,
-                        ar.w * ar.h,
-                        bytes);
-                return 0;
-            }
+    bytes = pmTypeInfo[self->pm_type].bits >> 3;
+    if (ar.w == self->pm_width && self->pm_row_bytes == src->pm_row_bytes
+        && (self->pm_flags & (BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS)) == (BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS)
+        && (src->pm_flags & (BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS)) == (BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS)) {
+        if (self->pm_row_bytes > 0) {
+            pm_mem_copy_colour(
+                (br_uint_8*)self->pm_pixels + (self->pm_base_y + ap.y) * self->pm_row_bytes + (self->pm_base_x + ap.x) * bytes,
+                self->pm_pixels_qualifier,
+                (br_uint_8*)src->pm_pixels + (src->pm_base_y + ar.y) * src->pm_row_bytes + (src->pm_base_x + ar.x) * bytes,
+                src->pm_pixels_qualifier,
+                ar.w * ar.h,
+                bytes);
+        } else {
+            pm_mem_copy_colour(
+                (br_uint_8*)self->pm_pixels + (self->pm_base_y + (ap.y + ar.h - 1)) * self->pm_row_bytes + (self->pm_base_x + ap.x) * bytes,
+                self->pm_pixels_qualifier,
+                (br_uint_8*)src->pm_pixels + (src->pm_base_y + (ar.y + ar.h - 1)) * src->pm_row_bytes + (src->pm_base_x + ar.x) * bytes,
+                src->pm_pixels_qualifier,
+                ar.w * ar.h,
+                bytes);
         }
-    }
-    if ((self->pm_row_bytes & 0x7) == 0) {
+    } else if ((self->pm_row_bytes & 0x7) == 0) {
         pm_mem_copy_colour_rowbyrow(
             (br_uint_8*)self->pm_pixels + (self->pm_base_y + ap.y) * self->pm_row_bytes + (self->pm_base_x + ap.x) * bytes,
             self->pm_pixels_qualifier,
@@ -683,21 +678,19 @@ br_error C2_HOOK_CDECL _M_br_device_pixelmap_mem_rectangleCopyTo(br_device_pixel
             ar.w, ar.h,
             self->pm_row_bytes, src->pm_row_bytes,
             bytes);
-        return 0;
     } else {
-        int i;
+        br_uint_8 *s, *d;
+        br_uint_32 y;
 
-        for (i = 0; i < ar.h; i++) {
-            pm_mem_copy_colour(
-                (br_uint_8*)self->pm_pixels + (self->pm_base_y + ap.y + i) * self->pm_row_bytes + (self->pm_base_x + ap.x) * bytes,
-                self->pm_pixels_qualifier,
-                (br_uint_8*)src->pm_pixels + (src->pm_base_y + ar.y + i) * src->pm_row_bytes + (src->pm_base_x + ar.x) * bytes,
-                self->pm_pixels_qualifier,
-                ar.w,
-                bytes);
+        s = (br_uint_8*)src->pm_pixels + (src->pm_base_y + ar.y) * src->pm_row_bytes + (src->pm_base_x + ar.x) * bytes;
+        d = (br_uint_8*)self->pm_pixels + (self->pm_base_y + ap.y) * self->pm_row_bytes + (self->pm_base_x + ap.x) * bytes;
+        for (y = 0; y < ar.h; y++) {
+            pm_mem_copy_colour(d, self->pm_pixels_qualifier, s, src->pm_pixels_qualifier, ar.w, bytes);
+            s += src->pm_row_bytes;
+            d += self->pm_row_bytes;
         }
-        return 0;
     }
+    return 0;
 }
 
 // FUNCTION: CARMA2_HW 0x0053a3f0
@@ -711,33 +704,28 @@ br_error C2_HOOK_CDECL _M_br_device_pixelmap_mem_rectangleCopyFrom(br_device_pix
     if (PixelmapRectangleClipTwo(&ar, &ap, r, p, (br_pixelmap*)dest, (br_pixelmap*)self) == BR_CLIP_REJECT) {
         return 0;
     }
-    bytes = pmTypeInfo[self->pm_type].bits / 8;
-    if (ar.w == self->pm_width) {
-        if (self->pm_row_bytes == dest->pm_row_bytes
-            && (self->pm_flags & (BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS)) == (BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS)
-            && (dest->pm_flags & (BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS)) == (BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS)) {
-                if (self->pm_row_bytes > 0) {
-                    pm_mem_copy_colour(
-                        (br_uint_8*)dest->pm_pixels + (dest->pm_base_y + ap.y) * dest->pm_row_bytes + (dest->pm_base_x + ap.x) * bytes,
-                        dest->pm_pixels_qualifier,
-                        (br_uint_8*)self->pm_pixels + (self->pm_base_y + ar.y) * self->pm_row_bytes + (self->pm_base_x + ar.x) * bytes,
-                        self->pm_pixels_qualifier,
-                        ar.w * ar.h,
-                        bytes);
-                    return 0;
-                } else {
-                    pm_mem_copy_colour(
-                        (br_uint_8*)dest->pm_pixels + (dest->pm_base_y + ap.y - 1 + ar.h) * dest->pm_row_bytes + (dest->pm_base_x + ap.x) * bytes,
-                        dest->pm_pixels_qualifier,
-                        (br_uint_8*)self->pm_pixels + (self->pm_base_y + ar.y - 1 + ar.h) * self->pm_row_bytes + (self->pm_base_x + ar.x) * bytes,
-                        self->pm_pixels_qualifier,
-                        ar.w * ar.h,
-                        bytes);
-                return 0;
-            }
+    bytes = pmTypeInfo[self->pm_type].bits >> 3;
+    if (ar.w == self->pm_width && self->pm_row_bytes == dest->pm_row_bytes
+        && (self->pm_flags & (BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS)) == (BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS)
+        && (dest->pm_flags & (BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS)) == (BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS)) {
+        if (self->pm_row_bytes > 0) {
+            pm_mem_copy_colour(
+                (br_uint_8*)dest->pm_pixels + (dest->pm_base_y + ap.y) * dest->pm_row_bytes + (dest->pm_base_x + ap.x) * bytes,
+                dest->pm_pixels_qualifier,
+                (br_uint_8*)self->pm_pixels + (self->pm_base_y + ar.y) * self->pm_row_bytes + (self->pm_base_x + ar.x) * bytes,
+                self->pm_pixels_qualifier,
+                ar.w * ar.h,
+                bytes);
+        } else {
+            pm_mem_copy_colour(
+                (br_uint_8*)dest->pm_pixels + (dest->pm_base_y + (ap.y + ar.h - 1)) * dest->pm_row_bytes + (dest->pm_base_x + ap.x) * bytes,
+                dest->pm_pixels_qualifier,
+                (br_uint_8*)self->pm_pixels + (self->pm_base_y + (ar.y + ar.h - 1)) * self->pm_row_bytes + (self->pm_base_x + ar.x) * bytes,
+                self->pm_pixels_qualifier,
+                ar.w * ar.h,
+                bytes);
         }
-    }
-    if ((dest->pm_row_bytes & 0x7) == 0) {
+    } else if ((dest->pm_row_bytes & 0x7) == 0) {
         pm_mem_copy_colour_rowbyrow(
             (br_uint_8*)dest->pm_pixels + (dest->pm_base_y + ap.y) * dest->pm_row_bytes + (dest->pm_base_x + ap.x) * bytes,
             dest->pm_pixels_qualifier,
@@ -746,21 +734,25 @@ br_error C2_HOOK_CDECL _M_br_device_pixelmap_mem_rectangleCopyFrom(br_device_pix
             ar.w, ar.h,
             dest->pm_row_bytes, self->pm_row_bytes,
             bytes);
-        return 0;
     } else {
-        int i;
+        br_uint_8 *s, *d;
+        br_uint_32 y;
 
-        for (i = 0; i < ar.h; i++) {
-            pm_mem_copy_colour(
-                (br_uint_8*)dest->pm_pixels + (dest->pm_base_y + ap.y + i) * dest->pm_row_bytes + (dest->pm_base_x + ap.x) * bytes,
-                dest->pm_pixels_qualifier,
-                (br_uint_8*)self->pm_pixels + (self->pm_base_y + ar.y + i) * self->pm_row_bytes + (self->pm_base_x + ar.x) * bytes,
-                self->pm_pixels_qualifier,
-                ar.w,
-                bytes);
+#ifdef BRENDER_FIX_BUGS
+        s = (br_uint_8*)self->pm_pixels + (self->pm_base_y + ar.y) * self->pm_row_bytes + (self->pm_base_x + ar.x) * bytes;
+        d = (br_uint_8*)dest->pm_pixels + (dest->pm_base_y + ap.y) * dest->pm_row_bytes + (dest->pm_base_x + ap.x) * bytes;
+#else
+        /* The source and destination points are swapped */
+        s = (br_uint_8*)self->pm_pixels + (self->pm_base_y + ap.y) * self->pm_row_bytes + (self->pm_base_x + ap.x) * bytes;
+        d = (br_uint_8*)dest->pm_pixels + (dest->pm_base_y + ar.y) * dest->pm_row_bytes + (dest->pm_base_x + ar.x) * bytes;
+#endif
+        for (y = 0; y < ar.h; y++) {
+            pm_mem_copy_colour(d, dest->pm_pixels_qualifier, s, self->pm_pixels_qualifier, ar.w, bytes);
+            s += self->pm_row_bytes;
+            d += dest->pm_row_bytes;
         }
-        return 0;
     }
+    return 0;
 }
 
 // FUNCTION: CARMA2_HW 0x0053a690
@@ -801,18 +793,15 @@ br_error C2_HOOK_CDECL _M_br_device_pixelmap_mem_rectangleFill(br_device_pixelma
                 arect.w * arect.h,
                 bytes,
                 colour);
-            return 0;
         } else {
             pm_mem_fill_colour(
-                (br_uint_8*)self->pm_pixels + (self->pm_base_y + (arect.y +  arect.h - 1)) * self->pm_row_bytes + (self->pm_base_x + arect.x) * bytes,
+                (br_uint_8*)self->pm_pixels + (self->pm_base_y + (arect.y + arect.h - 1)) * self->pm_row_bytes + (self->pm_base_x + arect.x) * bytes,
                 self->pm_pixels_qualifier,
                 arect.w * arect.h,
                 bytes,
                 colour);
-            return 0;
         }
-    }
-    if ((self->pm_row_bytes & 7) == 0) {
+    } else if ((self->pm_row_bytes & 7) == 0) {
         pm_mem_fill_colour_rect(
             (br_uint_8*)self->pm_pixels + (self->pm_base_y + arect.y) * self->pm_row_bytes + (self->pm_base_x + arect.x) * bytes,
             self->pm_pixels_qualifier,
@@ -820,7 +809,6 @@ br_error C2_HOOK_CDECL _M_br_device_pixelmap_mem_rectangleFill(br_device_pixelma
             self->pm_row_bytes,
             bytes,
             colour);
-            return 0;
     } else {
         br_uint_32 y;
 
