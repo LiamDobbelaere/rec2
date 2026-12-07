@@ -183,6 +183,10 @@ extern int C2_HOOK_FASTCALL ProcessForcesCallback(void* pArg1, float *pArg2, int
 
 extern int C2_HOOK_FASTCALL ProcessJointForcesCallBack(void* pArg1, void* pArg2, void* pArg3);
 
+extern int C2_HOOK_FASTCALL FUN_0041e320(void);
+
+extern void C2_HOOK_FASTCALL FUN_0041e330(void);
+
 // MultiFindFloorInBoxM
 
 // MultiRayCastOnObjects
