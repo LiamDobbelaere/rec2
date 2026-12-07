@@ -2354,18 +2354,19 @@ void C2_HOOK_FASTCALL MungeAllCharacterObjects(void (C2_HOOK_FASTCALL *pCallback
 // FUNCTION: CARMA2_SW 0x0040c550
 // FUNCTION: CARMA2_CHEAT 0x0040c600
 void C2_HOOK_FASTCALL MungeAllCharacterModels(void (C2_HOOK_FASTCALL *pCallback)(br_model*)) {
-    tPed_personality** personality;
     int i;
     int j;
     int k;
     int l;
+    tPed_personality_bone* bone;
 
-    for (i = 0, personality = gPed_personalities; i < (int)REC2_ASIZE(gPed_personalities); i++, personality++) {
-        if (*personality != NULL) {
-            for (j = 0; j < (*personality)->form->count_bones; j++) {
-                for (k = 0; k < REC2_ASIZE((*personality)->bones[j].models[l].models); k++) { // 2x
-                    for (l = 0; l < (int)REC2_ASIZE((*personality)->bones[j].models); l++) { // 4x
-                        br_model* model = (*personality)->bones[j].models[l].models[k];
+    for (i = 0; i < (int)REC2_ASIZE(gPed_personalities); i++) {
+        if (gPed_personalities[i] != NULL) {
+            for (j = 0; j < gPed_personalities[i]->form->count_bones; j++) {
+                bone = &gPed_personalities[i]->bones[j];
+                for (k = 0; k < (int)REC2_ASIZE(bone->models[0].models); k++) {
+                    for (l = 0; l < (int)REC2_ASIZE(bone->models); l++) {
+                        br_model* model = bone->models[l].models[k];
 
                         if (model != NULL) {
                             pCallback(model);
