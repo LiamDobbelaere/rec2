@@ -5522,7 +5522,7 @@ typedef struct tDrone_path_node {
 
 typedef struct {
     tSmoke_column_core core;
-    int time;
+    tU32 time;
     tU32 lifetime;
     int count;
     int colour;
