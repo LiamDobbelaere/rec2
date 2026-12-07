@@ -1954,6 +1954,32 @@ void C2_HOOK_FASTCALL DisposeOpponentPaths(void) {
     gBit_per_node = NULL;
 }
 
+// FUNCTION: CARMA2_HW 0x004a9cb0
+// FUNCTION: CARMA2_SW 0x004a5e20
+// FUNCTION: CARMA2_CHEAT 0x004ab190
+void C2_HOOK_FASTCALL FUN_004a9cb0(void) {
+    char str[256];
+    tOpponent_spec* opponent_spec;
+    int section_no;
+
+    if (gCar_to_view != NULL && gCar_to_view->driver == eDriver_oppo) {
+        opponent_spec = GetOpponentSpecFromCarSpec(gCar_to_view);
+        section_no = opponent_spec->follow_path_data.section_no;
+        sprintf(str, "%s: obj: %d nsect: %d sect: %d(%d%s)%s%s",
+            gCar_to_view->name,
+            opponent_spec->current_objective,
+            opponent_spec->nnext_sections,
+            section_no,
+            section_no >= 20000 ? opponent_spec->next_sections[section_no - 20000].section_no : section_no,
+            section_no >= 15000 && section_no < 20000 ? "T" : "",
+            section_no >= 20000 && !opponent_spec->next_sections[section_no - 20000].direction ? "0" : "1",
+            opponent_spec->cheating ? "*" : "");
+    } else {
+        str[0] = '\0';
+    }
+    ChangeHeadupText(gProgram_state.frame_rate_headup, str);
+}
+
 // STUB: CARMA2_HW 0x004a9e10
 // STUB: CARMA2_SW 0x004a5f80
 // STUB: CARMA2_CHEAT 0x004ab2f0
