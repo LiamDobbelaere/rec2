@@ -173,7 +173,7 @@ extern void C2_HOOK_FASTCALL DroneStateFuncPhysicsActive(tDrone_spec* pDrone, tD
 
 extern void C2_HOOK_FASTCALL DroneStateFuncStationaryPassive(tDrone_spec* pDrone, tDroneStateFuncState pState);
 
-// GetNewCrushyModelForDrone
+extern int C2_HOOK_FASTCALL GetNewCrushyModelForDrone(tDrone_spec* pDrone);
 
 extern void C2_HOOK_FASTCALL SetTrafficOn(int pTraffic_on);
 
@@ -187,7 +187,7 @@ extern void C2_HOOK_FASTCALL DisposeDronesRaceStuff(void);
 
 extern void C2_HOOK_FASTCALL LoadPerRaceDroneStuff(void);
 
-// GetDroneCrushData
+extern tDrone_crush_data* C2_HOOK_FASTCALL GetDroneCrushData(tPhysics_object* pObject);
 
 extern void C2_HOOK_FASTCALL AllocateAndInitDrones(void);
 

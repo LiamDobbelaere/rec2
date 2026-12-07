@@ -20,6 +20,7 @@
 #include "51-smash.h"
 #include "52-errors.h"
 #include "53-controls.h"
+#include "57-drone.h"
 #include "60-phil.h"
 #include "69-sound.h"
 #include "globvars.h"
@@ -1791,7 +1792,27 @@ float C2_HOOK_FASTCALL DistSq(const br_vector3* pP, int pCount, const br_vector3
     return closest_distance;
 }
 
-// LimitImpactScale
+// FUNCTION: CARMA2_HW 0x004367a0
+// FUNCTION: CARMA2_SW 0x004367d0
+// FUNCTION: CARMA2_CHEAT 0x004369a0
+void C2_HOOK_FASTCALL LimitImpactScale(float* pScale, int pAxis, float pPos, float pDirection, tU16 pLimit_number, const tCar_crush_limits* pLimits, int pMax_index) {
+    int index;
+    int shift;
+    float scale;
+
+    shift = ((pDirection > 0.0f) + pAxis * 2) * 2;
+    index = (pLimit_number >> shift) & 0x3;
+    if (index > pMax_index) {
+        *pScale = 0.0f;
+    } else {
+        scale = (pLimits->limits[pAxis][pDirection > 0.0f].values[index] - pPos) / pDirection;
+        if (scale < 0.0f) {
+            *pScale = 0.0f;
+        } else if (scale < *pScale) {
+            *pScale = scale;
+        }
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x00436850
 // FUNCTION: CARMA2_SW 0x00436880
@@ -1842,14 +1863,48 @@ int C2_HOOK_FASTCALL NearestAxis(const br_vector3* pVector) {
 
 // PossibleShockSmash
 
-// CrushModels
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
 
-// CrushPoint
+// STUB: CARMA2_HW 0x00431e20
+// STUB: CARMA2_SW 0x00431e50
+// STUB: CARMA2_CHEAT 0x00431ff0
+intptr_t C2_HOOK_FASTCALL CrushModels(br_actor* pActor, br_matrix34* pMat, void* pContext) {
+    NOT_IMPLEMENTED();
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
+
+// FUNCTION: CARMA2_HW 0x0043c7a0
+// FUNCTION: CARMA2_SW 0x0043c7f0
+// FUNCTION: CARMA2_CHEAT 0x0043ca00
+inline void C2_HOOK_FASTCALL CrushPoint(br_vector3* pPoint, int pCount, const br_vector3* pVertices, const br_vector3* pDirection, br_scalar pForce, tU16 pLimit_number, const tCar_crush_limits* pLimits, int pMax_index) {
+    br_scalar scale;
+    int axis;
+
+    scale = GetImpactScale(pPoint, pCount, pVertices, gMax_crush_dist_sq);
+    if (scale != 0.0f) {
+        scale *= pForce * gForce_to_movement_factor;
+        axis = NearestAxis(pDirection);
+        LimitImpactScale(&scale, axis, pPoint->v[axis], pDirection->v[axis], pLimit_number, pLimits, pMax_index);
+        if (scale != 0.0f) {
+            pPoint->v[0] += pDirection->v[0] * scale;
+            pPoint->v[1] += pDirection->v[1] * scale;
+            pPoint->v[2] += pDirection->v[2] * scale;
+        }
+    }
+    if (DRVector3TestForNan(pPoint)) {
+        PDEnterDebugger("NaN");
+    }
+}
 
 // FUNCTION: CARMA2_HW 0x004368d0
 // FUNCTION: CARMA2_SW 0x00436900
 // FUNCTION: CARMA2_CHEAT 0x00436ad0
-void C2_HOOK_FASTCALL ClipPointToLimits(br_vector3* pPoint, tU16 pLimit_bits, const tCar_crush_limits* pLimits) {
+inline void C2_HOOK_FASTCALL ClipPointToLimits(br_vector3* pPoint, tU16 pLimit_bits, const tCar_crush_limits* pLimits) {
     int i;
 
     for (i = 0; i < (int)REC2_ASIZE(pPoint->v); i++) {
@@ -1866,13 +1921,144 @@ void C2_HOOK_FASTCALL ClipPointToLimits(br_vector3* pPoint, tU16 pLimit_bits, co
     }
 }
 
-// CrushCollisionShapes
+// FUNCTION: CARMA2_HW 0x00432e70
+// FUNCTION: CARMA2_SW 0x00432ea0
+// FUNCTION: CARMA2_CHEAT 0x00433040
+inline void C2_HOOK_FASTCALL CrushCollisionShapes(tCar_spec* pCar, tSpam_userdata* pContext) {
+    tCar_crush_spec* crush_spec;
+    tCar_crush_shape_info* shape_info;
+    tCar_crush_reordered_shape_info* point;
+    br_vector3 direction;
+    br_scalar length;
+    int axis;
+    int positive;
+    int max_index;
+    int i;
+    int j;
 
-// SimpleCrushCarModelsCB
+    direction.v[1] = pContext->crush->field_0x44.v[1] * pContext->scale;
+    direction.v[2] = pContext->crush->field_0x44.v[2] * pContext->scale;
+    direction.v[0] = 0.0f;
+    if (direction.v[1] > 0.0f) {
+        direction.v[1] = 0.0f;
+    }
+    length = BrVector3Length(&direction);
+    if (length < 1e-5f) {
+        return;
+    }
+    BrVector3InvScale(&direction, &direction, length);
+    crush_spec = pCar->car_crush_spec;
+    axis = NearestAxis(&direction);
+    if (direction.v[axis] > 0.0f) {
+        positive = 1;
+    } else {
+        positive = 0;
+    }
+    max_index = 0;
+    for (i = 0; i < crush_spec->field_0xa4.counts[axis][positive]; i++) {
+        if (positive) {
+            if (crush_spec->field_0xbc.limits[axis][1].values[i] > pContext->crush->field_0x34.v[axis]) {
+                max_index = i;
+                break;
+            }
+        } else {
+            if (crush_spec->field_0xbc.limits[axis][0].values[i] < pContext->crush->field_0x34.v[axis]) {
+                max_index = i;
+                break;
+            }
+        }
+    }
+    for (i = 0; i < crush_spec->count_shapes; i++) {
+        shape_info = &crush_spec->field_0x4[i];
+        if (shape_info->field_0x8 == 0) {
+            for (j = 0; j < shape_info->count_points; j++) {
+                point = &shape_info->field_0x18[j];
+                CrushPoint(&point->field_0x18, pContext->crush->count, pContext->crush->vectors, &direction,
+                    length * point->field_0x24, point->field_0x28, &crush_spec->field_0xbc, max_index);
+                ClipPointToLimits(&shape_info->field_0x18[j].field_0x18, shape_info->field_0x18[j].field_0x28, &crush_spec->field_0xbc);
+            }
+        }
+    }
+    crush_spec->expand_bounding_box = 7;
+}
 
-// SimpleCrushCar
+// FUNCTION: CARMA2_HW 0x00433260
+// FUNCTION: CARMA2_SW 0x00433290
+// FUNCTION: CARMA2_CHEAT 0x00433430
+intptr_t C2_HOOK_FASTCALL SimpleCrushCarModelsCB(br_actor* pActor, br_matrix34* pMat, void* pContext) {
+    tSpam_userdata* context;
+    tUser_crush_data* user_crush;
+    tCar_crush_buffer_entry* crush_data;
+    br_vector3 points[4];
+    br_vector3 direction;
+    float scale;
+    int i;
 
-// CrushCar
+    context = pContext;
+    if (pActor->type != BR_ACTOR_MODEL) {
+        return 0;
+    }
+    user_crush = pActor->user;
+    if (user_crush == NULL) {
+        return 0;
+    }
+    crush_data = user_crush->crush_data;
+    if (crush_data == NULL) {
+        return 0;
+    }
+    for (i = 0; i < context->crush->count; i++) {
+        DrMatrix34ApplyLPInverse(&points[i], &context->crush->vectors[i], pMat);
+    }
+    BrMatrix34TApplyV(&direction, &context->crush->field_0x44, pMat);
+    scale = context->scale * crush_data->softness_factor;
+    BrVector3Scale(&direction, &direction, scale);
+    for (i = 0; i < context->car->count_detail_levels; i++) {
+        SimpleCrushModel(user_crush->models[i], context->crush->count, points, &direction, &context->car->car_crush_spec->field_0x11c);
+    }
+    return 0;
+}
+
+inline void C2_HOOK_FASTCALL SimpleCrushCar(tCar_spec* pCar, tSpam_userdata* pContext) {
+
+    ARStartPipingSession(ePipe_chunk_crush);
+    DRActorEnumRecurseWithSnart(pCar->car_model_actor, NULL, SimpleCrushCarModelsCB, pContext);
+    AREndPipingSession();
+}
+
+// FUNCTION: CARMA2_HW 0x004363f0
+// FUNCTION: CARMA2_SW 0x00436420
+// FUNCTION: CARMA2_CHEAT 0x004365e0
+void C2_HOOK_FASTCALL CrushCar(tCar_spec* pCar, br_actor* pActor, tCar_crush* pCrush) {
+    tSpam_userdata context;
+    br_scalar force;
+
+#ifdef REC2_CHEAT
+    if (gArrow_mode) {
+        return;
+    }
+#endif
+    if (pCar->car_crush_spec == NULL || pCar->invulnerable_no_crushage || pCar->car_crush_spec->field_0x4b8) {
+        return;
+    }
+    context.car = pCar;
+    context.crush = pCrush;
+    force = pCrush->field_0x40;
+    if (force > gMax_crush_force) {
+        force = gMax_crush_force;
+    }
+    context.scale = force / pCrush->count;
+    if (pCar->car_crush_spec->field_0x144) {
+        SimpleCrushCar(pCar, &context);
+        return;
+    }
+    if (pActor == pCar->car_master_actor) {
+        CrushCollisionShapes(pCar, &context);
+    }
+    ARStartPipingSession(ePipe_chunk_crush);
+    DRActorEnumRecurseWithSnart(pActor, NULL, CrushModels, &context);
+    AREndPipingSession();
+    pCar->use_shell_model = 0;
+}
 
 // SendCrush
 
@@ -1912,11 +2098,41 @@ void C2_HOOK_FASTCALL ExpandCrush(tCar_crush* pDest, const tCompressed_car_crush
 
 // RemoveDuplicatePoints
 
-// SimpleCrushModel
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
 
-// CrushDrone
+// STUB: CARMA2_HW 0x0042c540
+// STUB: CARMA2_SW 0x0042c5d0
+// STUB: CARMA2_CHEAT 0x0042c6e0
+void C2_HOOK_FASTCALL SimpleCrushModel(br_model* pModel, int pCount, const br_vector3* pPoints, const br_vector3* pForce, const br_bounds3* pBounds) {
+    NOT_IMPLEMENTED();
+}
 
-// CrushDroneObject
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
+
+inline void C2_HOOK_FASTCALL CrushDrone(tDrone_crush_data* pCrush_data, int pCount, const br_vector3* pPoints, const br_vector3* pForce) {
+    br_vector3 force;
+
+    if (pCount >= 1) {
+        BrVector3Scale(&force, pForce, pCrush_data->crushability);
+        SimpleCrushModel(pCrush_data->model, pCount, pPoints, &force, &pCrush_data->bounds);
+    }
+}
+
+// FUNCTION: CARMA2_HW 0x0042d180
+// FUNCTION: CARMA2_SW 0x0042d1f0
+// FUNCTION: CARMA2_CHEAT 0x0042d320
+void C2_HOOK_FASTCALL CrushDroneObject(tPhysics_object* pObject, int pCount, const br_vector3* pPoints, const br_vector3* pForce) {
+    tDrone_crush_data* crush_data;
+
+    crush_data = GetDroneCrushData(pObject);
+    if (crush_data != NULL) {
+        CrushDrone(crush_data, pCount, pPoints, pForce);
+    }
+}
 
 // DoDroneCrushing
 
@@ -3950,7 +4166,20 @@ void C2_HOOK_FASTCALL ARUndoSplitWeld(tCar_spec* pCar) {
     NOT_IMPLEMENTED();
 }
 
-// ReceivedCrush
+// FUNCTION: CARMA2_HW 0x0043c480
+// FUNCTION: CARMA2_SW 0x0043c4d0
+// FUNCTION: CARMA2_CHEAT 0x0043c6d0
+void C2_HOOK_FASTCALL ReceivedCrush(tNet_message_chunk* pContents) {
+    tCar_spec* car;
+    tCar_crush crush;
+
+    car = NetCarFromPlayerID(pContents->car_crush.car_id);
+    if (car == NULL || gNet_mode == eNet_mode_host || car->active || gArrow_mode) {
+        return;
+    }
+    ExpandCrush(&crush, &pContents->car_crush.car_crush);
+    CrushCar(car, car->car_master_actor, &crush);
+}
 
 // FUNCTION: CARMA2_HW 0x0043cac0
 // FUNCTION: CARMA2_SW 0x0043cb10
