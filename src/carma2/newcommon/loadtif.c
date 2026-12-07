@@ -14,6 +14,7 @@
 #include "globvars.h"
 #include "loadtif_zlib.h"
 #include "platform.h"
+#include "platform_file.h"
 #include "rec2_macros.h"
 #include "rec2_types.h"
 
@@ -148,6 +149,23 @@ br_pixelmap* C2_HOOK_FASTCALL FUN_00485130(const char* pPath, int pRGB555) {
         return NULL;
     }
 }
+
+#ifdef REC2_MATCHING
+#define OpenTiffFile TIFFOpen
+#define StatFile stat
+#else
+static TIFF* OpenTiffFile(const char* pPath, const char* pMode) {
+    char path[1024];
+
+    return TIFFOpen(PDResolvePath(pPath, path, sizeof(path)), pMode);
+}
+
+static int StatFile(const char* pPath, struct stat* pStat) {
+    char path[1024];
+
+    return stat(PDResolvePath(pPath, path, sizeof(path)), pStat);
+}
+#endif
 
 // FUNCTION: CARMA2_HW 0x00485590
 // FUNCTION: CARMA2_SW 0x004826d0
@@ -567,7 +585,7 @@ int C2_HOOK_FASTCALL WriteFileLink(const char* pLink_dest, const char* pLink_sou
 br_uint_32 C2_HOOK_FASTCALL PDGetLastModificationTime(const char* pPath) {
     struct stat statbuf;
 
-    if (stat(pPath, &statbuf) == -1) {
+    if (StatFile(pPath, &statbuf) == -1) {
         return 0;
     }
     return (br_uint_32)statbuf.st_mtime;
@@ -579,7 +597,7 @@ br_uint_32 C2_HOOK_FASTCALL PDGetLastModificationTime(const char* pPath) {
 int C2_HOOK_FASTCALL PDFileExists(const char *pPath) {
     struct stat statbuf;
 
-    return stat(pPath, &statbuf) == 0;
+    return StatFile(pPath, &statbuf) == 0;
 }
 
 #ifdef REC2_MATCHING
@@ -605,7 +623,7 @@ br_pixelmap* C2_HOOK_FASTCALL LoadTiff8bit(const char *pPath, int pFlags, int *p
     br_uint_16* colorMap_Blue;
     br_uint_8* pixels;
 
-    tif = TIFFOpen(pPath, "r");
+    tif = OpenTiffFile(pPath, "r");
     if (tif == NULL) {
         *pError_code = 4;
         return NULL;
@@ -678,7 +696,7 @@ br_pixelmap* C2_HOOK_FASTCALL LoadTiff16bit(const char *pPath, int pFlags, int *
     br_uint_32 blu;
     br_uint_32 alp;
 
-    tif = TIFFOpen(pPath, "r");
+    tif = OpenTiffFile(pPath, "r");
     if (tif == NULL) {
         *pError_code = 4;
         return NULL;
@@ -758,7 +776,7 @@ inline br_pixelmap* C2_HOOK_FASTCALL LoadTiffUsingPalette(const char* pPath, br_
     br_uint_32 x;
     br_uint_32 y;
 
-    tif = TIFFOpen(pPath, "r");
+    tif = OpenTiffFile(pPath, "r");
     if (tif == NULL) {
         *pError_code = 4;
         return NULL;

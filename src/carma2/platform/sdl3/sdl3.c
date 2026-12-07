@@ -21,6 +21,7 @@
 #include "02-init.h"
 #include "42-input.h"
 #include "platform.h"
+#include "platform_file.h"
 #include "41-utility.h"
 
 #include <stdlib.h>
@@ -409,6 +410,7 @@ int PDGetASCIIFromKey(int pKey) {
 
 int PDCheckDriveExists2(const char* pThe_path, const char* pFile_name, tU32 pMin_size) {
     char the_path[256];
+    tPath_name resolved;
     SDL_PathInfo info;
 
     if (pFile_name != NULL) {
@@ -419,7 +421,7 @@ int PDCheckDriveExists2(const char* pThe_path, const char* pFile_name, tU32 pMin
     if (the_path[0] && the_path[1] == ':' && the_path[2] == '\0') {
         strcat(the_path, gDir_separator);
     }
-    if (!SDL_GetPathInfo(the_path, &info)) {
+    if (!SDL_GetPathInfo(PDResolvePath(the_path, resolved, sizeof(resolved)), &info)) {
         return 0;
     }
     return info.type == SDL_PATHTYPE_FILE && info.size >= pMin_size;
@@ -490,8 +492,10 @@ int PDFileUnlock(const char *pThe_path) {
     return 0;
 #else
     struct stat s;
+    tPath_name resolved;
 
     /* Nonzero on success, as SetFileAttributesA */
+    pThe_path = PDResolvePath(pThe_path, resolved, sizeof(resolved));
     if (stat(pThe_path, &s) != 0) {
         return 0;
     }
@@ -507,8 +511,10 @@ int PDEnumPath(const char* path, tEnumPathCallback pCallback, void* data) {
     int callback_res;
     char **files;
     int i;
+    tPath_name resolved;
 
     callback_res = 0;
+    path = PDResolvePath(path, resolved, sizeof(resolved));
     files = SDL_GlobDirectory(path, "*", 0, &count);
     for (i = 0; i < count; i++) {
         tPath_name found_path;
@@ -534,6 +540,9 @@ int PDEnumPath(const char* path, tEnumPathCallback pCallback, void* data) {
 }
 
 int PDmkdir(const char *path) {
+    tPath_name resolved;
+
+    path = PDResolvePath(path, resolved, sizeof(resolved));
 #ifdef SDL_PLATFORM_WINDOWS
     return _mkdir(path);
 #else
@@ -557,6 +566,9 @@ void C2_HOOK_FASTCALL PDForEveryFileRecurse(const char *pThe_path, tPDForEveryFi
     char **files;
     int count;
     int i;
+    tPath_name resolved;
+
+    pThe_path = PDResolvePath(pThe_path, resolved, sizeof(resolved));
 
     dr_dprintf("*PDForEveryFileRecurse() - NEW DIRECTORY '%s'", pThe_path);
     files = SDL_GlobDirectory(pThe_path, "*", 0, &count);
@@ -582,6 +594,9 @@ void C2_HOOK_FASTCALL PDForEveryFile(const char *pThe_path, tPDForEveryFile_cbfn
     char **files;
     int count;
     int i;
+    tPath_name resolved;
+
+    pThe_path = PDResolvePath(pThe_path, resolved, sizeof(resolved));
 
     files = SDL_GlobDirectory(pThe_path, "*.???", 0, &count);
     for (i = 0; i < count; i++) {
@@ -805,6 +820,9 @@ void C2_HOOK_FASTCALL PDSwitchToLoresMode(void) {
 }
 
 void PDFileDelete(const char *pPath, int pIgnore_read_only) {
+    tPath_name resolved;
+
+    pPath = PDResolvePath(pPath, resolved, sizeof(resolved));
 
     if (pIgnore_read_only) {
 #ifdef SDL_PLATFORM_WINDOWS

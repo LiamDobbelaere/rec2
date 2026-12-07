@@ -1588,6 +1588,11 @@ br_font* C2_HOOK_FASTCALL LoadBRFont(const char* pName) {
     PathCat(the_path, the_path, "FONTS");
     PathCat(the_path, the_path, pName);
     f = DRfopen(the_path, "rb");
+#ifdef REC2_FIX_BUGS
+    if (f == NULL) {
+        FatalError(kFatalError_CantOpen_S, the_path);
+    }
+#endif
     PossibleService();
     the_font = BrMemAllocate(sizeof(br_font), kMem_br_font);
 

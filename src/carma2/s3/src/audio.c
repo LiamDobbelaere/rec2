@@ -13,6 +13,7 @@
 #include "../include/s3/internal/s3sound.h"
 #include "sample.h"
 #include "platform.h"
+#include "platform_file.h"
 
 #include "rec2_macros.h"
 #include "rec2_types.h"
@@ -27,6 +28,15 @@
 #include <fcntl.h>
 #include <stddef.h>
 
+#ifdef REC2_MATCHING
+#define OpenSoundFile c2_open
+#else
+static int OpenSoundFile(const char* pPath, int pFlags) {
+    char path[1024];
+
+    return c2_open(PDResolvePath(pPath, path, sizeof(path)), pFlags);
+}
+#endif
 
 // GLOBAL: CARMA2_HW 0x007a06c0
 // GLOBAL: CARMA2_SW 0x00796c60
@@ -700,9 +710,9 @@ void* C2_HOOK_FASTCALL S3LoadSoundBankFile(const char* pPath) {
 
             PDExtractFilename(file_name, pPath);
             sprintf(full_path, "%s%s%s", gS3_sound_dirname, gS3_path_separator, file_name);
-            file_handle = c2_open(full_path, _O_BINARY);
+            file_handle = OpenSoundFile(full_path, _O_BINARY);
         } else {
-            file_handle = c2_open(pPath, _O_BINARY);
+            file_handle = OpenSoundFile(pPath, _O_BINARY);
         }
         if (file_handle == -1) {
             gS3_last_error = eS3_error_readfile;

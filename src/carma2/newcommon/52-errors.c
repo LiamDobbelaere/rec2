@@ -11,6 +11,7 @@
 #include "01-network.h"
 #include "08-loading1.h"
 #include "platform.h"
+#include "platform_file.h"
 #include "rec2_types.h"
 
 #include <stdarg.h>
@@ -291,9 +292,7 @@ void C2_HOOK_FASTCALL CloseDiagnostics(void) {
 // FUNCTION: CARMA2_CHEAT 0x0044cad0
 void C2_HOOK_FASTCALL OpenDiagnostics(void) {
 #ifndef REC2_MATCHING
-    // FIXME: use c2_stdio functions
-    //    gDiagnostic_file = fopen("DIAGNOST.TXT", "w");
-    gDiagnostic_file = fopen("DIAGNOST.TXT", "w");
+    gDiagnostic_file = PDFileOpen("DIAGNOST.TXT", "w");
     if (gDiagnostic_file == NULL) {
         return;
     }

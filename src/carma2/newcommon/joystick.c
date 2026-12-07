@@ -18,6 +18,7 @@
 #include "globvrbm.h"
 #include "platform.h"
 #include "rec2_macros.h"
+#include "platform_file.h"
 
 #include "c2_math.h"
 #include "c2_stdio.h"
@@ -909,9 +910,9 @@ int C2_HOOK_FASTCALL SaveJoystickPreferences(void) {
 
     original_index = gJoystick_index;
     PathCat(path, gApplication_path, "JOYSTICK.TXT");
-    f = fopen(path, "rt");
+    f = PDFileOpen(path, "rt");
     if (f == NULL) {
-        f = fopen(path, "wt");
+        f = PDFileOpen(path, "wt");
         if (f != NULL) {
             for (i = 0; i < 16; i++) {
                 if (PDIsJoystickAvailable(i)) {
@@ -986,7 +987,7 @@ int C2_HOOK_FASTCALL SaveJoystickPreferences(void) {
         }
     }
     PathCat(path, gApplication_path, "JOYSTICK.TXT");
-    f = fopen(path, "wt");
+    f = PDFileOpen(path, "wt");
     if (f == NULL) {
         sprintf(error, "Cant open %s", path);
         return 0;
@@ -1049,7 +1050,7 @@ int C2_HOOK_FASTCALL LoadJoystickPreferences(void) {
         return 0;
     }
     PathCat(path, gApplication_path, "JOYSTICK.TXT");
-    f = fopen(path, "rt");
+    f = PDFileOpen(path, "rt");
     if (f == NULL) {
         return 0;
     }
@@ -1058,7 +1059,7 @@ int C2_HOOK_FASTCALL LoadJoystickPreferences(void) {
         fclose(f);
     } else {
         fclose(f);
-        remove(path);
+        PDFileRemove(path);
     }
     gJoystick_x_steering = info->field_0xd8;
     gJoystick_y_throttle = info->field_0xdc;

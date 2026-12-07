@@ -59,7 +59,8 @@ int main(int argc, char *argv[]) {
     }
     SDL_strlcpy(gPathNetworkIni, path, SDL_arraysize(gPathNetworkIni));
 
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
+    /* Audio starts in PDS3Init, so a system without a working audio backend still runs */
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_Init failed (%s)", SDL_GetError());
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "SDL_Init failed", SDL_GetError(), NULL);
         return 1;

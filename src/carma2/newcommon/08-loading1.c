@@ -1169,6 +1169,11 @@ FILE* C2_HOOK_FASTCALL DRfopen(const char* pFilename, const char* pMode) {
     char buffer[256];
 
     result = OldDRfopen(pFilename, pMode);
+#ifndef REC2_MATCHING
+    if (result == NULL) {
+        dr_dprintf("DRfopen( \"%s\", \"%s\" ) failed", pFilename, pMode);
+    }
+#endif
     if (result == NULL && !gAllow_open_to_fail) {
         if (GetRegisterSourceLocation(source_location)) {
             if (!PDCheckDriveExists(source_location)) {

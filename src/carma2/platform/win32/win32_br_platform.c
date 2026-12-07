@@ -8,6 +8,8 @@
 
 #include "win32_br_platform.h"
 
+#include "platform_file.h"
+
 #include <stdio.h>
 
 #include <windows.h>
@@ -39,3 +41,20 @@ void C2_HOOK_FASTCALL PDMapImageSection(void *base, size_t size, br_uint_32 flag
         abort();
     }
 }
+
+#ifndef REC2_MATCHING
+FILE* PDFileOpen(const char* pPath, const char* pMode) {
+
+    return fopen(pPath, pMode);
+}
+
+int PDFileRemove(const char* pPath) {
+
+    return remove(pPath);
+}
+
+const char* PDResolvePath(const char* pPath, char* pResolved, size_t pSize) {
+
+    return pPath;
+}
+#endif

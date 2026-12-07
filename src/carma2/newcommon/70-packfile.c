@@ -13,6 +13,7 @@
 #include "52-errors.h"
 #include "69-sound.h"
 #include "platform.h"
+#include "platform_file.h"
 #include "rec2_macros.h"
 
 #include <string.h>
@@ -78,7 +79,7 @@ tTWTVFS C2_HOOK_FASTCALL OpenPackFile(const char* path) {
     strcpy(twatFilePath, path);
     strcat(twatFilePath, ".TWT");
 
-    f = fopen(twatFilePath, "rb");
+    f = PDFileOpen(twatFilePath, "rb");
     if (f != NULL) {
         for (twt = 0; twt < (int)REC2_ASIZE(gTwatVfsMountPoints); twt++) {
             if (gTwatVfsMountPoints[twt].header == NULL) {
@@ -162,7 +163,7 @@ FILE* C2_HOOK_FASTCALL PFfopen(const char* pPath, const char* mode) {
             }
         }
     }
-    return fopen(pPath, mode);
+    return PDFileOpen(pPath, mode);
 }
 
 // FUNCTION: CARMA2_HW 0x004b4880
@@ -310,7 +311,9 @@ int C2_HOOK_FASTCALL PFfgetpos(FILE* pF, fpos_t* pPos) {
 #ifdef REC2_MATCHING
     *(br_uint_64*)pPos = (br_uint_64)gTwatVfsFiles[(uintptr_t)pF].pos;
 #else
-    *pPos = (fpos_t)(uintptr_t)gTwatVfsFiles[(uintptr_t)pF].pos;
+    /* fpos_t is a struct in glibc */
+    C2_HOOK_BUG_ON(sizeof(*pPos) < sizeof(gTwatVfsFiles[0].pos));
+    memcpy(pPos, &gTwatVfsFiles[(uintptr_t)pF].pos, sizeof(gTwatVfsFiles[0].pos));
 #endif
     gTwatVfsFiles[(uintptr_t)pF].error = 0;
     return 0;
@@ -347,7 +350,11 @@ int C2_HOOK_FASTCALL PFfsetpos(FILE* pFile, fpos_t* pPos) {
     }
     start = gTwatVfsFiles[(uintptr_t)pFile].start;
     twtFile = &gTwatVfsFiles[(uintptr_t)pFile];
+#ifdef REC2_FIX_BUGS
+    memcpy(&newpos, pPos, sizeof(newpos));
+#else
     newpos = (tU8*)pPos;
+#endif
     if (newpos >= start && newpos <= twtFile->end) {
         twtFile->pos = newpos;
         twtFile->error = 0;

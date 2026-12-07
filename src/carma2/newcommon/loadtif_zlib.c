@@ -10,8 +10,20 @@
 
 #include <zlib.h>
 
+#include "platform_file.h"
+
 #include "c2_string.h"
 #include <stdio.h>
+
+#ifdef REC2_MATCHING
+#define OpenGzFile gzopen
+#else
+static gzFile OpenGzFile(const char* pPath, const char* pMode) {
+    char path[1024];
+
+    return gzopen(PDResolvePath(pPath, path, sizeof(path)), pMode);
+}
+#endif
 
 // GLOBAL: CARMA2_HW 0x006631c0
 // GLOBAL: CARMA2_SW 0x0065d958
@@ -45,7 +57,7 @@ br_uint_32 C2_HOOK_CDECL ZlibFsGetAttributes(void) {
 // FUNCTION: CARMA2_CHEAT 0x00523800
 void* C2_HOOK_CDECL ZlibFsOpenRead(const char* buffer, br_size_t capacity, br_mode_test_cbfn* cbfn, int* type) {
 
-    return gzopen(buffer, "rb");
+    return OpenGzFile(buffer, "rb");
 }
 
 // FUNCTION: CARMA2_HW 0x0051dc20
@@ -56,7 +68,7 @@ void* C2_HOOK_CDECL ZlibFsOpenWrite(const char* path, int type) {
     if (type != BR_FS_MODE_BINARY) {
         return NULL;
     }
-    return gzopen(path, "wb");
+    return OpenGzFile(path, "wb");
 }
 
 // FUNCTION: CARMA2_HW 0x0051dba0

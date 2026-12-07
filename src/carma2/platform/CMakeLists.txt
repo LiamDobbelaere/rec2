@@ -12,6 +12,7 @@ foreach(edition ${REC2_EDITIONS})
 
     add_library(c2_platform_brender${edition} STATIC
         platform.h
+        platform_file.h
     )
 
     if(REC2_PLATFORM_WIN32)
@@ -61,10 +62,12 @@ foreach(edition ${REC2_EDITIONS})
         target_sources(c2_platform_brender${edition} PRIVATE
             sdl3/sdl3_br_platform.c
             sdl3/sdl3_br_platform.h
+            sdl3/sdl3_path.c
         )
         target_link_libraries(c2_platform_brender${edition} PRIVATE SDL3::SDL3)
         target_sources(c2_platform${edition} PRIVATE
             sdl3/main.c
+            sdl3/sdl3_cda.c
             sdl3/sdl3.c
             sdl3/sdl3.h
             sdl3/sdl3_input.c
@@ -73,7 +76,7 @@ foreach(edition ${REC2_EDITIONS})
             sdl3/sdl3_ssdx.c
             sdl3/sdl3_ssdx.h
         )
-        target_link_libraries(c2_platform${edition} PRIVATE SDL3::SDL3 SDL3_net::SDL3_net)
+        target_link_libraries(c2_platform${edition} PRIVATE SDL3::SDL3 SDL3_net::SDL3_net SDL3_mixer::SDL3_mixer)
     else()
         message(FATAL_ERROR "Unsupported platform")
     endif()
@@ -81,6 +84,7 @@ foreach(edition ${REC2_EDITIONS})
     if(REC2_PLATFORM_SDL3)
         find_package(SDL3 REQUIRED CONFIG)
         find_package(SDL3_net 3.2.0 REQUIRED CONFIG)
+        find_package(SDL3_mixer 3.2 REQUIRED CONFIG)
     endif()
 
     target_include_directories(c2_platform${edition}
