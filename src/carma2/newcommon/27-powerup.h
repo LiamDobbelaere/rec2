@@ -59,7 +59,7 @@ extern tU32 C2_HOOK_FASTCALL GetNextGoodyTime(tU32 pTime);
 
 extern void C2_HOOK_FASTCALL DoPowerupTextHeadup(tPowerup* pPowerup, int pIs_gift);
 
-// QueueIconGoing
+extern void C2_HOOK_FASTCALL QueueIconGoing(tPowerup* pPowerup, tHeadup_icon* pHeadup_icons, int* pCount_icons, int pMax_count_icons);
 
 extern void C2_HOOK_FASTCALL QueueIconComing(tPowerup* pPowerup, tHeadup_icon* pHeadup_icons, int* pCount_icons);
 
@@ -71,7 +71,7 @@ extern void C2_HOOK_FASTCALL LoseKeyboardPowerupN(int pPowerup_index);
 
 extern void C2_HOOK_FASTCALL KeyboardPowerupFinished(tPowerup* pPowerup, int pSelect_new);
 
-// LoseAllSimilarPowerups
+extern void C2_HOOK_FASTCALL LoseAllSimilarPowerups(tPowerup* pPowerup);
 
 extern int C2_HOOK_FASTCALL ExcludedPowerup(int pIndex, tRace_list_spec* pRace_spec);
 
