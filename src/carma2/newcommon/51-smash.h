@@ -374,6 +374,7 @@ extern tCar_spec* C2_HOOK_FASTCALL GetCarSpecFromCollObjID(int pID);
 extern tPhysics_object* C2_HOOK_FASTCALL GetCollObjFromID(int pID);
 
 extern void C2_HOOK_FASTCALL DoNetSmash(tQueued_net_smash* pSmash);
+extern void C2_HOOK_FASTCALL DoQueuedNetSmashes(void);
 
 extern void C2_HOOK_FASTCALL ReceivedSmashEnvironment(tQueued_net_smash* pSmash);
 

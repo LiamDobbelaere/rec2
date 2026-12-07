@@ -343,6 +343,7 @@ void C2_HOOK_FASTCALL ProcessLevitate(tOpponent_spec* pOpponent_spec, tProcess_o
 // FUNCTION: CARMA2_HW 0x004aa900
 // FUNCTION: CARMA2_SW 0x004a6a70
 // FUNCTION: CARMA2_CHEAT 0x004abdf0
+// STUB: CARMA2_CHEAT 0x004abdf0
 void C2_HOOK_FASTCALL ProcessCurrentObjective(tOpponent_spec* pOpponent_spec, tProcess_objective_command pCommand) {
 
     switch (pOpponent_spec->current_objective) {
@@ -3404,6 +3405,10 @@ int C2_HOOK_FASTCALL FUN_004ae9b0(const tOpponent_spec* pOpponent_spec) {
         return 1;
     }
 }
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
 
 #ifdef REC2_MATCHING
 #pragma auto_inline(off)

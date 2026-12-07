@@ -3088,7 +3088,7 @@ typedef struct tCar_spec {
     float damage_magnitude_accumulator;
     float revs;
     float target_revs;
-    undefined field_0x1348[12];
+    br_vector3 road_normal;
     float max_force_front;
     float max_force_rear;
     int gear;
@@ -4419,7 +4419,8 @@ typedef struct {
     float field_0x20;
     br_vector3 field_0x24;
     br_vector3 field_0x30;
-    undefined field_0x3c[0x44 - 0x3c];
+    br_angle field_0x3c[3];
+    undefined field_0x42[2];
     br_vector3 field_0x44;
     br_vector3 field_0x50;
     br_vector3 field_0x5c;
@@ -4844,7 +4845,7 @@ typedef struct tPhysics_object {
     undefined field_0x262[6];
     tU32 message_time; // 0x268
     tU8 field_0x26c[4];
-    undefined field_0x270[4];
+    tCar_controls field_0x270;
     tU32 field_0x274;
     tS16 field_0x278;
     tU16 field_0x27a;
@@ -5677,8 +5678,11 @@ typedef enum {
     eNet_message_chunk_type_start_race = 0xc,
     eNet_message_chunk_type_headup = 0xd,
     eNet_message_chunk_type_netsynch = 0xe,
+    eNet_message_chunk_type_mechanics = 0x10,
     eNet_message_chunk_type_non_car = 0x11,
+    eNet_message_chunk_type_time_sync = 0x12,
     eNet_message_chunk_type_powerup = 0x16,
+    eNet_message_chunk_type_recover = 0x17,
     eNet_message_chunk_type_player_scores = 0x18,
     eNet_message_chunk_type_wasted = 0x19,
     eNet_message_chunk_type_gameplay = 0x1b,
@@ -5693,9 +5697,11 @@ typedef enum {
     eNet_message_chunk_type_reattach_bit = 0x26,
     eNet_message_chunk_type_db_non_car = 0x27,
     eNet_message_chunk_type_sh_non_car = 0x29,
+    eNet_message_chunk_type_shape_numbers = 0x2a,
     eNet_message_chunk_type_reattach_all_bits = 0x2b,
     eNet_message_chunk_type_toggle_doors = 0x2c,
     eNet_message_chunk_type_group_status = 0x2e,
+    eNet_message_chunk_type_simple_car_pos = 0x2d,
     eNet_message_chunk_type_view_car = 0x2f,
     eNet_message_chunk_type_mine_explosion = 0x31,
     eNet_message_chunk_type_detach_bit = 0x33,
@@ -6009,6 +6015,19 @@ typedef struct {
 typedef struct {
     tNet_message_chunk_header header;
     undefined field_0x2[2];
+    int player_id;
+    tU8 count;
+    undefined field_0x9[3];
+    struct {
+        tPlayer_ID player;
+        tU16 shape_number;
+        undefined field_0x6[2];
+    } shapes[12]; /* FIXME: size is a guess */
+} tNet_message_chunk_shape_numbers;
+
+typedef struct {
+    tNet_message_chunk_header header;
+    undefined field_0x2[2];
     tPlayer_ID player;
     tU32 time;
 } tNet_message_chunk_recover;
@@ -6019,6 +6038,32 @@ typedef struct {
     tPlayer_ID player;
     int powerup_index;
 } tNet_message_chunk_repulse;
+
+typedef struct {
+    tNet_message_chunk_header header;
+    undefined field_0x2[2];
+    tU32 race_start_time;
+} tNet_message_chunk_time_sync;
+
+typedef struct {
+    tNet_message_chunk_header header;
+    undefined field_0x2[2];
+    tPlayer_ID player;
+    tU32 time;
+    tU8 d[4];
+    tCar_controls keys;
+    tU32 cc_coll_time;
+    tS16 curvature;
+    tS16 revs;
+    tU32 repair_time;
+    tU8 damage[12];
+    tU8 powerups[3];
+    undefined field_0x2f;
+    tU16 shape_number;
+    tU8 flags;
+    undefined field_0x33;
+    tU8 data[]; /* hierarchy network data, then the optional parts selected by flags */
+} tNet_message_chunk_mechanics;
 
 typedef struct {
     tNet_message_chunk_header header;
@@ -6080,7 +6125,9 @@ typedef union {
     tNet_message_chunk_status_report status_report; /* type = 0xb */
     tNet_message_chunk_start_race start_race; /* type = 0xc */
     tNet_message_headup headup; /* type = 0xd */
+    tNet_message_chunk_mechanics mechanics; /* type = 0x10 */
     tNet_message_chunk_non_car non_car; /* type = 0x11 */
+    tNet_message_chunk_time_sync time_sync; /* type = 0x12 */
     tNet_message_chunk_powerup powerup; /* type = 0x16 */
     tNet_message_chunk_scores scores; /* type = 0x18 */
     tNet_message_chunk_wasted wasted; /* type = 0x19 */
@@ -6105,6 +6152,7 @@ typedef union {
     tNet_message_chunk_non_car_position non_car_position;
     tNet_message_chunk_reposition reposition; /* type = 0x32 */
     tNet_message_chunk_simple_car_pos simple_car_pos;
+    tNet_message_chunk_shape_numbers shape_numbers;
     tNet_message_chunk_recover recover;
     tNet_message_chunk_detach_bit detach_bit; /* type = 0x33 */
     tNet_message_chunk_db_non_car_position db_non_car_position; /* FIXME: type unknown */
