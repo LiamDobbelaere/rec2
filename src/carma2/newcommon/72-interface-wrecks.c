@@ -21,7 +21,7 @@ tFrontend_spec gFrontend_WRECKS = {
     12,
     WrecksInFunc,
     WrecksOutFunc,
-    NULL /* FIXME: WrecksUpdateFunc */,
+    WrecksUpdateFunc,
     &gFrontend_MAIN,
     0,
     0,
