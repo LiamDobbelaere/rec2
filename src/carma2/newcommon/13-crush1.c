@@ -1055,13 +1055,13 @@ tU16 C2_HOOK_FASTCALL CrushLimitNumber(const br_vector3* pPoint, const tCar_crus
 // FUNCTION: CARMA2_CHEAT 0x0042b720
 intptr_t C2_HOOK_FASTCALL SoftnessOfNearestPointCB(br_actor* pActor, br_vector3* pPoint, void* pContext) {
     tSoftnessOfNearestPointCB_Context* context;
-    tUser_crush_data* user_crush;
+    float d_max;
     tCar_crush_buffer_entry* crush_data;
     br_model* model;
     br_vector3 delta;
     br_vector3 size;
     float d_min;
-    float d_max;
+    tUser_crush_data* user_crush;
     float d;
     float size_sq;
     tU16 i;
@@ -1084,7 +1084,7 @@ intptr_t C2_HOOK_FASTCALL SoftnessOfNearestPointCB(br_actor* pActor, br_vector3*
     size_sq = BrVector3LengthSquared(&size);
     d_min = Vector3DistanceSquared(&model->bounds.min, &delta);
     d_max = Vector3DistanceSquared(&model->bounds.max, &delta);
-    if (d_max < d_min) {
+    if (d_min > d_max) {
         d_max = d_min;
     }
     if (d_max - size_sq <= context->distance) {
@@ -1406,15 +1406,15 @@ inline tU16 C2_HOOK_FASTCALL FindNearestParentVertex(br_actor* pActor, const br_
 // FUNCTION: CARMA2_CHEAT 0x0042bd30
 void C2_HOOK_FASTCALL SetUpSemiDetachJointStuff(tCar_crush_detach_data* pDetach_data, const br_model* pModel, const br_bounds3* pBounds) {
     const br_vector3* bounds[2];
-    br_vector3 corner;
+    tU8 closest_index;
     br_vector3 point;
     float closest;
-    float d;
-    tU8 closest_index;
     int i;
+    br_vector3 corner;
+    float d;
 
-    bounds[0] = &pModel->bounds.min;
     bounds[1] = &pModel->bounds.max;
+    bounds[0] = &pModel->bounds.min;
     if (pDetach_data->type == eDetachType_joint_index) {
         closest = BR_SCALAR_MAX;
         BrVector3Copy(&point, &pModel->vertices[pDetach_data->field_0x30].p);
@@ -1580,10 +1580,10 @@ inline void C2_HOOK_FASTCALL InitModelCrushData(tCar_spec* pCar_spec) {
 // FUNCTION: CARMA2_SW 0x0042c390
 // FUNCTION: CARMA2_CHEAT 0x0042c4a0
 float C2_HOOK_FASTCALL PointEdgeDistSq(const br_vector3* pP, const br_vector3* pA, const br_vector3* pB) {
-    br_vector3 pAB;
+    float proj;
     br_vector3 pAP;
     br_vector3 pProj;
-    float proj;
+    br_vector3 pAB;
 
     BrVector3Sub(&pAB, pB, pA);
     BrVector3Sub(&pAP, pP, pA);
@@ -1607,12 +1607,12 @@ float C2_HOOK_FASTCALL PointEdgeDistSq(const br_vector3* pP, const br_vector3* p
 // FUNCTION: CARMA2_SW 0x0042c170
 // FUNCTION: CARMA2_CHEAT 0x0042c280
 void C2_HOOK_FASTCALL SetFlapCheckVertices(tCar_crush_flap_data* pFlap_data, const br_model* pModel, tModel_detail_vertex_data* pVertex_data) {
-    br_vector3 hinge_normal;
+    float d;
     float dist;
     tU16 i;
-    br_vector3 hinge01;
-    float d;
     float side;
+    br_vector3 hinge_normal;
+    br_vector3 hinge01;
     br_vector3 hinge02;
 
     BrVector3Sub(&hinge01, &pModel->vertices[pFlap_data->hinge1].p, &pModel->vertices[pFlap_data->hinge0].p);
@@ -1816,33 +1816,33 @@ void C2_HOOK_FASTCALL DisposeVertexData(tModel_detail_vertex_data* pVertex_data)
 void C2_HOOK_FASTCALL BuckleTheBugger(tCar_spec* pCar, br_actor* pActor, const br_vector3* pDirection, br_scalar pForce, tU16 pVertex, int pSeed) {
     tUser_crush_data* user_crush;
     tUser_crush_data* parent_user_crush;
-    tUser_detail_level_model* detail_model;
-    br_model* model;
-    br_model* parent_model;
-    tModel_detail_vertex_data* vertex_data;
-    tCar_crush_flap_data* flap_data;
-    br_vertex* vertices;
     br_vector3* hinge;
+    br_model* model;
+    br_angle max_angle;
+    tModel_detail_vertex_data* vertex_data;
+    br_vector3 tv;
+    br_scalar e;
+    br_scalar d;
     br_vector3* origin;
-    br_vector3 hinge_axis;
+    tCar_crush_flap_data* flap_data;
     br_vector3 other_axis;
     br_vector3 up;
-    br_vector3 side;
-    br_vector3 tv;
+    br_scalar buckle;
+    br_vector3 hinge_axis;
     br_scalar proj;
     br_scalar dist;
-    br_scalar buckle;
+    br_angle a;
     br_scalar overshoot;
     br_scalar range;
-    br_scalar d;
-    br_scalar e;
+    tUser_detail_level_model* detail_model;
+    br_vertex* vertices;
     br_scalar x;
     br_angle angle;
-    br_angle a;
-    br_angle min_angle;
-    br_angle max_angle;
-    tU16 i;
     tU8 rotated;
+    br_angle min_angle;
+    br_model* parent_model;
+    tU16 i;
+    br_vector3 side;
     float scales[1024];
 
     user_crush = pActor->user;
@@ -1902,14 +1902,14 @@ void C2_HOOK_FASTCALL BuckleTheBugger(tCar_spec* pCar, br_actor* pActor, const b
     if (PercentageChance((int)gChance_of_inverse_buckle)) {
         buckle = -buckle;
     }
-    flap_data->field_0x18 += buckle;
+    flap_data->field_0x18 = flap_data->field_0x18 + buckle;
     overshoot = (br_scalar)fabs(flap_data->field_0x18) - flap_data->field_0x1c;
-    if (overshoot > 0.0f) {
+    if (0.0f < overshoot) {
         flap_data->field_0x14 = 0;
         if (buckle > 0.0f) {
             buckle -= overshoot;
         } else {
-            buckle += overshoot;
+            buckle = buckle + overshoot;
         }
     }
     range = SRandomBetween(0.3f, 0.7f) * dist;
@@ -1954,8 +1954,8 @@ void C2_HOOK_FASTCALL BuckleTheBugger(tCar_spec* pCar, br_actor* pActor, const b
     }
     flap_data->field_0x2 = flap_data->field_0x4 + angle - max_angle;
     flap_data->field_0x6 = flap_data->field_0x4 + angle + 0x3ffc - min_angle;
-    flap_data->field_0x8 = flap_data->field_0x6 - flap_data->field_0x2;
     rotated = 0;
+    flap_data->field_0x8 = flap_data->field_0x6 - flap_data->field_0x2;
     if ((br_angle)(flap_data->field_0x4 - flap_data->field_0x2) > flap_data->field_0x8) {
         if ((br_angle)(flap_data->field_0x4 - flap_data->field_0x6) < 0x7ff8) {
             PipeSingleFlap(pActor, flap_data->field_0x6 - flap_data->field_0x4);
@@ -1987,9 +1987,9 @@ void C2_HOOK_FASTCALL BuckleTheBugger(tCar_spec* pCar, br_actor* pActor, const b
 // FUNCTION: CARMA2_SW 0x0042ccc0
 // FUNCTION: CARMA2_CHEAT 0x0042cde0
 int C2_HOOK_FASTCALL OutsideEdgeLine(const br_vector3* pPoint, const br_vector3* pA, const br_vector3* pDirection, const br_vector3* pInside) {
-    br_vector3 direction;
     br_vector3 offset;
     br_vector3 inside_offset;
+    br_vector3 direction;
 
     BrVector3Normalise(&direction, pDirection);
     BrVector3Sub(&offset, pPoint, pA);
@@ -2366,9 +2366,9 @@ inline void C2_HOOK_FASTCALL CrushPoint(br_vector3* pPoint, int pCount, const br
         axis = NearestAxis(pDirection);
         LimitImpactScale(&scale, axis, pPoint->v[axis], pDirection->v[axis], pLimit_number, pLimits, pMax_index);
         if (scale != 0.0f) {
-            pPoint->v[0] += pDirection->v[0] * scale;
             pPoint->v[1] += pDirection->v[1] * scale;
             pPoint->v[2] += pDirection->v[2] * scale;
+            pPoint->v[0] += pDirection->v[0] * scale;
         }
     }
     if (DRVector3TestForNan(pPoint)) {
@@ -2657,11 +2657,11 @@ void C2_HOOK_FASTCALL SimpleCrushModel(br_model* pModel, int pCount, const br_ve
         if (scales[i] != 0.0f) {
             limit = (pBounds->min.v[axis] - vertex->p.v[axis]) / pForce->v[axis];
             limit_max = (pBounds->max.v[axis] - vertex->p.v[axis]) / pForce->v[axis];
-            if (limit_max < limit) {
+            if (limit > limit_max) {
                 limit = limit_max;
             }
             if (limit > 0.0f) {
-                if (scale > limit) {
+                if (limit < scale) {
                     scales[i] = limit;
                 }
             } else {
@@ -2754,9 +2754,9 @@ void C2_HOOK_FASTCALL AddDroneCrush(tQueued_drone_crush_item* pCrush, const br_v
 // FUNCTION: CARMA2_CHEAT 0x0042d380
 void C2_HOOK_FASTCALL QueueDroneCrush(tPhysics_object* pObject, int pCount, const br_vector3* pPoints, const br_vector3* pForce) {
     br_scalar force;
-    br_vector3 direction;
-    int i;
     int j;
+    int i;
+    br_vector3 direction;
 
     force = BrVector3Length(pForce);
     BrVector3Set(&direction, pForce->v[0] / force, pForce->v[1] / force, pForce->v[2] / force);
@@ -3154,7 +3154,7 @@ inline void C2_HOOK_FASTCALL SetRelationsDoingNothingFlags(tPhysics_object* pObj
 // FUNCTION: CARMA2_SW 0x00433720
 // FUNCTION: CARMA2_CHEAT 0x004338d0
 void C2_HOOK_FASTCALL SetUpDetachedBitObject(tPhysics_object* pObject, br_actor* pActor, br_model* pModel, tCar_crush_detach_data* pDetach_data, tCar_crush_spec* pCar_crush, br_bounds3* pBounds, tPhysics_object* pCar_object) {
-    tPhysics_shape* shape;
+    br_scalar min_dist;
     tUser_crush_data* user_crush;
     br_vector3* car_bounds[2];
     br_vector3 bb_min;
@@ -3162,7 +3162,7 @@ void C2_HOOK_FASTCALL SetUpDetachedBitObject(tPhysics_object* pObject, br_actor*
     br_vector3 pos;
     br_vector3 tv;
     br_scalar dist;
-    br_scalar min_dist;
+    tPhysics_shape* shape;
     br_scalar dx2;
     br_scalar dy2;
     br_scalar dz2;
@@ -3212,7 +3212,7 @@ void C2_HOOK_FASTCALL SetUpDetachedBitObject(tPhysics_object* pObject, br_actor*
     nearest = 0;
     min_dist = BR_SCALAR_MAX;
     for (i = 0; i < 6; i++) {
-        if (i != 2) {
+        if (2 != i) {
             dist = (br_scalar)fabs(tv.v[i >> 1] - car_bounds[i & 1]->v[i >> 1]);
             if (dist < min_dist) {
                 min_dist = dist;
@@ -3229,8 +3229,8 @@ void C2_HOOK_FASTCALL SetUpDetachedBitObject(tPhysics_object* pObject, br_actor*
     dy2 = REC2_SQR(pObject->bb1.max.v[1] - pObject->bb1.min.v[1]);
     dz2 = REC2_SQR(pObject->bb1.max.v[2] - pObject->bb1.min.v[2]);
     pObject->I.v[2] = pObject->M * (dx2 + dy2) / 12.0f;
-    pObject->I.v[1] = pObject->M * (dz2 + dx2) / 12.0f;
     pObject->I.v[0] = pObject->M * (dy2 + dz2) / 12.0f;
+    pObject->I.v[1] = pObject->M * (dz2 + dx2) / 12.0f;
     BrMatrix34ApplyV(&pos, &pCar_object->omega, &pCar_object->actor->t.t.mat);
     BrMatrix34TApplyV(&pObject->omega, &pos, &pObject->actor->t.t.mat);
     BrMatrix34ApplyP(&pos, &pCar_object->cmpos, &pCar_object->actor->t.t.mat);
@@ -3246,9 +3246,9 @@ void C2_HOOK_FASTCALL SetUpDetachedBitObject(tPhysics_object* pObject, br_actor*
     pObject->field_0x261 = 0;
     pObject->message_time = 0;
     pObject->field_0x49c = 1;
+    pObject->last_special_volume = pCar_object->last_special_volume;
     pObject->uid = user_crush->crush_data->id;
     pObject->auto_special_volume = pCar_object->auto_special_volume;
-    pObject->last_special_volume = pCar_object->last_special_volume;
     pObject->water_d = pCar_object->water_d;
 }
 
@@ -3443,7 +3443,7 @@ intptr_t C2_HOOK_CDECL CheckFlapAngles(br_actor* pActor, void* pContext) {
     br_model* parent_model;
     br_vertex* vertices;
     br_vector3* hinge;
-    br_vector3 hinge_axis;
+    br_angle max_angle;
     br_vector3 up;
     br_vector3 side;
     br_vector3 tv;
@@ -3452,7 +3452,7 @@ intptr_t C2_HOOK_CDECL CheckFlapAngles(br_actor* pActor, void* pContext) {
     br_angle angle;
     br_angle a;
     br_angle min_angle;
-    br_angle max_angle;
+    br_vector3 hinge_axis;
     tU16 i;
 
     user_crush = pActor->user;
