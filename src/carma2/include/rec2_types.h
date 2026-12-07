@@ -4992,6 +4992,7 @@ typedef struct {
     tCar_spec* car;
     tCar_crush* crush;
     float scale;
+    undefined4 field_0xc[3];
 } tSpam_userdata; /* FIXME: name from Ghidra */
 
 typedef struct {

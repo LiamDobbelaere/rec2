@@ -2410,7 +2410,6 @@ inline void C2_HOOK_FASTCALL ClipPointToLimits(br_vector3* pPoint, tU16 pLimit_b
 inline void C2_HOOK_FASTCALL CrushCollisionShapes(tCar_spec* pCar, tSpam_userdata* pContext) {
     tCar_crush_spec* crush_spec;
     tCar_crush_shape_info* shape_info;
-    tCar_crush_reordered_shape_info* point;
     br_vector3 direction;
     br_scalar length;
     int axis;
@@ -2458,10 +2457,9 @@ inline void C2_HOOK_FASTCALL CrushCollisionShapes(tCar_spec* pCar, tSpam_userdat
         shape_info = &crush_spec->field_0x4[i];
         if (shape_info->field_0x8 == 0) {
             for (j = 0; j < shape_info->count_points; j++) {
-                point = &shape_info->field_0x18[j];
-                CrushPoint(&point->field_0x18, pContext->crush->count, pContext->crush->vectors, &direction,
-                    length * point->field_0x24, point->field_0x28, limits, max_index);
-                ClipPointToLimits(&shape_info->field_0x18[j].field_0x18, shape_info->field_0x18[j].field_0x28, limits);
+                CrushPoint(&shape_info->field_0x18[j].field_0x18, pContext->crush->count, pContext->crush->vectors, &direction,
+                    length * shape_info->field_0x18[j].field_0x24, shape_info->field_0x18[j].field_0x28, &crush_spec->field_0xbc, max_index);
+                ClipPointToLimits(&shape_info->field_0x18[j].field_0x18, shape_info->field_0x18[j].field_0x28, &crush_spec->field_0xbc);
             }
         }
     }
