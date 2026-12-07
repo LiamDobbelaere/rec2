@@ -372,6 +372,7 @@ extern void C2_HOOK_FASTCALL ChangeSmashTexture(br_material* pMaterial, tCar_spe
 extern tCar_spec* C2_HOOK_FASTCALL GetCarSpecFromCollObjID(int pID);
 
 extern tPhysics_object* C2_HOOK_FASTCALL GetCollObjFromID(int pID);
+extern void C2_HOOK_FASTCALL ReceivedSmashEnvironment(tQueued_net_smash* pSmash);
 
 extern void C2_HOOK_FASTCALL DoNetSmash(tQueued_net_smash* pSmash);
 extern void C2_HOOK_FASTCALL DoQueuedNetSmashes(void);
@@ -379,6 +380,7 @@ extern void C2_HOOK_FASTCALL DoQueuedNetSmashes(void);
 extern void C2_HOOK_FASTCALL ReceivedSmashEnvironment(tQueued_net_smash* pSmash);
 
 extern void C2_HOOK_FASTCALL DoQueuedNetSmashes(void);
+extern void C2_HOOK_FASTCALL ReceivedSmashShraps(tNet_message_chunk* pContents);
 
 extern br_actor* C2_HOOK_FASTCALL FindTheBastard(const char* pShrapnel_id);
 

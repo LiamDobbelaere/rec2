@@ -819,7 +819,7 @@ void C2_HOOK_FASTCALL ReceivedMechanics(tNet_message_chunk* pContents) {
 // FUNCTION: CARMA2_HW 0x00498bb0
 // FUNCTION: CARMA2_SW 0x004957e0
 // FUNCTION: CARMA2_CHEAT 0x00498f60
-void C2_HOOK_FASTCALL ReceivedCopInfo(void) {
+void C2_HOOK_FASTCALL ReceivedCopInfo(tNet_message_chunk* pContents) {
 }
 
 inline void C2_HOOK_FASTCALL SendAllNonCarPositions(tNet_game_player_info* pPlayer) {

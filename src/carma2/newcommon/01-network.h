@@ -17,11 +17,14 @@ extern int INT_00659d34;
 extern int gIt_or_fox;
 extern tPlayer_ID gLocal_net_ID;
 extern int INT_00659d34;
+extern int gRace_only_flags[52];
 extern int rr_min;
 extern int rr_mid;
 extern int rr_max;
 extern int gInitialised_grid;
 extern int gReceived_game_scores;
+extern tRecent_guarantee gRecent_guarantees[15];
+extern int gNext_recent_guarantee;
 #ifdef REC2_HW
 extern br_actor* gNetscore_box_universe;
 extern br_material* gNetscore_box_materials[4];
@@ -142,69 +145,69 @@ extern void C2_HOOK_FASTCALL NetReallyDisposeMessage(tNet_message* pMessage);
 
 extern tNet_message* C2_HOOK_FASTCALL NetGetNextMessage(tNet_game_details* pDetails, void** pSender_address);
 
-// ReceivedSendMeDetails
+extern void C2_HOOK_FASTCALL ReceivedSendMeDetails(tNet_message_chunk* pContents, void* pSender_address);
 
-// ReceivedDetails
+extern void C2_HOOK_FASTCALL ReceivedDetails(tNet_message_chunk* pContents);
 
 extern void C2_HOOK_FASTCALL SendOutPlayerList(void);
 
-// ReceivedJoin
+extern void C2_HOOK_FASTCALL ReceivedJoin(tNet_message_chunk* pContents, void* pSender_address, tPlayer_ID pPlayer);
 
 extern void C2_HOOK_FASTCALL KickPlayerOut(tPlayer_ID pID);
 
-// ReceivedLeave
+extern void C2_HOOK_FASTCALL ReceivedLeave(tNet_message_chunk* pContents, tNet_message* pMessage);
 
 extern void C2_HOOK_FASTCALL NetFullScreenMessage(int pStr_index, int pLeave_it_up_there);
 
 extern void C2_HOOK_FASTCALL HostHasBittenTheDust(int pMessage_index);
 
-// ReceivedHosticide
+extern void C2_HOOK_FASTCALL ReceivedHosticide(tNet_message_chunk* pContents);
 
 extern void C2_HOOK_FASTCALL ReceivedNewPlayerList(tNet_message_chunk* pContents, tNet_message* pM);
 
-// ReceivedRaceOver
+extern void C2_HOOK_FASTCALL ReceivedRaceOver(tNet_message_chunk* pContents);
 
-// ReceivedStatusReport
+extern void C2_HOOK_FASTCALL ReceivedStatusReport(tNet_message_chunk* pContents, tNet_message* pMessage);
 
-// ReceivedGroupStatus
+extern void C2_HOOK_FASTCALL ReceivedGroupStatus(tNet_message_chunk* pContents);
 
-// ReceivedRepositionCar
+extern void C2_HOOK_FASTCALL ReceivedRepositionCar(tNet_message_chunk* pContents);
 
-// ReceivedStartRace
+extern void C2_HOOK_FASTCALL ReceivedStartRace(tNet_message_chunk* pContents);
 
-// ReceivedGuaranteeReply
+extern void C2_HOOK_FASTCALL ReceivedGuaranteeReply(tNet_message_chunk* pContents);
 
-// ReceivedHeadup
+extern void C2_HOOK_FASTCALL ReceivedHeadup(tNet_message_chunk* pContents);
 
-// ReceivedHostQuery
+extern void C2_HOOK_FASTCALL ReceivedHostQuery(tNet_message_chunk* pContents, tNet_message* pMessage);
 
-// ReceivedHostReply
+extern void C2_HOOK_FASTCALL ReceivedHostReply(tNet_message_chunk* pContents);
 
-// ReceivedGuaranteedMessage
+extern void C2_HOOK_FASTCALL ReceivedGuaranteedMessage(tNet_message* pMessage, tNet_message_chunk* pContents, void* pSender_address);
 
-// PlayerIsInList
+extern int C2_HOOK_FASTCALL PlayerIsInList(tPlayer_ID pID);
 
-// ReceivedTimeSync
+extern void C2_HOOK_FASTCALL ReceivedTimeSync(tNet_message_chunk* pContents, tNet_message* pMessage, tU32 pReceive_time);
 
-// ReceivedConfirm
+extern void C2_HOOK_FASTCALL ReceivedConfirm(tNet_message_chunk* pContents);
 
-// ReceivedDisableCar
+extern void C2_HOOK_FASTCALL ReceivedDisableCar(tNet_message_chunk* pContents);
 
-// ReceivedEnableCar
+extern void C2_HOOK_FASTCALL ReceivedEnableCar(tNet_message_chunk* pContents);
 
-// ReceivedActivateLift
+extern void C2_HOOK_FASTCALL ReceivedActivateLift(tNet_message_chunk* pContents);
 
-// ReceivedScores
+extern void C2_HOOK_FASTCALL ReceivedScores(tNet_message_chunk* pContents);
 
-// ReceivedWasted
+extern void C2_HOOK_FASTCALL ReceivedWasted(tNet_message_chunk* pContents);
 
-// ReceivedCarDetailsReq
+extern void C2_HOOK_FASTCALL ReceivedCarDetailsReq(tNet_message_chunk* pContents, void* pSender_address);
 
-// ReceivedCarDetails
+extern void C2_HOOK_FASTCALL ReceivedCarDetails(tNet_message_chunk* pContents);
 
-// ReceivedGameScores
+extern void C2_HOOK_FASTCALL ReceivedGameScores(tNet_message_chunk* pContents);
 
-// ProcessGuaranteeStuff
+extern void C2_HOOK_FASTCALL ProcessGuaranteeStuff(tNet_message* pMessage);
 
 extern void C2_HOOK_FASTCALL ReceivedMessage(tNet_message* pMessage, void* pSender_address, tU32 pReceive_time);
 

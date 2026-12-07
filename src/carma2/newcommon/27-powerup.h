@@ -267,7 +267,7 @@ extern void C2_HOOK_FASTCALL PositionMine(tShit_mine* pMine, tCar_spec* pCar);
 
 extern void C2_HOOK_FASTCALL MineSound(tShit_mine* pMine);
 
-// ReceivedMine
+extern void C2_HOOK_FASTCALL ReceivedMine(tNet_message_chunk* pContents);
 
 extern int C2_HOOK_FASTCALL ShitMine(tPowerup* pPowerup, tCar_spec* pCar);
 

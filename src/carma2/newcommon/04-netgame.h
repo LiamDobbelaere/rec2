@@ -45,19 +45,19 @@ extern void C2_HOOK_FASTCALL ReceivedRecover(tNet_message_chunk_recover* pConten
 
 // CopyMechanics
 
-// ReceivedShapeNumbers
+extern void C2_HOOK_FASTCALL ReceivedShapeNumbers(tNet_message_chunk* pContents);
 
 extern void C2_HOOK_FASTCALL FillInSimpleCarPos(tNet_message_chunk* pContents, int pPlayer_index);
 
-// ReceivedSimpleCarPos
+extern void C2_HOOK_FASTCALL ReceivedSimpleCarPos(tNet_message_chunk* pContents);
 
 extern void C2_HOOK_FASTCALL ReceivedMechanics(tNet_message_chunk* pContents);
 
-extern void C2_HOOK_FASTCALL ReceivedCopInfo(void);
+extern void C2_HOOK_FASTCALL ReceivedCopInfo(tNet_message_chunk* pContents);
 
 extern void C2_HOOK_FASTCALL SendAllNonCarPositions(tNet_game_player_info* pPlayer);
 
-// ReceivedNonCarPosition
+extern void C2_HOOK_FASTCALL ReceivedNonCarPosition(tNet_message_chunk* pContents);
 
 extern void C2_HOOK_FASTCALL ReceivedNonCar(tNet_message_chunk_non_car* pContents);
 
@@ -67,7 +67,7 @@ extern void C2_HOOK_FASTCALL SignalToRepositionCar(int pIndex);
 
 extern void C2_HOOK_FASTCALL SetUpNetCarPositions(void);
 
-// ReinitialiseCar
+extern void C2_HOOK_FASTCALL ReinitialiseCar(tCar_spec* pCar);
 
 extern void C2_HOOK_FASTCALL RepositionPlayer(int pIndex);
 
