@@ -516,6 +516,9 @@ void C2_HOOK_FASTCALL PDClearKeyboardBuffer(void) {
     gKeyboardBufferLength = 0;
 }
 
+// FUNCTION: CARMA2_HW 0x0051d170
+// FUNCTION: CARMA2_SW 0x00518a80
+// FUNCTION: CARMA2_CHEAT 0x00522d60
 void C2_HOOK_FASTCALL CloseDirectInput(void) {
 
     if (gDirectInputDevice != NULL) {
