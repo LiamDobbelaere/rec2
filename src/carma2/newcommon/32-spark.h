@@ -56,7 +56,7 @@ extern br_pixelmap* gAcid_shade_table;
 
 extern void C2_HOOK_FASTCALL DrawDot(br_scalar z, tU8* scr_ptr, tU16* depth_ptr, tU8* shade_ptr);
 
-// SetWorldToScreen
+extern void C2_HOOK_FASTCALL SetWorldToScreen(br_pixelmap* pScreen);
 
 // DrawLine3DThroughBRender
 
@@ -64,11 +64,13 @@ extern int C2_HOOK_FASTCALL DrawLine3D(const br_vector3* pStart, const br_vector
 
 extern int C2_HOOK_FASTCALL DrawLine2D(br_vector3* pStart, br_vector3* pEnd, br_pixelmap* pScreen, br_pixelmap* pDepth, br_scalar pBrightness, br_pixelmap* pShade);
 
+#ifdef REC2_HW
 extern void C2_HOOK_FASTCALL SetLineModelCols(tU8 pCol);
+#endif
 
-// ReplaySparks
+extern void C2_HOOK_FASTCALL ReplaySparks(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera, tU32 pTime);
 
-// RenderSparks
+extern void C2_HOOK_FASTCALL RenderSparks(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera, br_matrix34* pCamera_to_world, tU32 pTime);
 
 // CreateSingleSpark
 
@@ -152,15 +154,25 @@ extern void C2_HOOK_FASTCALL DustRotate(void);
 
 extern void C2_HOOK_FASTCALL RenderRecordedSmokeCircles(void);
 
-// RecordSmokeCircle
+#ifdef REC2_HW
+extern void C2_HOOK_FASTCALL RecordSmokeCircle(br_vector3* pCent, br_scalar pR, br_scalar pStrength, br_colour pShade, br_scalar pAspect);
 
-// SmokeCircle3D
+extern void C2_HOOK_FASTCALL SmokeCircle3D(br_vector3* o, br_scalar r, br_scalar strength, br_scalar pAspect, br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_colour pShade, br_actor* pCamera);
+#else
+extern void C2_HOOK_FASTCALL SmokeLine(int l, int x, br_scalar zbuff, int r_squared, tU8* scr_ptr, tU16* depth_ptr, tU8* shade_ptr, br_scalar r_multiplier, br_scalar z_multiplier, br_scalar shade_offset);
 
-// ReplaySmoke
+extern void C2_HOOK_FASTCALL SmokeCircle(br_vector3* o, br_scalar r, br_scalar extra_z, br_scalar strength, br_scalar pAspect, br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_pixelmap* pShade_table);
+
+extern void C2_HOOK_FASTCALL SmokeCircle3D(br_vector3* o, br_scalar r, br_scalar strength, br_scalar pAspect, br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_pixelmap* pShade_table, br_actor* pCam);
+#endif
+
+extern void C2_HOOK_FASTCALL ReplaySmoke(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera);
+
+extern void C2_HOOK_FASTCALL DrawTheGlow(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera);
 
 extern void C2_HOOK_FASTCALL GenerateContinuousSmoke(tCar_spec* pCar, int pWheel, tU32 pTime);
 
-// RenderSmoke
+extern void C2_HOOK_FASTCALL RenderSmoke(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera, br_matrix34* pCamera_to_world, tU32 pTime);
 
 extern void C2_HOOK_FASTCALL CreatePuffOfSmoke(br_vector3* pPos, br_vector3* pV, float pStrength, float pDecay_factor, int pType);
 
@@ -200,7 +212,7 @@ extern void C2_HOOK_FASTCALL InitSplash(FILE* pF);
 
 extern void C2_HOOK_FASTCALL DisposeSplash(void);
 
-// DrawTheGlow
+// DrawTheGlow (moved above RenderSmoke for inlining purposes)
 
 extern void C2_HOOK_FASTCALL PipeInstantUnSmudge(tCar_spec* pCar);
 

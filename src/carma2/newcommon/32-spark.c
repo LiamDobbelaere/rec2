@@ -27,6 +27,7 @@
 
 #include "globvars.h"
 #include "globvrkm.h"
+#include "globvrpb.h"
 #include "rec2_macros.h"
 
 #include "c2_string.h"
@@ -85,6 +86,7 @@ int gSmoke_flags;
 int gSmoke_num;
 
 // GLOBAL: CARMA2_HW 0x006a8760
+// GLOBAL: CARMA2_CHEAT 0x006b02d8
 tBRender_smoke* gBR_smoke_pointers[35];
 
 // GLOBAL: CARMA2_HW 0x006a87f0
@@ -176,7 +178,14 @@ tSmashable_environment_name* gSmashable_noncars;
 int gCount_smashable_noncars;
 
 #ifdef REC2_HW
+#ifdef REC2_SW
+// GLOBAL: CARMA2_SW 0x006a3fe8
+int gOffset;
+#endif
+
 // GLOBAL: CARMA2_HW 0x006a8718
+// GLOBAL: CARMA2_CHEAT 0x006b0290
+// GLOBAL: CARMA2_SW 0x006a26e8
 // GLOBAL: CARMA2_CHEAT 0x006b0290
 br_matrix4 gCameraToScreen;
 #endif
@@ -220,9 +229,11 @@ br_pixelmap* gFlame_map[20] = { 0 };
 // GLOBAL: CARMA2_SW 0x006a26e8
 br_matrix4 gCameraToScreen = { { { 0.0f } } };
 #elif defined(REC2_MATCHING)
+#ifdef REC2_HW
 // GLOBAL: CARMA2_HW 0x006a8688
 // GLOBAL: CARMA2_CHEAT 0x006b0200
 undefined4 gDAT_006a8688 = 0;
+#endif
 #endif
 
 // GLOBAL: CARMA2_HW 0x006aa570
@@ -259,7 +270,14 @@ inline void C2_HOOK_FASTCALL DrawDot(br_scalar z, tU8* scr_ptr, tU16* depth_ptr,
     }
 }
 
-// SetWorldToScreen
+inline void C2_HOOK_FASTCALL SetWorldToScreen(br_pixelmap* pScreen) {
+    br_matrix4 mat;
+    br_matrix4 mat2;
+
+    BrMatrix4Perspective(&mat, gSpark_cam->field_of_view, gSpark_cam->aspect, -gSpark_cam->hither_z, -gSpark_cam->yon_z);
+    BrMatrix4Scale(&mat2, (br_scalar)(pScreen->width / 2), (br_scalar)(pScreen->height / 2), 1.0f);
+    BrMatrix4Mul(&gCameraToScreen, &mat, &mat2);
+}
 
 // DrawLine3DThroughBRender
 
@@ -322,6 +340,7 @@ int C2_HOOK_FASTCALL DrawLine3D(const br_vector3* pStart, const br_vector3* pEnd
 // FUNCTION: CARMA2_HW 0x004f6de0
 // FUNCTION: CARMA2_SW 0x004f2690
 // FUNCTION: CARMA2_CHEAT 0x004fca80
+// STUB: CARMA2_CHEAT 0x004fca80
 int C2_HOOK_FASTCALL DrawLine2D(br_vector3* pStart, br_vector3* pEnd, br_pixelmap* pScreen, br_pixelmap* pDepth, br_scalar pBrightness, br_pixelmap* pShade) {
     tU8* scr_ptr;
     tU16* depth_ptr;
@@ -490,6 +509,7 @@ int C2_HOOK_FASTCALL DrawLine2D(br_vector3* pStart, br_vector3* pEnd, br_pixelma
 #pragma auto_inline(on)
 #endif
 
+#ifdef REC2_HW
 // FUNCTION: CARMA2_HW 0x004f7cb0
 // FUNCTION: CARMA2_CHEAT 0x004fd950
 void C2_HOOK_FASTCALL SetLineModelCols(tU8 pCol) {
@@ -511,10 +531,174 @@ void C2_HOOK_FASTCALL SetLineModelCols(tU8 pCol) {
     }
     BrModelUpdate(gLine_model, BR_MODU_ALL);
 }
+#endif
 
-// ReplaySparks
+inline void C2_HOOK_FASTCALL ReplaySparks(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera, tU32 pTime) {
+    int i;
+    br_vector3 pos;
+    br_vector3 o;
+    br_vector3 p;
+    br_vector3 tv;
+    br_vector3 new_pos;
 
-// RenderSparks
+    for (i = 0; i < (int)REC2_ASIZE(gSparks); i++) {
+        if ((gSpark_flags & (1 << i)) == 0) {
+            continue;
+        }
+        if (gSparks[i].car != NULL) {
+            BrMatrix34ApplyP(&tv, &pos, &gSparks[i].car->car_master_actor->t.t.mat);
+            BrVector3Copy(&pos, &tv);
+            BrMatrix34ApplyP(&new_pos, &gSparks[i].pos, &gSparks[i].car->car_master_actor->t.t.mat);
+        } else {
+            BrVector3Copy(&new_pos, &gSparks[i].pos);
+        }
+        BrVector3Add(&pos, &new_pos, &gSparks[i].length);
+#ifdef REC2_HW
+        if (gRendering_mirror) {
+            BrVector3Sub(&tv, &new_pos, (br_vector3*)gRearview_camera_to_world.m[3]);
+            BrMatrix34TApplyV(&p, &tv, &gRearview_camera_to_world);
+            BrVector3Sub(&tv, &pos, (br_vector3*)gRearview_camera_to_world.m[3]);
+            BrMatrix34TApplyV(&o, &tv, &gRearview_camera_to_world);
+        } else
+#endif
+        {
+            BrVector3Sub(&tv, &new_pos, (br_vector3*)gCamera_to_world.m[3]);
+            BrMatrix34TApplyV(&p, &tv, &gCamera_to_world);
+            BrVector3Sub(&tv, &pos, (br_vector3*)gCamera_to_world.m[3]);
+            BrMatrix34TApplyV(&o, &tv, &gCamera_to_world);
+        }
+#ifdef REC2_HW
+        if (gNo_2d_effects) {
+            SetLineModelCols(gSparks[i].colour);
+        }
+#endif
+        if (gSparks[i].colour != 0) {
+            DrawLine3D(&o, &p, pRender_screen, pDepth_buffer, gFog_shade_table);
+        } else {
+            DrawLine3D(&o, &p, pRender_screen, pDepth_buffer, gAcid_shade_table);
+        }
+    }
+}
+
+// FUNCTION: CARMA2_HW 0x004f7450
+// FUNCTION: CARMA2_SW 0x004f2d00
+// FUNCTION: CARMA2_CHEAT 0x004fd0f0
+void C2_HOOK_FASTCALL RenderSparks(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera, br_matrix34* pCamera_to_world, tU32 pTime) {
+    int i;
+    int time;
+    br_vector3 tv;
+    br_vector3 o;
+    br_vector3 p;
+    br_vector3 pos;
+    br_vector3 new_pos;
+    br_scalar ts;
+
+    gSpark_cam = pCamera->type_data;
+    SetWorldToScreen(pRender_screen);
+    if (gSpark_flags == 0) {
+        return;
+    }
+#ifdef REC2_HW
+    if (gNo_2d_effects) {
+        BrActorRemove(gLine_actor);
+        BrActorAdd(pCamera, gLine_actor);
+    }
+#endif
+    if (gAction_replay_mode) {
+        ReplaySparks(pRender_screen, pDepth_buffer, pCamera, pTime);
+#ifdef REC2_HW
+        if (gNo_2d_effects) {
+            BrActorRemove(gLine_actor);
+            BrActorAdd(gDont_render_actor, gLine_actor);
+        }
+#endif
+        return;
+    }
+    ARStartPipingSession(ePipe_chunk_spark);
+    for (i = 0; i < (int)REC2_ASIZE(gSparks); i++) {
+        if ((gSpark_flags & (1 << i)) == 0) {
+            continue;
+        }
+        if (gSparks[i].count <= 0) {
+            gSparks[i].count = 0;
+            gSpark_flags &= ~(1 << i);
+        }
+        ts = BrVector3Dot(&gSparks[i].normal, &gSparks[i].v);
+        BrVector3Scale(&tv, &gSparks[i].normal, ts);
+        BrVector3Sub(&gSparks[i].v, &gSparks[i].v, &tv);
+        if (gSparks[i].time_sync != 0) {
+            BrVector3Scale(&o, &gSparks[i].v, gSparks[i].time_sync / 1000.0f);
+            gSparks[i].count += gSparks[i].time_sync - pTime;
+            gSparks[i].time_sync = 0;
+        } else {
+            BrVector3Scale(&o, &gSparks[i].v, pTime / 1000.0f);
+            gSparks[i].count -= pTime;
+        }
+        BrVector3Accumulate(&gSparks[i].pos, &o);
+        time = 1000 - gSparks[i].count;
+        if (time > 150) {
+            time = 150;
+        }
+        ts = -time / 1000.0f;
+        if (gSparks[i].colour != 0) {
+            ts /= 2.0f;
+        }
+        BrVector3Scale(&gSparks[i].length, &gSparks[i].v, ts);
+        ts = pTime * 10.0f / (WORLD_SCALE * 100.0f);
+        if (gSparks[i].car != NULL) {
+            BrMatrix34ApplyV(&tv, &gSparks[i].length, &gSparks[i].car->car_master_actor->t.t.mat);
+            BrVector3Copy(&gSparks[i].length, &tv);
+            BrMatrix34ApplyP(&pos, &gSparks[i].pos, &gSparks[i].car->car_master_actor->t.t.mat);
+            BrVector3Copy(&o, &tv);
+            gSparks[i].v.v[0] -= gSparks[i].car->car_master_actor->t.t.mat.m[0][1] * ts;
+            gSparks[i].v.v[1] -= gSparks[i].car->car_master_actor->t.t.mat.m[1][1] * ts;
+            gSparks[i].v.v[2] -= gSparks[i].car->car_master_actor->t.t.mat.m[2][1] * ts;
+        } else {
+            BrVector3Copy(&pos, &gSparks[i].pos);
+            gSparks[i].v.v[1] -= ts;
+        }
+        AddSparkToPipingSession(i + (gSparks[i].colour << 8), &pos, &gSparks[i].length);
+        BrVector3Add(&o, &gSparks[i].length, &pos);
+#ifdef REC2_HW
+        if (gRendering_mirror) {
+            BrVector3Sub(&tv, &pos, (br_vector3*)gRearview_camera_to_world.m[3]);
+            BrMatrix34TApplyV(&new_pos, &tv, &gRearview_camera_to_world);
+            BrVector3Sub(&tv, &o, (br_vector3*)gRearview_camera_to_world.m[3]);
+            BrMatrix34TApplyV(&p, &tv, &gRearview_camera_to_world);
+        } else
+#endif
+        {
+            BrVector3Sub(&tv, &pos, (br_vector3*)gCamera_to_world.m[3]);
+            BrMatrix34TApplyV(&new_pos, &tv, &gCamera_to_world);
+            BrVector3Sub(&tv, &o, (br_vector3*)gCamera_to_world.m[3]);
+            BrMatrix34TApplyV(&p, &tv, &gCamera_to_world);
+        }
+        BrVector3SetFloat(&tv, FRandomBetween(-0.1f, 0.1f), FRandomBetween(-0.1f, 0.1f), FRandomBetween(-0.1f, 0.1f));
+        BrVector3Accumulate(&gSparks[i].v, &tv);
+        ts = 1.0f - BrVector3Length(&gSparks[i].v) / 1.4f * pTime / 1000.0f;
+        if (ts < 0.1f) {
+            ts = 0.1f;
+        }
+        BrVector3Scale(&gSparks[i].v, &gSparks[i].v, ts);
+#ifdef REC2_HW
+        if (gNo_2d_effects) {
+            SetLineModelCols(gSparks[i].colour);
+        }
+#endif
+        if (gSparks[i].colour != 0) {
+            DrawLine3D(&p, &new_pos, pRender_screen, pDepth_buffer, gFog_shade_table);
+        } else {
+            DrawLine3D(&p, &new_pos, pRender_screen, pDepth_buffer, gAcid_shade_table);
+        }
+    }
+    AREndPipingSession();
+#ifdef REC2_HW
+    if (gNo_2d_effects) {
+        BrActorRemove(gLine_actor);
+        BrActorAdd(gDont_render_actor, gLine_actor);
+    }
+#endif
+}
 
 // CreateSingleSpark
 
@@ -1254,11 +1438,79 @@ void C2_HOOK_FASTCALL RenderRecordedSmokeCircles(void) {
     }
 }
 
-// RecordSmokeCircle
+#ifdef REC2_HW
+inline void C2_HOOK_FASTCALL RecordSmokeCircle(br_vector3* pCent, br_scalar pR, br_scalar pStrength, br_colour pShade, br_scalar pAspect) {
+    br_matrix34* camera_to_world;
 
-// SmokeCircle3D
+    if (gRendering_mirror) {
+        camera_to_world = &gRearview_camera_to_world;
+    } else {
+        camera_to_world = &gCamera_to_world;
+    }
+    DRMatrix34TApplyP(&gBR_smoke_structs[gN_BR_smoke_structs].pos, pCent, camera_to_world);
+    gBR_smoke_structs[gN_BR_smoke_structs].r = pR;
+    gBR_smoke_structs[gN_BR_smoke_structs].strength = pStrength;
+    gBR_smoke_structs[gN_BR_smoke_structs].col = pShade;
+    gBR_smoke_structs[gN_BR_smoke_structs].aspect = pAspect;
+    gBR_smoke_pointers[gN_BR_smoke_structs] = &gBR_smoke_structs[gN_BR_smoke_structs];
+    if (pShade == (br_colour)gShade_list[7]) {
+        gBR_smoke_structs[gN_BR_smoke_structs].model = gBlend_model2;
+    } else {
+        gBR_smoke_structs[gN_BR_smoke_structs].model = gBlend_model;
+    }
+    gN_BR_smoke_structs += 1;
+}
 
-// ReplaySmoke
+inline void C2_HOOK_FASTCALL SmokeCircle3D(br_vector3* o, br_scalar r, br_scalar strength, br_scalar pAspect, br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_colour pShade, br_actor* pCamera) {
+
+    if (gNo_2d_effects) {
+        RecordSmokeCircle(o, r, strength, pShade, pAspect);
+    }
+}
+#endif
+
+inline void C2_HOOK_FASTCALL ReplaySmoke(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera) {
+    br_scalar aspect;
+    int i;
+
+    for (i = 0; i < (int)REC2_ASIZE(gSmoke); i++) {
+        if ((gSmoke_flags & (1 << i)) != 0) {
+            aspect = (br_scalar)(1.0 + (gSmoke[i].radius - 0.05f) / 0.25f * 0.5);
+            if ((gSmoke[i].type & 0x10) != 0) {
+                SmokeCircle3D(&gSmoke[i].pos, gSmoke[i].radius / aspect, gSmoke[i].strength, 1.0f,
+                    pRender_screen, pDepth_buffer, gShade_list[gSmoke[i].type & 0xf], pCamera);
+            } else {
+                SmokeCircle3D(&gSmoke[i].pos, gSmoke[i].radius, gSmoke[i].strength, aspect,
+                    pRender_screen, pDepth_buffer, gShade_list[gSmoke[i].type & 0xf], pCamera);
+            }
+        }
+    }
+}
+
+inline void C2_HOOK_FASTCALL DrawTheGlow(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera) {
+    int i;
+    br_scalar strength;
+    br_vector3 tv;
+    tU32 seed;
+
+    if (gColumn_flags == 0) {
+        return;
+    }
+    seed = rand();
+    srand(GetTotalTime());
+    for (i = 0; i < (int)REC2_ASIZE(gSmoke_column); i++) {
+        if ((gColumn_flags & (1 << i)) == 0 || gSmoke_column[i].colour > 1) {
+            continue;
+        }
+        strength = 0.5f;
+        if (gSmoke_column[i].lifetime < 4000) {
+            strength = gSmoke_column[i].lifetime * strength / 4000.0f;
+        }
+        BrVector3Set(&tv, gSmoke_column[i].pos.v[0], (br_scalar)(gSmoke_column[i].pos.v[1] + 0.02), gSmoke_column[i].pos.v[2]);
+        SmokeCircle3D(&tv, 0.07f, strength, SRandomBetween(0.5f, 0.99f), pRender_screen, pDepth_buffer, gShade_list[7], pCamera);
+    }
+    srand(seed);
+}
 
 // FUNCTION: CARMA2_HW 0x004fa5b0
 // FUNCTION: CARMA2_SW 0x004f5640
@@ -1319,7 +1571,394 @@ void C2_HOOK_FASTCALL GenerateContinuousSmoke(tCar_spec* pCar, int pWheel, tU32 
     CreatePuffOfSmoke(&pos, &v, decay_factor, 2 * decay_factor, colour + 8);
 }
 
-// RenderSmoke
+// FUNCTION: CARMA2_HW 0x004fa910
+// FUNCTION: CARMA2_SW 0x004f59a0
+// FUNCTION: CARMA2_CHEAT 0x005005b0
+void C2_HOOK_FASTCALL RenderSmoke(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera, br_matrix34* pCamera_to_world, tU32 pTime) {
+    int i;
+    int j;
+    br_vector3 tv;
+    br_scalar aspect;
+    br_scalar ts;
+    tU32 seed;
+    tU32 not_lonely;
+
+    not_lonely = 0;
+#ifdef REC2_HW
+    if (gNo_2d_effects) {
+        gBlend_actor->render_style = BR_RSTYLE_FACES;
+        if (gBlend_actor->parent != NULL) {
+            BrActorRemove(gBlend_actor);
+        }
+        BrActorAdd(pCamera, gBlend_actor);
+        gN_BR_smoke_structs = 0;
+    }
+#endif
+    DrawTheGlow(pRender_screen, pDepth_buffer, pCamera);
+    if (gSmoke_flags == 0) {
+#ifdef REC2_HW
+        if (gNo_2d_effects) {
+            if (gBlend_actor->parent != NULL) {
+                BrActorRemove(gBlend_actor);
+            }
+            BrActorAdd(gDont_render_actor, gBlend_actor);
+        }
+#endif
+        return;
+    }
+    seed = rand();
+    if (gAction_replay_mode) {
+        ReplaySmoke(pRender_screen, pDepth_buffer, pCamera);
+        srand(seed);
+#ifdef REC2_HW
+        if (gNo_2d_effects) {
+            RenderRecordedSmokeCircles();
+            if (gBlend_actor->parent != NULL) {
+                BrActorRemove(gBlend_actor);
+            }
+            BrActorAdd(gDont_render_actor, gBlend_actor);
+        }
+#endif
+        return;
+    }
+    ARStartPipingSession(ePipe_chunk_smoke);
+    for (i = 0; i < (int)REC2_ASIZE(gSmoke); i++) {
+        if ((gSmoke_flags & (1 << i)) != 0) {
+            if (gSmoke[i].strength > 0.0f) {
+                if (gSmoke[i].time_sync != 0) {
+                    BrVector3Scale(&tv, &gSmoke[i].v, gSmoke[i].time_sync / 1000.0f);
+                    gSmoke[i].time_sync = 0;
+                } else {
+                    BrVector3Scale(&tv, &gSmoke[i].v, pTime / 1000.0f);
+                }
+                BrVector3Accumulate(&gSmoke[i].pos, &tv);
+            } else {
+                gSmoke_flags &= ~(1 << i);
+            }
+        }
+    }
+    for (i = 0; i < (int)REC2_ASIZE(gSmoke); i++) {
+        if ((gSmoke_flags & (1 << i)) != 0) {
+            if ((gSmoke[i].type & 0xf) == 7) {
+                not_lonely |= 1 << i;
+            } else if ((not_lonely & (1 << i)) == 0) {
+                for (j = i + 1; j < (int)REC2_ASIZE(gSmoke); j++) {
+                    if ((gSmoke_flags & (1 << j)) != 0) {
+                        /* FIXME: this measures the distance of smoke i to itself, so ts is always 0 */
+                        BrVector3Sub(&tv, &gSmoke[i].pos, &gSmoke[i].pos);
+                        ts = BrVector3LengthSquared(&tv);
+                        if (REC2_SQR(gSmoke[i].radius + gSmoke[j].radius) > ts) {
+                            not_lonely |= (1 << j) | (1 << i);
+                            break;
+                        }
+                    }
+                }
+            }
+            if ((not_lonely & (1 << i)) == 0) {
+                gSmoke[i].strength = gSmoke[i].strength / 2.0f;
+            }
+            aspect = (br_scalar)(1.0 + (gSmoke[i].radius - 0.05f) / 0.25f * 0.5);
+            if ((gSmoke[i].type & 0x10) != 0) {
+                SmokeCircle3D(&gSmoke[i].pos, gSmoke[i].radius / aspect, gSmoke[i].strength, 1.0f,
+                    pRender_screen, pDepth_buffer, gShade_list[gSmoke[i].type & 0xf], pCamera);
+            } else {
+                SmokeCircle3D(&gSmoke[i].pos, gSmoke[i].radius, gSmoke[i].strength, aspect,
+                    pRender_screen, pDepth_buffer, gShade_list[gSmoke[i].type & 0xf], pCamera);
+            }
+            if (gSmoke[i].pipe_me) {
+                AddSmokeToPipingSession(i, gSmoke[i].type, &gSmoke[i].pos, gSmoke[i].radius, gSmoke[i].strength);
+            }
+            gSmoke[i].radius = (br_scalar)(pTime / 1000.0f * gSmoke[i].strength * 0.5 + gSmoke[i].radius);
+            gSmoke[i].strength -= pTime * gSmoke[i].decay_factor / 1000.0f;
+            if (gSmoke[i].radius > 0.3f) {
+                gSmoke[i].radius = 0.3f;
+            }
+            if (gSmoke[i].strength > 0.0f) {
+                ts = 1.0f - pTime * 0.002f;
+                if (ts < 0.5f) {
+                    ts = 0.5f;
+                }
+                BrVector3Scale(&gSmoke[i].v, &gSmoke[i].v, ts);
+                if (fabs(gSmoke[i].v.v[1]) < 0.43478259f && (gSmoke[i].type & 0xf) < 7) {
+                    if (gSmoke[i].v.v[1] < 0.0f) {
+                        gSmoke[i].v.v[1] += 0.43478259f;
+                    } else {
+                        gSmoke[i].v.v[1] = 0.43478259f;
+                    }
+                }
+            } else {
+                gSmoke_flags &= ~(1 << i);
+            }
+        }
+    }
+    AREndPipingSession();
+    srand(seed);
+#ifdef REC2_HW
+    if (gNo_2d_effects) {
+        RenderRecordedSmokeCircles();
+        if (gBlend_actor->parent != NULL) {
+            BrActorRemove(gBlend_actor);
+        }
+        BrActorAdd(gDont_render_actor, gBlend_actor);
+    }
+#endif
+}
+
+#ifdef REC2_SW
+// FUNCTION: CARMA2_SW 0x004f5ea0
+void C2_HOOK_FASTCALL SmokeCircle3D(br_vector3* o, br_scalar r, br_scalar strength, br_scalar pAspect, br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_pixelmap* pShade_table, br_actor* pCam) {
+    br_vector3 tv;
+    br_vector3 p;
+    br_vector4 o2;
+    br_camera* cam;
+    int scaled_r;
+    br_scalar extra_z;
+    br_scalar z;
+
+    cam = pCam->type_data;
+    srand((int)(o->v[2] * 16777216.0f + o->v[0] * 256.0f + o->v[1] * 65536.0f + r));
+    BrVector3Sub(&tv, o, (br_vector3*)gCamera_to_world.m[3]);
+    BrMatrix34TApplyV(&p, &tv, &gCamera_to_world);
+    z = -p.v[2];
+    if (z >= cam->hither_z && z <= cam->yon_z) {
+        scaled_r = (int)(gCameraToScreen.m[0][0] * r / z);
+        extra_z = gCameraToScreen.m[3][2] * r / (p.v[2] * p.v[2]);
+        BrMatrix4ApplyP(&o2, &p, &gCameraToScreen);
+        BrVector3Set(&p,
+            o2.v[0] / o2.v[3],
+            o2.v[1] / o2.v[3],
+            o2.v[2] / o2.v[3]);
+        SmokeCircle(&p, (br_scalar)scaled_r, extra_z, strength, pAspect, pRender_screen, pDepth_buffer, pShade_table);
+    }
+}
+
+// FUNCTION: CARMA2_SW 0x004f6010
+void C2_HOOK_FASTCALL SmokeCircle(br_vector3* o, br_scalar r, br_scalar extra_z, br_scalar strength, br_scalar pAspect, br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_pixelmap* pShade_table) {
+    tU8* scr_ptr;
+    tU16* depth_ptr;
+    tU8* shade_ptr;
+    tU8* osp;
+    tU16* odp;
+    int ox;
+    int oy;
+    int i;
+    int r_squared;
+    int max_r_squared;
+    int l;
+    int l2;
+    int x;
+    int x2;
+    int sx;
+    int y;
+    int inc;
+    int y_limit;
+    int max_x;
+    int min_x;
+    br_scalar shade_offset;
+    br_scalar r_multiplier;
+    br_scalar ry;
+    br_scalar z_multiplier;
+    br_scalar zbuff;
+    br_scalar aspect_squared;
+
+    scr_ptr = (tU8*)pRender_screen->pixels + pRender_screen->base_y * pRender_screen->row_bytes + pRender_screen->base_x;
+    depth_ptr = (tU16*)pDepth_buffer->pixels;
+    ox = (int)o->v[0] + pRender_screen->width / 2;
+    oy = (int)o->v[1] + pRender_screen->height / 2;
+    max_r_squared = (int)(r * r);
+    zbuff = o->v[2];
+    aspect_squared = pAspect * pAspect;
+    if (pRender_screen->width / 4 <= r) {
+        return;
+    }
+    if (ox - r >= pRender_screen->width || ox + r < 0.0f) {
+        return;
+    }
+    shade_ptr = (tU8*)pShade_table->pixels + (pShade_table->base_y + 1) * pShade_table->row_bytes;
+    shade_offset = strength * 14.99f;
+    r_multiplier = shade_offset / (br_scalar)max_r_squared;
+    z_multiplier = extra_z / (br_scalar)max_r_squared;
+    max_x = pRender_screen->width - ox - 1;
+    min_x = -ox;
+    ry = r / pAspect;
+    l = pRender_screen->height - oy - 1;
+    scr_ptr += ox + l * pRender_screen->row_bytes;
+    depth_ptr += ox + l * (pDepth_buffer->row_bytes / 2);
+    osp = scr_ptr;
+    odp = depth_ptr;
+    if (oy < pRender_screen->height && oy + ry >= 0.0f) {
+        r_squared = max_r_squared;
+        x = (int)(-r);
+        y = 0;
+        y_limit = (int)ry;
+        if (oy < 0) {
+            y = -oy;
+            r_squared = (int)((y * y) * aspect_squared);
+            scr_ptr += oy * pRender_screen->row_bytes;
+            depth_ptr += oy * (pDepth_buffer->row_bytes / 2);
+            x = max_r_squared - r_squared;
+            x = -(int)sqrt(x);
+            r_squared += x * x;
+        }
+        if (oy + ry > pRender_screen->height) {
+            y_limit = pRender_screen->height - oy - 1;
+        }
+        l = -2 * x;
+        scr_ptr += x;
+        depth_ptr += x;
+        gOffset = 0;
+        while (1) {
+            sx = gOffset + x;
+            if (sx < min_x || sx + l - 1 > max_x) {
+                if (sx > max_x || sx + l < min_x) {
+                    break;
+                }
+                l2 = l;
+                i = sx - max_x + l - 1;
+                if (i > 0) {
+                    l2 -= i;
+                }
+                i = min_x - sx;
+                if (i > 0) {
+                    x2 = x + i;
+                    SmokeLine(l2 - i, x2, zbuff, x2 * x2 + y * y, &scr_ptr[i], &depth_ptr[i], shade_ptr, r_multiplier, z_multiplier, shade_offset);
+                } else {
+                    SmokeLine(l2, x, zbuff, r_squared, scr_ptr, depth_ptr, shade_ptr, r_multiplier, z_multiplier, shade_offset);
+                }
+            } else {
+                SmokeLine(l, x, zbuff, r_squared, scr_ptr, depth_ptr, shade_ptr, r_multiplier, z_multiplier, shade_offset);
+            }
+            if (y >= y_limit) {
+                break;
+            }
+            y++;
+            scr_ptr -= pRender_screen->row_bytes;
+            depth_ptr -= pDepth_buffer->row_bytes / 2;
+            r_squared += (int)((2 * y - 1) * aspect_squared);
+            while (r_squared > max_r_squared && x < 0) {
+                x++;
+                scr_ptr++;
+                depth_ptr++;
+                l -= 2;
+                r_squared += 2 * x - 1;
+            }
+            gOffset += IRandomBetween(-1, 1);
+            if (gOffset > r / 5.f) {
+                gOffset = (int)(r / 5.f);
+            }
+            if (gOffset < r / -5.f) {
+                gOffset = (int)(r / -5.f);
+            }
+        }
+    }
+    if (pAspect < 1.0f) {
+        pAspect = 3.f;
+        aspect_squared = 9.f;
+        ry = r / pAspect;
+    }
+    if (oy <= 0 || oy > pRender_screen->height + ry - 2.f) {
+        return;
+    }
+    r_squared = max_r_squared;
+    x = (int)(-r);
+    y = 0;
+    scr_ptr = osp;
+    depth_ptr = odp;
+    y_limit = (int)ry;
+    if (oy > pRender_screen->height) {
+        inc = oy - pRender_screen->height;
+        y = -inc;
+        r_squared = (int)(y * y * aspect_squared);
+        scr_ptr += inc * pRender_screen->row_bytes;
+        depth_ptr += inc * (pDepth_buffer->row_bytes / 2);
+        x = max_r_squared - r_squared;
+        x = -(int)sqrt(x);
+        r_squared += x * x;
+    }
+    if (oy - ry < 0.f) {
+        y_limit = oy;
+    }
+    l = -2 * x;
+    scr_ptr += x;
+    depth_ptr += x;
+    gOffset = 0;
+    do {
+        y--;
+        scr_ptr += pRender_screen->row_bytes;
+        depth_ptr += pDepth_buffer->row_bytes / 2;
+        r_squared -= (int)((2 * y - 1) * aspect_squared);
+        while (r_squared > max_r_squared && x < 0) {
+            x++;
+            scr_ptr++;
+            depth_ptr++;
+            l -= 2;
+            r_squared += 2 * x - 1;
+        }
+        sx = gOffset + x;
+        if (sx < min_x || sx + l - 1 > max_x) {
+            if (sx > max_x || sx + l < min_x) {
+                return;
+            }
+            l2 = l;
+            i = sx - max_x + l - 1;
+            if (i > 0) {
+                l2 -= i;
+            }
+            i = min_x - sx;
+            if (i > 0) {
+                x2 = x + i;
+                SmokeLine(l2 - i, x2, zbuff, x2 * x2 + y * y, &scr_ptr[i], &depth_ptr[i], shade_ptr, r_multiplier, z_multiplier, shade_offset);
+            } else {
+                SmokeLine(l2, x, zbuff, r_squared, scr_ptr, depth_ptr, shade_ptr, r_multiplier, z_multiplier, shade_offset);
+            }
+        } else {
+            SmokeLine(l, x, zbuff, r_squared, scr_ptr, depth_ptr, shade_ptr, r_multiplier, z_multiplier, shade_offset);
+        }
+        gOffset += IRandomBetween(-1, 1);
+        if (gOffset > r / 5.0f) {
+            gOffset = (int)(r / 5.0f);
+        }
+        if (gOffset < r / -5.0f) {
+            gOffset = (int)(r / -5.0f);
+        }
+    } while (-y < y_limit);
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(off)
+#endif
+
+// FUNCTION: CARMA2_SW 0x004f67b0
+void C2_HOOK_FASTCALL SmokeLine(int l, int x, br_scalar zbuff, int r_squared, tU8* scr_ptr, tU16* depth_ptr, tU8* shade_ptr, br_scalar r_multiplier, br_scalar z_multiplier, br_scalar shade_offset) {
+    int i;
+    int r_multiplier_int;
+    int shade_offset_int;
+    tU16 z;
+
+    z = (tU16)((1.f - zbuff) * 32768.0f);
+    scr_ptr += gOffset;
+    if (gProgram_state.cockpit_on) {
+        depth_ptr += gOffset;
+    }
+    r_multiplier_int = (int)(r_multiplier * 65536.0f);
+    shade_offset_int = (int)(shade_offset * 65536.0f);
+
+    for (i = 0; i < l; i++) {
+        if (z < *depth_ptr) {
+            *scr_ptr = shade_ptr[*scr_ptr + (((shade_offset_int - r_squared * r_multiplier_int) >> 8) & 0xffffff00)];
+        }
+        r_squared += x;
+        scr_ptr++;
+        x++;
+        depth_ptr++;
+        r_squared += x;
+    }
+}
+
+#ifdef REC2_MATCHING
+#pragma auto_inline(on)
+#endif
+#endif
 
 // FUNCTION: CARMA2_HW 0x004fb330
 // FUNCTION: CARMA2_SW 0x004f6870
@@ -1890,7 +2529,7 @@ inline void C2_HOOK_FASTCALL DisposeSplash(void) {
     BrModelFree(gSplash_model);
 }
 
-// DrawTheGlow
+// DrawTheGlow (moved above RenderSmoke for inlining purposes)
 
 // FUNCTION: CARMA2_HW 0x004fc740
 // FUNCTION: CARMA2_SW 0x004f7ca0
