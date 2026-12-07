@@ -90,7 +90,7 @@ br_quat* C2_HOOK_CDECL BrQuatInvert(br_quat* q, const br_quat* qq) {
     qX = -qqX;
     qY = -qqY;
     qZ = -qqZ;
-    qW = qqW;
+    qW = (br_scalar)(+qqW);
     return q;
 }
 
