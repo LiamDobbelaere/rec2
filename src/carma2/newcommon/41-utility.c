@@ -930,12 +930,12 @@ void C2_HOOK_FASTCALL BuildShadeTablePath(char* pThe_path, int pR, int pG, int p
 
     s[0] = 's';
     s[1] = 't';
-    s[2] = 'A' + ((pR >> 4) % 0x10);
-    s[3] = 'A' + ((pR >> 0) % 0x10);
-    s[4] = 'A' + ((pG >> 4) % 0x10);
-    s[5] = 'A' + ((pG >> 0) % 0x10);
-    s[6] = 'A' + ((pB >> 4) % 0x10);
-    s[7] = 'A' + ((pB >> 0) % 0x10);
+    s[2] = 'A' + (pR / 16);
+    s[3] = 'A' + (pR % 16);
+    s[4] = 'A' + (pG / 16);
+    s[5] = 'A' + (pG % 16);
+    s[6] = 'A' + (pB / 16);
+    s[7] = 'A' + (pB % 16);
     s[8] = '\0';
     strcat(s, ".TAB");
     PathCat(pThe_path, gApplication_path, "SHADETAB");
@@ -988,7 +988,6 @@ br_pixelmap* C2_HOOK_FASTCALL GenerateDarkenedShadeTable(int pHeight, br_pixelma
     int f_i;
     double f_total_minus_1;
     double ratio1;
-    double ratio2;
     int i;
     int c;
 
@@ -1004,7 +1003,8 @@ br_pixelmap* C2_HOOK_FASTCALL GenerateDarkenedShadeTable(int pHeight, br_pixelma
         ref_col.green = pGreen_mix;
         ref_col.blue = pBlue_mix;
 
-        for (c = 0, tab_ptr = the_table->pixels; c < 256; c++, tab_ptr++) {
+        tab_ptr = the_table->pixels;
+        for (c = 0; c < 256; c++) {
             the_RGB.red = (int)(((cp[c] >> 16) & 0xff) * pDarken);
             the_RGB.green = (int)(((cp[c] >> 8) & 0xff) * pDarken);
             the_RGB.blue = (int)(((cp[c] >> 0) & 0xff) * pDarken);
@@ -1014,7 +1014,8 @@ br_pixelmap* C2_HOOK_FASTCALL GenerateDarkenedShadeTable(int pHeight, br_pixelma
             } else {
                 f_total_minus_1 = (double)(pHeight - 1);
             }
-            for (i = 0, shade_ptr = tab_ptr; i < pHeight; i++, shade_ptr += 0x100) {
+            shade_ptr = tab_ptr++;
+            for (i = 0; i < pHeight; i++, shade_ptr += 0x100) {
                 if (pHeight == 1) {
                     f_i = 1;
                 } else {
@@ -1031,13 +1032,12 @@ br_pixelmap* C2_HOOK_FASTCALL GenerateDarkenedShadeTable(int pHeight, br_pixelma
                     if (ratio1 < 0.75) {
                         ratio1 = pHalf + (ratio1 - 0.5) * (pThree_quarter - pHalf) * 4.0;
                     } else {
-                        ratio1 = 1.0 - (1.0 - pThree_quarter) * (1.0 - ratio1) * 4.0;
+                        ratio1 = 1.0 - (1.0f - pThree_quarter) * (1.0 - ratio1) * 4.0;
                     }
                 }
-                ratio2 = 1.0 - ratio1;
-                new_RGB.red = (int)(ref_col.red * ratio1 + the_RGB.red * ratio2);
-                new_RGB.green = (int)(ref_col.green * ratio1 + the_RGB.green * ratio2);
-                new_RGB.blue = (int)(ref_col.blue * ratio1 + the_RGB.blue * ratio2);
+                new_RGB.red = (int)(ref_col.red * ratio1 + the_RGB.red * (1.0 - ratio1));
+                new_RGB.green = (int)(ref_col.green * ratio1 + the_RGB.green * (1.0 - ratio1));
+                new_RGB.blue = (int)(ref_col.blue * ratio1 + the_RGB.blue * (1.0 - ratio1));
                 *shade_ptr = FindBestMatch(&new_RGB, pPalette);
             }
         }
