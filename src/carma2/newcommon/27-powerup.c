@@ -231,6 +231,11 @@ tHeadup_icon gPickedup_powerups[20] = { 0 };
 // GLOBAL: CARMA2_CHEAT 0x0070cbe0
 int gMutant_tail_state;
 
+// GLOBAL: CARMA2_HW 0x00705b70
+// GLOBAL: CARMA2_SW 0x006fc630
+// GLOBAL: CARMA2_CHEAT 0x0070d210
+tU32 gMutant_tail_cut_off_time; /* FIXME: name is a guess */
+
 // GLOBAL: CARMA2_HW 0x00705b78
 // GLOBAL: CARMA2_SW 0x006fc638
 // GLOBAL: CARMA2_CHEAT 0x0070d218
