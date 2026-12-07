@@ -220,6 +220,7 @@ tU32 gTime_app_activated;
 
 
 // GLOBAL: CARMA2_HW 0x006aceb0
+// GLOBAL: CARMA2_SW 0x006a6650
 // GLOBAL: CARMA2_CHEAT 0x006b4540
 br_diaghandler gPD_error_handler;
 
