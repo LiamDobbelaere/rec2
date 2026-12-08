@@ -6645,16 +6645,8 @@ void C2_HOOK_FASTCALL TotallySpamTheCar(tCar_spec* pCar, br_scalar pDamage) {
     for (i = 0; i < 10; i++) {
         side = IRandomBetween(0, 5);
         axis = side >> 1;
-        if (side & 0x1) {
-            crush.vectors[0].v[axis] = bounds.min.v[axis];
-        } else {
-            crush.vectors[0].v[axis] = bounds.max.v[axis];
-        }
-        if (side & 0x1) {
-            crush.field_0x44.v[axis] = bounds.max.v[axis];
-        } else {
-            crush.field_0x44.v[axis] = bounds.min.v[axis];
-        }
+        crush.vectors[0].v[axis] = (side & 0x1) ? bounds.min.v[axis] : bounds.max.v[axis];
+        crush.field_0x44.v[axis] = (side & 0x1) ? bounds.max.v[axis] : bounds.min.v[axis];
         axis = (axis + 1) % 3;
         crush.vectors[0].v[axis] = SRandomBetween(bounds.min.v[axis], bounds.max.v[axis]);
         crush.field_0x44.v[axis] = SRandomBetween(bounds.min.v[axis], bounds.max.v[axis]);
@@ -6702,6 +6694,7 @@ inline intptr_t C2_HOOK_CDECL FireOffBitsCB(br_actor* pActor, void* pContext) {
     tUser_crush_data* user_crush;
     tPhysics_object* object;
     br_vector3 car_pos;
+    br_vector3 bit_pos;
     br_vector3 dir;
     int found;
     int i;
@@ -6726,8 +6719,8 @@ inline intptr_t C2_HOOK_CDECL FireOffBitsCB(br_actor* pActor, void* pContext) {
         return 0;
     }
     BrMatrix34ApplyP(&car_pos, &car->collision_info->cmpos, &car->collision_info->actor->t.t.mat);
-    BrMatrix34ApplyP(&dir, &object->cmpos, &object->actor->t.t.mat);
-    BrVector3Sub(&dir, &dir, &car_pos);
+    BrMatrix34ApplyP(&bit_pos, &object->cmpos, &object->actor->t.t.mat);
+    BrVector3Sub(&dir, &bit_pos, &car_pos);
     BrVector3Normalise(&dir, &dir);
     BrVector3Scale(&dir, &dir, 8.0f / WORLD_SCALE);
     BrVector3Accumulate(&object->v, &dir);
