@@ -2864,8 +2864,8 @@ void C2_HOOK_FASTCALL QueueCarCrush(tCar_spec* pCar_spec, int pCount_points, con
     }
     magnitude = (br_scalar)(1.0 / magnitude);
     BrVector3Scale(&direction, pForce, magnitude);
-    BrVector3Copy(&centre, &pPoints[0]);
     BrVector3Copy(&points[0], &pPoints[0]);
+    BrVector3Copy(&centre, &pPoints[0]);
     count = 1;
     if (pCount_points > (int)REC2_ASIZE(points)) {
         pCount_points = REC2_ASIZE(points);
@@ -3503,8 +3503,8 @@ intptr_t C2_HOOK_CDECL CheckFlapAngles(br_actor* pActor, void* pContext) {
     } else {
         angle = BrRadianToAngle(atan2(BrVector3Dot(&tv, &up), x));
     }
-    min_angle = 0xc004;
     max_angle = 0x3ffc;
+    min_angle = 0xc004;
     for (i = 0; i < model->nvertices; i++) {
         if (vertex_data[i].flags & 0x2) {
             BrVector3Sub(&tv, &vertices[i].p, hinge);
