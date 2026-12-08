@@ -46,7 +46,7 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include "26-oppoproc.h"
-#include "31-racesumm.h"
+#include "25-grafdata.h"
 
 // GLOBAL: CARMA2_HW 0x0058f808
 // GLOBAL: CARMA2_SW 0x0058a808
@@ -9121,9 +9121,12 @@ void C2_HOOK_FASTCALL SetAllShapeStatusFlags(tCar_crush_network_shapes* pShapes)
     }
 }
 
-#ifdef REC2_CHEAT
+// FUNCTION: CARMA2_HW 0x00438e50
+// FUNCTION: CARMA2_SW 0x00438e80
 // FUNCTION: CARMA2_CHEAT 0x00439060
 void C2_HOOK_FASTCALL TestBendCar(void) {
+    // GLOBAL: CARMA2_HW 0x0067be8c
+    // GLOBAL: CARMA2_SW 0x006765fc
     // GLOBAL: CARMA2_CHEAT 0x0068373c
     static int index = 0;
     br_vector3 pivot;
@@ -9146,24 +9149,25 @@ void C2_HOOK_FASTCALL TestBendCar(void) {
         BendCar(gCar_to_view, 0, (br_angle)0x1ffe, 0, &pivot, gCar_to_view->collision_info->bb1.max.v[2], 0);
         break;
     case 4:
-        pivot.v[0] = (gCar_to_view->collision_info->bb1.max.v[0] + gCar_to_view->collision_info->bb1.min.v[0]) * 0.5f;
-        pivot.v[1] = (gCar_to_view->collision_info->bb1.max.v[1] + gCar_to_view->collision_info->bb1.min.v[1]) * 0.5f;
-        pivot.v[2] = gCar_to_view->car_crush_spec->bend_z_max;
+        BrVector3Set(&pivot, (gCar_to_view->collision_info->bb1.max.v[0] + gCar_to_view->collision_info->bb1.min.v[0]) * 0.5f, (gCar_to_view->collision_info->bb1.max.v[1] + gCar_to_view->collision_info->bb1.min.v[1]) * 0.5f, gCar_to_view->car_crush_spec->bend_z_max);
         BendCar(gCar_to_view, 0, 0, (br_angle)0x1ffe, &pivot, gCar_to_view->collision_info->bb1.min.v[2], 0);
         break;
     }
     index++;
 }
 
+// FUNCTION: CARMA2_HW 0x00439000
+// FUNCTION: CARMA2_SW 0x00439030
 // FUNCTION: CARMA2_CHEAT 0x00439210
 void C2_HOOK_FASTCALL FireSomeBitsOffViewedCar(void) {
 
     FireSomeBitsOffCar(gCar_to_view);
 }
 
+// FUNCTION: CARMA2_HW 0x00439500
+// FUNCTION: CARMA2_SW 0x00439540
 // FUNCTION: CARMA2_CHEAT 0x00439710
 void C2_HOOK_FASTCALL RandomlyXZSplitViewedCar(void) {
 
     RandomlyXZSplitCar(gCar_to_view);
 }
-#endif
