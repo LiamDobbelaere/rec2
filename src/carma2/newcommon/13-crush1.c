@@ -2041,8 +2041,8 @@ float C2_HOOK_FASTCALL PointTriangleDistSq(const br_vector3* pP, const br_vector
 // FUNCTION: CARMA2_SW 0x0042ce70
 // FUNCTION: CARMA2_CHEAT 0x0042cfa0
 float C2_HOOK_FASTCALL PointRectDistSq(const br_vector3* pP, const br_vector3* pA, const br_vector3* pB, const br_vector3* pC) {
-    const br_vector3* origin;
     br_vector3 u;
+    const br_vector3* origin;
     br_vector3 v;
     br_vector3 offset;
     br_vector3 closest;
@@ -6086,19 +6086,19 @@ inline void C2_HOOK_FASTCALL BendCollisionShapes(tCar_spec* pCar, const tBend_po
 // FUNCTION: CARMA2_CHEAT 0x00435b50
 void C2_HOOK_FASTCALL BendModel(br_model* pModel, br_vector3* pTranslation, tBend_point_context* pContext, br_actor* pActor) {
     tUser_detail_level_model* user_detail_model;
+    br_scalar sx;
     br_vector3 tv;
-    tBend_point_spec* spec;
-    tU16 i;
+    br_scalar x;
     int changed;
     br_vector3* v;
-    br_scalar xy;
+    tU16 i;
     tModel_detail_vertex_data* vertex_detail_data;
     br_vector3 d;
     br_scalar z;
     br_scalar y;
-    br_scalar x;
+    br_scalar xy;
     br_vector3 p;
-    br_scalar sx;
+    tBend_point_spec* spec;
     br_scalar sy;
     br_scalar sz;
     br_vector3 vector_mash[1024];
