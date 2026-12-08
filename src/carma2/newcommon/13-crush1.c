@@ -3375,7 +3375,7 @@ inline int C2_HOOK_FASTCALL BitIsInBentPartOfCar(br_actor* pActor, br_scalar pBe
 void C2_HOOK_FASTCALL SetUpFlapJoint(tPhysics_joint* pJoint, tCar_crush_flap_data* pFlap_data, br_model* pModel, tPhysics_object* pObject, const br_vector3* pP1, const br_vector3* pP2, const br_vector3* pP3) {
     br_vector3 tv;
     br_matrix34 mat;
-    br_scalar dot;
+    const br_vector3* p3;
 
     pJoint->type = eJoint_quick_hinge;
     if (pP1 == NULL) {
@@ -3384,9 +3384,7 @@ void C2_HOOK_FASTCALL SetUpFlapJoint(tPhysics_joint* pJoint, tCar_crush_flap_dat
     if (pP2 == NULL) {
         pP2 = &pModel->vertices[pFlap_data->hinge1].p;
     }
-    if (pP3 == NULL) {
-        pP3 = &pModel->vertices[pFlap_data->hinge2].p;
-    }
+    p3 = pP3 != NULL ? pP3 : &pModel->vertices[pFlap_data->hinge2].p;
     BrVector3Copy(&pJoint->field_0x08, pP1);
     BrMatrix34ApplyP(&tv, &pJoint->field_0x08, &pObject->actor->t.t.mat);
     DrMatrix34ApplyLPInverse(&pJoint->field_0x14, &tv, &pObject->parent->actor->t.t.mat);
@@ -3402,9 +3400,8 @@ void C2_HOOK_FASTCALL SetUpFlapJoint(tPhysics_joint* pJoint, tCar_crush_flap_dat
     BrVector3Cross(&pJoint->hinge_axis3, &pJoint->hinge_axis, &pJoint->hinge_axis2);
     BrVector3Normalise(&pJoint->hinge_axis3, &pJoint->hinge_axis3);
     pJoint->count_limits = 2;
-    BrVector3Sub(&pJoint->limits[0].child, pP3, pP1);
-    dot = BrVector3Dot(&pJoint->hinge_axis, &pJoint->limits[0].child);
-    BrVector3Scale(&tv, &pJoint->hinge_axis, dot);
+    BrVector3Sub(&pJoint->limits[0].child, p3, pP1);
+    BrVector3Scale(&tv, &pJoint->hinge_axis, BrVector3Dot(&pJoint->hinge_axis, &pJoint->limits[0].child));
     BrVector3Sub(&pJoint->limits[0].child, &pJoint->limits[0].child, &tv);
     BrVector3Normalise(&pJoint->limits[0].child, &pJoint->limits[0].child);
     BrVector3Copy(&pJoint->limits[1].child, &pJoint->limits[0].child);
