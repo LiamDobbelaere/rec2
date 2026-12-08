@@ -1199,7 +1199,7 @@ void C2_HOOK_FASTCALL SetUpShapeLimitingStuff(tCar_crush_spec* pCar_crush, tCar_
         }
     }
     limits = &pCar_crush->field_0xbc;
-    counts = counts;
+    counts = &pCar_crush->field_0xa4;
     for (i = 0; i < 3; i++) {
         for (j = 0; j < pCar_crush->count_limits.counts[i][0]; j++) {
             limits->limits[i][0].values[j] = pCar_crush->limits.limits[i][0].values[j];
