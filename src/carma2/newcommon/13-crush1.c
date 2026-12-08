@@ -46,7 +46,7 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include "26-oppoproc.h"
-#include "25-grafdata.h"
+#include "03-racestrt.h"
 
 // GLOBAL: CARMA2_HW 0x0058f808
 // GLOBAL: CARMA2_SW 0x0058a808
@@ -4672,6 +4672,10 @@ void C2_HOOK_FASTCALL GetSplitVertex(tU16 pVertex1, tU16 pVertex2, tU16* pSplit_
     br_vertex* v;
     float t;
     float s;
+    br_vector3 p1;
+    br_vector3 p2;
+    br_vector2 m1;
+    br_vector2 m2;
 
     for (split = gSplit_vertices_0067a3b0; split->split_vertex1 != 0; split++) {
         if (split->vertex1 == pVertex1 && split->vertex2 == pVertex2) {
@@ -4686,11 +4690,12 @@ void C2_HOOK_FASTCALL GetSplitVertex(tU16 pVertex1, tU16 pVertex2, tU16* pSplit_
                     t = 0.9999f;
                 }
                 s = 1.0f - t;
-                v->p.v[1] = gDAT_00679444[pVertex2].p.v[1] * s + gDAT_00679444[pVertex1].p.v[1] * t;
-                v->p.v[2] = s * gDAT_00679444[pVertex2].p.v[2] + t * gDAT_00679444[pVertex1].p.v[2];
-                v->p.v[0] = gDAT_00679444[pVertex2].p.v[0] * s + gDAT_00679444[pVertex1].p.v[0] * t;
-                v->map.v[1] = gDAT_00679444[pVertex2].map.v[1] * s + gDAT_00679444[pVertex1].map.v[1] * t;
-                v->map.v[0] = gDAT_00679444[pVertex2].map.v[0] * s + gDAT_00679444[pVertex1].map.v[0] * t;
+                BrVector3Scale(&p1, &gDAT_00679444[pVertex2].p, s);
+                BrVector3Scale(&p2, &gDAT_00679444[pVertex1].p, t);
+                BrVector3Add(&v->p, &p1, &p2);
+                BrVector2Scale(&m1, &gDAT_00679444[pVertex2].map, s);
+                BrVector2Scale(&m2, &gDAT_00679444[pVertex1].map, t);
+                BrVector2Add(&v->map, &m1, &m2);
                 BrVector3Copy(&gDAT_006796c4[*pSplit_vertex2].p, &gDAT_006796c0[*pSplit_vertex1].p);
                 gDAT_006796c4[*pSplit_vertex2].map.v[0] = gDAT_006796c0[*pSplit_vertex1].map.v[0];
                 gDAT_006796c4[*pSplit_vertex2].map.v[1] = gDAT_006796c0[*pSplit_vertex1].map.v[1];
@@ -7594,6 +7599,24 @@ br_scalar C2_HOOK_FASTCALL NormalizedAngle(br_angle pAngle) {
     }
 }
 
+inline br_angle C2_HOOK_FASTCALL UnBendStep(br_angle pAngle, br_angle pStep) {
+    br_angle delta;
+
+    if (pAngle < BR_ANGLE_DEG(90)) {
+        if (pAngle < pStep) {
+            delta = -pAngle;
+        } else {
+            delta = -pStep;
+        }
+    } else {
+        delta = -pAngle;
+        if (delta >= pStep) {
+            delta = pStep;
+        }
+    }
+    return delta;
+}
+
 inline br_scalar C2_HOOK_FASTCALL CalculateAmountRepairedFraction(br_angle pAngle_x, br_angle pAngle_y, br_angle pAngle_z, br_angle pDelta_x, br_angle pDelta_y, br_angle pDelta_z, br_scalar* pOriginal_amount) {
     br_scalar original;
     br_scalar repaired;
@@ -7621,23 +7644,9 @@ br_scalar C2_HOOK_FASTCALL UnBendCar(tCar_spec* pCar_spec, tU32 pDelta_time, br_
 
     step = (br_angle)(pDelta_time * 8);
     crush_spec = pCar_spec->car_crush_spec;
-#define UNBEND_STEP(ANGLE, DELTA)        \
-    if ((ANGLE) < BR_ANGLE_DEG(90)) {    \
-        if ((ANGLE) < step) {            \
-            DELTA = -(ANGLE);            \
-        } else {                         \
-            DELTA = -step;               \
-        }                                \
-    } else {                             \
-        DELTA = -(ANGLE);                \
-        if (DELTA >= step) {             \
-            DELTA = step;                \
-        }                                \
-    }
-    UNBEND_STEP(crush_spec->field_0x154.field_0x3c[0], delta_x)
-    UNBEND_STEP(crush_spec->field_0x154.field_0x3c[1], delta_y)
-    UNBEND_STEP(crush_spec->field_0x154.field_0x3c[2], delta_z)
-#undef UNBEND_STEP
+    delta_x = UnBendStep(crush_spec->field_0x154.field_0x3c[0], step);
+    delta_y = UnBendStep(crush_spec->field_0x154.field_0x3c[1], step);
+    delta_z = UnBendStep(crush_spec->field_0x154.field_0x3c[2], step);
     amount = CalculateAmountRepairedFraction(crush_spec->field_0x154.field_0x3c[0], crush_spec->field_0x154.field_0x3c[1], crush_spec->field_0x154.field_0x3c[2],
         delta_x, delta_y, delta_z, pOriginal_amount);
     UnBendActor(pCar_spec->car_master_actor, &crush_spec->field_0x154, delta_x, delta_y, delta_z, pCar_spec);
