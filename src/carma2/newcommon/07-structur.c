@@ -6,6 +6,9 @@
  * Copyright 2022-2026 rec2 developers
  */
 
+#ifdef REC2_PHYSTEST
+#include "../platform/sdl3/phystest.h"
+#endif
 #include "07-structur.h"
 
 #include "00-car.h"
@@ -726,6 +729,11 @@ void C2_HOOK_FASTCALL DoProgram(void) {
                 DoLoadMostRecentGame();
                 gLoad_last_save_game = 0;
             }
+#ifdef REC2_PHYSTEST
+            if (PhysTest_StartGame()) {
+                break;
+            }
+#endif
             DoMainScreen();
             break;
         case eProg_demo:

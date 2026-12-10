@@ -6,6 +6,9 @@
  * Copyright 2022-2026 rec2 developers
  */
 
+#ifdef REC2_PHYSTEST
+#include "../platform/sdl3/phystest.h"
+#endif
 #include "60-phil.h"
 
 #include "00-car.h"
@@ -1372,6 +1375,9 @@ void C2_HOOK_FASTCALL PHILDoPhysics(tPhysics_callbacks* pCallbacks, tU32 pLast_t
                 FlushQueuedAddsAndRemoves();
                 gPHIL_last_physics_tick += 40;
                 gPHIL_mechanics_time_sync -= 40;
+#ifdef REC2_PHYSTEST
+                PhysTest_AfterPhysicsTick(gPHIL_last_physics_tick);
+#endif
             }
             PHILInterpolateObjects(gPHIL_list_collision_infos, now);
             ChangedObjectsCallbacks(gPHIL_list_collision_infos, pCallbacks, pFrame_period);

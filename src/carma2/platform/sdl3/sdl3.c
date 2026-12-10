@@ -23,6 +23,7 @@
 #include "platform.h"
 #include "platform_file.h"
 #include "41-utility.h"
+#include "phystest.h"
 
 #include <stdlib.h>
 
@@ -460,10 +461,20 @@ void PDInitTimer(void) {
 }
 
 tU32 PDGetTotalTime(void) {
+    tU32 now;
+
+    if (PhysTest_Clock(&now)) {
+        return now;
+    }
     return (tU32)((SDL_GetTicksNS() - gTimer_start) / SDL_NS_PER_MS);
 }
 
 int PDGetMicroseconds(void) {
+    tU32 now;
+
+    if (PhysTest_Clock(&now)) {
+        return (int)(now * 1000);
+    }
     return (int)((SDL_GetTicksNS() - gTimer_start) / SDL_NS_PER_US);
 }
 

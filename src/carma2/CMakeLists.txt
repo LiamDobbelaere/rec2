@@ -4,6 +4,9 @@
 #
 # Copyright 2022-2026 rec2 developers
 
+if(REC2_PLATFORM_SDL3)
+    add_definitions(-DREC2_PHYSTEST)
+endif()
 if(REC2_FIX_BUGS)
     add_definitions(-DREC2_FIX_BUGS)
 endif()

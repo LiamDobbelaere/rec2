@@ -75,6 +75,8 @@ foreach(edition ${REC2_EDITIONS})
             sdl3/sdl3_net.c
             sdl3/sdl3_ssdx.c
             sdl3/sdl3_ssdx.h
+            sdl3/phystest.c
+            sdl3/phystest.h
         )
         target_link_libraries(c2_platform${edition} PRIVATE SDL3::SDL3 SDL3_net::SDL3_net SDL3_mixer::SDL3_mixer)
     else()

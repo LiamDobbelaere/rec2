@@ -6,6 +6,9 @@
  * Copyright 2022-2026 rec2 developers
  */
 
+#ifdef REC2_PHYSTEST
+#include "../platform/sdl3/phystest.h"
+#endif
 #include "00-car.h"
 
 #include "01-network.h"
@@ -2685,6 +2688,28 @@ void C2_HOOK_FASTCALL CalcForce(tCar_spec* c, br_scalar dt) {
             maxfl = maxfl * ts;
             maxfr = maxfr * ts;
         }
+#ifdef REC2_PHYSTEST
+        {
+            float probe[16];
+            probe[0] = -1.0f;
+            probe[1] = ffi;
+            probe[2] = fbi;
+            probe[3] = ffk;
+            probe[4] = fbk;
+            probe[5] = BrVector3Dot(&f, &rightplane);
+            probe[6] = wheelratio;
+            probe[7] = inertia;
+            probe[8] = c->collision_info->M;
+            probe[9] = f.v[0];
+            probe[10] = f.v[1];
+            probe[11] = f.v[2];
+            probe[12] = c->road_normal.v[0];
+            probe[13] = c->road_normal.v[1];
+            probe[14] = BrVector3Dot(&vplane, &a);
+            probe[15] = dt;
+            PhysTest_Probe(c, probe, 16);
+        }
+#endif
         if (fabs(fbi) > maxfl + maxfr && maxfl + maxfr > 0.1) {
             ts3 = (maxfl + maxfr) / (br_scalar)fabs(fbi) * dt;
             fbi *= ts3;
@@ -2712,6 +2737,23 @@ void C2_HOOK_FASTCALL CalcForce(tCar_spec* c, br_scalar dt) {
         fbk = fbk * c->traction_multiplier;
         force[0] = modf;
         force[1] = modf;
+#ifdef REC2_PHYSTEST
+        {
+            float probe[11];
+            probe[0] = deltaomega;
+            probe[1] = ffi;
+            probe[2] = fbi;
+            probe[3] = ffk;
+            probe[4] = fbk;
+            probe[5] = modf;
+            probe[6] = maxfl;
+            probe[7] = maxfr;
+            probe[8] = c->curvature;
+            probe[9] = BrVector3Dot(&vplane, &rightplane);
+            probe[10] = BrVector3Length(&vplane);
+            PhysTest_Probe(c, probe, 11);
+        }
+#endif
         c->wheel_slip = 0;
         switch ((force[0] > maxfl) + ((force[1] > maxfr) << 1)) {
         case 0:
@@ -3122,6 +3164,10 @@ void C2_HOOK_FASTCALL CrushAndDamageCar(tCar_spec* pCar, br_vector3* pPosition, 
     br_matrix34 m;
     br_scalar ts;
     br_scalar fudge_multiplier;
+
+#ifdef REC2_PHYSTEST
+    PhysTest_Crush(pCar, pPosition, pForce_car_space, pCar2, pCount_points, pPoints);
+#endif
 
     if (pCar2 != NULL) {
         if (pCar2->field_0xc8 == NULL || (pCar2 != NULL && pCar2->driver > eDriver_5)) {

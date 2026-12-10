@@ -16,6 +16,7 @@
 #include "globvars.h"
 #include "40-main.h"
 #include "61-pedestrn-phys.h"
+#include "phystest.h"
 
 int main(int argc, char *argv[]) {
     int i;
@@ -57,6 +58,7 @@ int main(int argc, char *argv[]) {
             if (!SDL3NetAddDirectHost(argv[i])) {
                 SDL_Log("-JOIN needs host:port (at most 4 of them), not \"%s\"", argv[i]);
             }
+        } else if (PhysTest_ParseArgs(&i, argc, argv)) {
 //        } else if (SDL_strcmp(argv[i], "-SCALEMOUSE") == 0) {
 //            gScale_mouse = 1;
         } else {

@@ -6,6 +6,9 @@
  * Copyright 2022-2026 rec2 developers
  */
 
+#ifdef REC2_PHYSTEST
+#include "../platform/sdl3/phystest.h"
+#endif
 #include "53-controls.h"
 
 #include "00-car.h"
@@ -1894,6 +1897,9 @@ void C2_HOOK_FASTCALL PollCarControls(tU32 pTime_difference) {
         c->keys = keys;
         c->joystick = joystick;
     }
+#ifdef REC2_PHYSTEST
+    PhysTest_OverrideKeys(c);
+#endif
 }
 
 // FUNCTION: CARMA2_HW 0x00444270

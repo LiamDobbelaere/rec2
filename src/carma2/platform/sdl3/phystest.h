@@ -1,0 +1,35 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ *
+ * Copyright 2022-2026 rec2 developers
+ */
+
+/*
+ * Physics test mode (SDL3 build only, REC2_PHYSTEST): -PHYSTEST <script> -PHYSOUT <prefix>.
+ * Loads one race and car straight from the command line, runs the game on a fixed 20 ms frame clock,
+ * places the player's car for each scripted scenario, presses its scripted keys, and logs the car's
+ * state after every 40 ms physics tick, every crush (CrushAndDamageCar), and the body's crushed
+ * vertices at the end of each scenario. See tools/phystest/README.md.
+ */
+#ifndef REC2_PHYSTEST_H
+#define REC2_PHYSTEST_H
+
+#include "rec2_types.h"
+
+int PhysTest_ParseArgs(int* pIndex, int argc, char* argv[]);
+int PhysTest_Active(void);
+
+/* Clock: non-zero while the test steps time itself; then *pNow is the time in ms. */
+int PhysTest_Clock(tU32* pNow);
+
+/* Hooks the game calls (guarded by REC2_PHYSTEST). */
+int PhysTest_StartGame(void);
+void PhysTest_Frame(void);
+void PhysTest_OverrideKeys(tCar_spec* pCar);
+void PhysTest_AfterPhysicsTick(tU32 pTick_time);
+void PhysTest_Probe(tCar_spec* pCar, const float* pValues, int pCount);
+void PhysTest_Crush(tCar_spec* pCar, br_vector3* pPosition, br_vector3* pForce_car_space, tCar_spec* pCar2, int pCount_points, br_vector3* pPoints);
+
+#endif

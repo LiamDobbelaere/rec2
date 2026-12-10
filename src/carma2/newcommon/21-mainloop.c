@@ -6,6 +6,9 @@
  * Copyright 2022-2026 rec2 developers
  */
 
+#ifdef REC2_PHYSTEST
+#include "../platform/sdl3/phystest.h"
+#endif
 #include "21-mainloop.h"
 
 #include "16-graphics1.h"
@@ -761,6 +764,9 @@ tRace_result C2_HOOK_FASTCALL MainGameLoop(void) {
     ScreenLarger();
 #endif
     do {
+#ifdef REC2_PHYSTEST
+        PhysTest_Frame();
+#endif
         Timers_StartFrame();
         EdgeTriggerModeOff();
         if (!gAction_replay_mode) {
