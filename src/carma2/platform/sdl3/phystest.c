@@ -111,6 +111,7 @@ static int gPT_pending;
 static FILE* gPT_ticks;
 static FILE* gPT_crush;
 static FILE* gPT_verts;
+static FILE* gPT_parts_file;
 static FILE* gPT_log;
 static FILE* gPT_probe;
 static br_vector3 gPT_original[PT_MAX_VERTS];
@@ -317,6 +318,11 @@ int PhysTest_StartGame(void) {
     gPT_ticks = PT_Open("ticks.csv");
     gPT_crush = PT_Open("crush.csv");
     gPT_verts = PT_Open("verts.csv");
+    gPT_parts_file = PT_Open("parts.csv");
+    if (gPT_parts_file != NULL) {
+        fputs("scenario,actor,verts,moved,max,mean,state,bent", gPT_parts_file);
+        fputc(10, gPT_parts_file);
+    }
     gPT_log = PT_Open("log.txt");
     gPT_probe = PT_Open("probe.csv");
     if (gPT_ticks != NULL) {
@@ -328,7 +334,7 @@ int PhysTest_StartGame(void) {
                            "grip0,grip1,grip2,grip3,mu0,mu1,mu2,max_force_front,max_force_rear,wheel_slip\n");
     }
     if (gPT_crush != NULL) {
-        fprintf(gPT_crush, "scenario,t,other,points,px,py,pz,fx,fy,fz,cx,cy,cz\n");
+        fprintf(gPT_crush, "scenario,t,other,points,px,py,pz,fx,fy,fz,cx,cy,cz,p0x,p0y,p0z,p1x,p1y,p1z,p2x,p2y,p2z,p3x,p3y,p3z,bminx,bminy,bminz,bmaxx,bmaxy,bmaxz\n");
     }
     if (gPT_verts != NULL) {
         fprintf(gPT_verts, "scenario,index,ox,oy,oz,dx,dy,dz\n");
@@ -344,14 +350,26 @@ static float PT_Time(void) {
     return (float)(int)(gPT_now - gPT_scenario_start) / 1000.0f;
 }
 
+/* The model a part's crushes move (CrushModels crushes user_crush->models[0]): after a repair the actor can show
+ * another copy, which then never changes. */
+static br_model* PT_CrushedModel(br_actor* pActor) {
+    tUser_crush_data* user_crush;
+
+    if (pActor == NULL) {
+        return NULL;
+    }
+    user_crush = pActor->user;
+    if (pActor->type == BR_ACTOR_MODEL && user_crush != NULL && user_crush->crush_data != NULL && user_crush->models[0] != NULL) {
+        return user_crush->models[0];
+    }
+    return pActor->model;
+}
+
 static br_model* PT_BodyModel(tCar_spec* pCar) {
-    if (pCar->car_crush_spec != NULL && pCar->car_crush_spec->model_actor != NULL && pCar->car_crush_spec->model_actor->model != NULL) {
-        return pCar->car_crush_spec->model_actor->model;
+    if (pCar->car_crush_spec != NULL && pCar->car_crush_spec->model_actor != NULL && PT_CrushedModel(pCar->car_crush_spec->model_actor) != NULL) {
+        return PT_CrushedModel(pCar->car_crush_spec->model_actor);
     }
-    if (pCar->car_model_actor != NULL) {
-        return pCar->car_model_actor->model;
-    }
-    return NULL;
+    return PT_CrushedModel(pCar->car_model_actor);
 }
 
 static void PT_Snapshot(tCar_spec* pCar) {
@@ -392,6 +410,122 @@ static void PT_CrushStats(float* pSum, float* pMax, int* pMoved) {
     }
 }
 
+/* Every actor of the car's model tree with a model: its vertices as placed, to tell at the end of a scenario how far
+ * each part was crushed and whether it hangs or came off. */
+#define PT_MAX_PARTS 128
+#define PT_MAX_PART_VERTS 65536
+
+typedef struct {
+    br_actor* actor;
+    br_model* model;
+    int first;
+    int count;
+    br_bounds bounds;
+    char name[40];
+} tPT_part;
+
+static tPT_part gPT_parts[PT_MAX_PARTS];
+static int gPT_count_parts;
+static br_vector3 gPT_part_verts[PT_MAX_PART_VERTS];
+static int gPT_count_part_verts;
+
+static void PT_SnapshotPart(br_actor* pActor) {
+    tPT_part* part;
+    br_actor* child;
+    int i;
+
+    br_model* model = PT_CrushedModel(pActor);
+
+    if (model != NULL && model->vertices != NULL && gPT_count_parts < PT_MAX_PARTS
+        && gPT_count_part_verts + model->nvertices <= PT_MAX_PART_VERTS) {
+        part = &gPT_parts[gPT_count_parts++];
+        part->actor = pActor;
+        part->model = model;
+        part->first = gPT_count_part_verts;
+        part->count = model->nvertices;
+        part->bounds = model->bounds;
+        SDL_strlcpy(part->name, pActor->identifier != NULL ? pActor->identifier : "?", sizeof(part->name));
+        for (i = 0; i < part->count; i++) {
+            gPT_part_verts[gPT_count_part_verts++] = model->vertices[i].p;
+        }
+        if (gPT_log != NULL) {
+            /* Its place in its parent: the crush limits are taken in each part's own space. */
+            fprintf(gPT_log, "  part %s at %.4f %.4f %.4f\n", part->name,
+                pActor->t.t.mat.m[3][0], pActor->t.t.mat.m[3][1], pActor->t.t.mat.m[3][2]);
+        }
+    }
+    for (child = pActor->children; child != NULL; child = child->next) {
+        PT_SnapshotPart(child);
+    }
+}
+
+static void PT_SnapshotParts(tCar_spec* pCar) {
+    gPT_count_parts = 0;
+    gPT_count_part_verts = 0;
+    if (pCar->car_model_actor != NULL) {
+        PT_SnapshotPart(pCar->car_model_actor);
+    }
+}
+
+static const char* PT_PartState(tCar_spec* pCar, br_actor* pActor) {
+    tCar_crush_spec* crush = pCar->car_crush_spec;
+    int i;
+
+    if (crush == NULL) {
+        return "on";
+    }
+    for (i = 0; i < crush->field_0x270; i++) {
+        if (crush->field_0x274[i].field_0x0 == pActor) {
+            return "hanging";
+        }
+    }
+    for (i = 0; i < crush->field_0x2b0; i++) {
+        if (crush->field_0x2b4[i].field_0x0 == pActor) {
+            return "off";
+        }
+    }
+    /* Knocked loose and queued to let go, a second after the last (SetBitForDetachment). */
+    for (i = 0; i < gCount_crush_detach_list; i++) {
+        if (gCrush_detach_list[i].actor == pActor) {
+            return "loose";
+        }
+    }
+    return "on";
+}
+
+static void PT_DumpParts(tCar_spec* pCar) {
+    tPT_part* part;
+    br_vector3 d;
+    float len, sum, max;
+    int i, j, moved, count;
+
+    if (gPT_parts_file == NULL || PT_Current() == NULL) {
+        return;
+    }
+    for (i = 0; i < gPT_count_parts; i++) {
+        part = &gPT_parts[i];
+        sum = 0.0f;
+        max = 0.0f;
+        moved = 0;
+        count = part->model->vertices != NULL ? (part->count < part->model->nvertices ? part->count : part->model->nvertices) : 0;
+        for (j = 0; j < count; j++) {
+            BrVector3Sub(&d, &part->model->vertices[j].p, &gPT_part_verts[part->first + j]);
+            len = BrVector3Length(&d);
+            sum += len;
+            if (len > max) {
+                max = len;
+            }
+            if (len > 0.0001f) {
+                moved++;
+            }
+        }
+        fprintf(gPT_parts_file, "%s,%s,%d,%d,%.6f,%.6f,%s,%d\n", PT_Current()->name, part->name, count, moved, max,
+            count > 0 ? sum / count : 0.0f, PT_PartState(pCar, part->actor),
+            pCar->car_crush_spec != NULL ? pCar->car_crush_spec->field_0x144 : 0);
+    }
+    fflush(gPT_parts_file);
+}
+
 static void PT_DumpVerts(void) {
     int i;
     br_vector3 d;
@@ -422,6 +556,14 @@ static void PT_Place(tCar_spec* pCar, tPT_scenario* pS) {
     actor = pCar->car_master_actor;
     if (pS->repair) {
         TotallyRepairACar(pCar);
+        /* TotallyRepairACar puts the vertices back but not the models' bounds, which a crush has shrunk (they're
+         * remade as it's drawn): TooFarToCrush, going by them, would then pass over a part's crushed end, as it does
+         * in the game after a repair. Each scenario is a car fresh from the start of a race. */
+        for (i = 0; i < gPT_count_parts; i++) {
+            gPT_parts[i].model->bounds = gPT_parts[i].bounds;
+        }
+        /* Nor the time the last part was set to let go, which the next waits a second after (SetBitForDetachment). */
+        gUINT_0067be84 = 0;
     }
     if (pS->has_apo) {
         pCar->power_up_levels[0] = pS->apo[0];
@@ -482,7 +624,14 @@ static void PT_Place(tCar_spec* pCar, tPT_scenario* pS) {
     pCar->collision_info->auto_special_volume = NULL;
     InitialiseExternalCamera();
     PositionExternalCamera(pCar, 100);
-    PT_Snapshot(pCar);
+    /* The car as it was before any crash, once: TotallyRepairACar puts the vertices back a frame or two later, so a
+     * snapshot taken here after a crash would hold the last scenario's crush. */
+    if (gPT_count_original == 0) {
+        PT_Snapshot(pCar);
+    }
+    if (gPT_count_parts == 0) {
+        PT_SnapshotParts(pCar);
+    }
     if (gPT_log != NULL) {
         fprintf(gPT_log, "scenario %s: car %s at %.4f %.4f %.4f yaw %.2f, v %.4f %.4f %.4f, M %.4f, %d body vertices, race %d (%s)\n",
             pS->name, pCar->name, pos.v[0], pos.v[1], pos.v[2], pS->yaw,
@@ -513,6 +662,9 @@ static void PT_Finish(void) {
     }
     if (gPT_log != NULL) {
         fclose(gPT_log);
+    }
+    if (gPT_parts_file != NULL) {
+        fclose(gPT_parts_file);
     }
     if (gPT_probe != NULL) {
         fclose(gPT_probe);
@@ -567,6 +719,7 @@ void PhysTest_Frame(void) {
     s = PT_Current();
     if (!gPT_pending && PT_Time() >= s->time) {
         PT_DumpVerts();
+        PT_DumpParts(car);
         gPT_current++;
         if (PT_Current() == NULL) {
             PT_Finish();
@@ -646,8 +799,8 @@ void PhysTest_AfterPhysicsTick(tU32 pTick_time) {
     fprintf(gPT_ticks, ",%d,%d,%d,%d,%d,%.6f,%.6f,%d,%.4f", car->knackered,
         car->car_crush_spec != NULL ? car->car_crush_spec->field_0x144 : 0,
         car->car_crush_spec != NULL ? car->car_crush_spec->field_0x4b8 : 0,
-        car->car_crush_spec != NULL ? car->car_crush_spec->field_0x2b0 : 0,
         car->car_crush_spec != NULL ? car->car_crush_spec->field_0x270 : 0,
+        car->car_crush_spec != NULL ? car->car_crush_spec->field_0x2b0 : 0,
         sum, max, moved, o->M);
     for (i = 0; i < 4; i++) {
         fprintf(gPT_ticks, ",%.4f", gCurrent_race.material_modifiers[car->material_index[i]].tyre_road_friction);
@@ -671,11 +824,22 @@ void PhysTest_Crush(tCar_spec* pCar, br_vector3* pPosition, br_vector3* pForce_c
     if (pCount_points > 0) {
         BrVector3InvScale(&centre, &centre, (br_scalar)pCount_points);
     }
-    fprintf(gPT_crush, "%s,%.3f,%d,%d,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f\n", s->name, PT_Time(),
+    fprintf(gPT_crush, "%s,%.3f,%d,%d,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f", s->name, PT_Time(),
         pCar2 != NULL, pCount_points,
         pPosition != NULL ? pPosition->v[0] : 0.0f, pPosition != NULL ? pPosition->v[1] : 0.0f, pPosition != NULL ? pPosition->v[2] : 0.0f,
         pForce_car_space->v[0], pForce_car_space->v[1], pForce_car_space->v[2],
         centre.v[0], centre.v[1], centre.v[2]);
+    for (i = 0; i < 4; i++) {
+        if (i < pCount_points && pPoints != NULL) {
+            fprintf(gPT_crush, ",%.6f,%.6f,%.6f", pPoints[i].v[0], pPoints[i].v[1], pPoints[i].v[2]);
+        } else {
+            fprintf(gPT_crush, ",,,");
+        }
+    }
+    /* The crushed collision box DamageSystems takes the hit's side and place on (bb1). */
+    fprintf(gPT_crush, ",%.6f,%.6f,%.6f,%.6f,%.6f,%.6f", pCar->collision_info->bb1.min.v[0], pCar->collision_info->bb1.min.v[1],
+        pCar->collision_info->bb1.min.v[2], pCar->collision_info->bb1.max.v[0], pCar->collision_info->bb1.max.v[1], pCar->collision_info->bb1.max.v[2]);
+    fprintf(gPT_crush, "\n");
 }
 
 void PhysTest_Probe(tCar_spec* pCar, const float* pValues, int pCount) {
