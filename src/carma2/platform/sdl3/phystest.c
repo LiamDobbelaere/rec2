@@ -20,6 +20,8 @@
  *     ground <0|1>               1 (default): put the car's origin on the nearest face below/above, as SetInitialPosition does
  *     lift <h>                   car units added to y after that
  *     yaw <degrees>              about +Y, as the race file's grid yaw (BrMatrix34PreRotateY)
+ *     roll <degrees>             then about the car's own length (BrMatrix34PreRotateZ after the yaw); 180 is on its roof
+ *     spin <x> <y> <z>           its spin, car space, radians a second (default none)
  *     speed <v>                  car units a second, forward
  *     vel <x> <y> <z>            or a world velocity, car units a second
  *     time <s>                   how long it runs
@@ -70,6 +72,8 @@ typedef struct {
     int ground;
     float lift;
     float yaw;
+    float roll;
+    br_vector3 spin;
     float speed;
     int has_vel;
     int at_grid;
@@ -200,6 +204,10 @@ static int PT_LoadScript(const char* pPath) {
             s->lift = (float)atof(arg);
         } else if (strcmp(word, "yaw") == 0) {
             s->yaw = (float)atof(arg);
+        } else if (strcmp(word, "roll") == 0) {
+            s->roll = (float)atof(arg);
+        } else if (strcmp(word, "spin") == 0) {
+            sscanf(arg, "%f %f %f", &s->spin.v[0], &s->spin.v[1], &s->spin.v[2]);
         } else if (strcmp(word, "speed") == 0) {
             s->speed = (float)atof(arg);
         } else if (strcmp(word, "vel") == 0) {
@@ -590,6 +598,9 @@ static void PT_Place(tCar_spec* pCar, tPT_scenario* pS) {
 
     BrMatrix34Identity(&actor->t.t.mat);
     BrMatrix34PreRotateY(&actor->t.t.mat, BrDegreeToAngle(pS->yaw));
+    if (pS->roll != 0.0f) {
+        BrMatrix34PreRotateZ(&actor->t.t.mat, BrDegreeToAngle(pS->roll));
+    }
     BrVector3Copy(&actor->t.t.translate.t, &pos);
     BrMatrix34Copy(&pCar->collision_info->transform_matrix, &actor->t.t.mat);
     BrMatrix34Copy(&pCar->old_frame_mat, &actor->t.t.mat);
@@ -600,7 +611,7 @@ static void PT_Place(tCar_spec* pCar, tPT_scenario* pS) {
         BrVector3Set(&forward, 0.0f, 0.0f, -pS->speed);
         BrMatrix34ApplyV(&pCar->collision_info->v, &forward, &actor->t.t.mat);
     }
-    BrVector3Set(&pCar->collision_info->omega, 0.0f, 0.0f, 0.0f);
+    BrVector3Copy(&pCar->collision_info->omega, &pS->spin);
     /* The car-space velocity and the controls' state from the last scenario would steer and change gear by it. */
     BrMatrix34TApplyV(&pCar->collision_info->velocity_car_space, &pCar->collision_info->v, &actor->t.t.mat);
     memset(&pCar->keys, 0, sizeof(pCar->keys));
