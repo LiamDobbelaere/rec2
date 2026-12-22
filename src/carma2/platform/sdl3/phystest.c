@@ -27,6 +27,10 @@
  *     time <s>                   how long it runs
  *     keys <t> <flags>           from t seconds: a accelerate, d decelerate, l left, r right, b handbrake, - nothing
  *     repair <0|1>               1 (default): TotallyRepairACar before placing it
+ *     other <index>              an opponent's car (by its place in the race) put on the track too, nobody driving it
+ *     opos, oyaw, ospeed         where, which way and how fast, as pos, yaw and speed
+ *     orepair <0|1>              0: the other car as the last scenario left it, but placed again
+ *     oplayer <0|1>              1: hurt and crushed as a player's car (eDriver_net_human), not an opponent's
  *   end
  *
  * Output: <prefix>.ticks.csv (state after each physics tick), <prefix>.crush.csv (each CrushAndDamageCar on
@@ -57,7 +61,7 @@
 #include "21-mainloop.h"
 #include "30-opponent.h"
 
-#define PT_MAX_SCENARIOS 64
+#define PT_MAX_SCENARIOS 256
 #define PT_MAX_KEYS 32
 #define PT_MAX_VERTS 4096
 
@@ -79,6 +83,12 @@ typedef struct {
     int at_grid;
     int apo[3];
     int has_apo;
+    int other;
+    br_vector3 other_pos;
+    float other_yaw;
+    float other_speed;
+    int other_player;
+    int other_keep;
     br_vector3 vel;
     float time;
     int repair;
@@ -118,6 +128,8 @@ static FILE* gPT_verts;
 static FILE* gPT_parts_file;
 static FILE* gPT_log;
 static FILE* gPT_probe;
+static FILE* gPT_pair;
+static tCar_spec* gPT_other;
 static br_vector3 gPT_original[PT_MAX_VERTS];
 static int gPT_count_original;
 static br_model* gPT_model;
@@ -190,6 +202,7 @@ static int PT_LoadScript(const char* pPath) {
             s->ground = 1;
             s->repair = 1;
             s->time = 5.0f;
+            s->other = -1;
         } else if (s == NULL) {
             SDL_Log("PHYSTEST: '%s' outside a scenario", word);
         } else if (strcmp(word, "pos") == 0) {
@@ -198,6 +211,18 @@ static int PT_LoadScript(const char* pPath) {
             } else {
                 sscanf(arg, "%f %f %f", &s->pos.v[0], &s->pos.v[1], &s->pos.v[2]);
             }
+        } else if (strcmp(word, "other") == 0) {
+            s->other = atoi(arg);
+        } else if (strcmp(word, "opos") == 0) {
+            sscanf(arg, "%f %f %f", &s->other_pos.v[0], &s->other_pos.v[1], &s->other_pos.v[2]);
+        } else if (strcmp(word, "oyaw") == 0) {
+            s->other_yaw = (float)atof(arg);
+        } else if (strcmp(word, "ospeed") == 0) {
+            s->other_speed = (float)atof(arg);
+        } else if (strcmp(word, "orepair") == 0) {
+            s->other_keep = !atoi(arg);
+        } else if (strcmp(word, "oplayer") == 0) {
+            s->other_player = atoi(arg);
         } else if (strcmp(word, "ground") == 0) {
             s->ground = atoi(arg);
         } else if (strcmp(word, "lift") == 0) {
@@ -333,6 +358,11 @@ int PhysTest_StartGame(void) {
     }
     gPT_log = PT_Open("log.txt");
     gPT_probe = PT_Open("probe.csv");
+    gPT_pair = PT_Open("pair.csv");
+    if (gPT_pair != NULL) {
+        /* hit: 0 the state of both after a tick, 1 a CrushAndDamageCar of either from the other (f: PHIL's force, not yet scaled) */
+        fputs("scenario,t,hit,car,vx,vy,vz,px,py,pz,points,damage,wrecked,units,box\n", gPT_pair);
+    }
     if (gPT_ticks != NULL) {
         fprintf(gPT_ticks, "scenario,t,px,py,pz,vx,vy,vz,wx,wy,wz,rx,ry,rz,ux,uy,uz,fx,fy,fz,"
                            "vcx,vcy,vcz,keys,curvature,gear,revs,acc_force,brake_force,wheels_on_ground,"
@@ -661,7 +691,102 @@ static void PT_Place(tCar_spec* pCar, tPT_scenario* pS) {
     }
 }
 
+static int PT_DamagePoints(tCar_spec* pCar) {
+    int i;
+    int sum = 0;
+
+    for (i = 0; i < 12; i++) {
+        sum += pCar->damage_units[i].damage_level;
+    }
+    return sum;
+}
+
+static void PT_PairRow(int pHit, tCar_spec* pCar, const br_vector3* pV, const br_vector3* pP, int pPoints, float pT) {
+    const br_bounds3* bb = &pCar->collision_info->bb1;
+    int i;
+
+    fprintf(gPT_pair, "%s,%.3f,%d,%d,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%d,%d,%d,", PT_Current()->name, pT, pHit, pCar == gPT_other,
+        pV->v[0], pV->v[1], pV->v[2], pP->v[0], pP->v[1], pP->v[2], pPoints, PT_DamagePoints(pCar), pCar->knackered);
+    for (i = 0; i < 12; i++) {
+        fprintf(gPT_pair, "%s%d", i == 0 ? "" : " ", pCar->damage_units[i].damage_level);
+    }
+    fprintf(gPT_pair, ",%.4f %.4f %.4f %.4f %.4f %.4f\n", bb->min.v[0], bb->min.v[1], bb->min.v[2], bb->max.v[0], bb->max.v[1], bb->max.v[2]);
+}
+
+/* The other car: back on the track as EnableCar has it (it was taken off it as the race began), repaired and placed. */
+static void PT_PlaceOther(tPT_scenario* pS) {
+    tCar_spec* car;
+    tPhysics_object* o;
+    br_actor* actor;
+    br_vector3 pos;
+    br_vector3 forward;
+    br_scalar above, below;
+    br_model* above_model;
+    br_model* below_model;
+    int above_face, below_face;
+    int i;
+
+    if (gPT_other != NULL) {
+        gPT_other->driver = eDriver_oppo;
+        DisableCar(gPT_other);
+        gPT_other = NULL;
+    }
+    if (pS->other < 0 || pS->other >= GetCarCount(eVehicle_opponent)) {
+        return;
+    }
+    car = GetCarSpec(eVehicle_opponent, pS->other);
+    o = car->collision_info;
+    actor = car->car_master_actor;
+    EnableCar(car);
+    if (!pS->other_keep) {
+        TotallyRepairACar(car);
+        car->knackered = 0;
+    }
+    car->driver = pS->other_player ? eDriver_net_human : eDriver_oppo;
+    SetHierarchyDoingNothingFlag(o, 0);
+    pos = pS->other_pos;
+    FindBestY(&pos, gTrack_actor, 10.0f, &above, &below, &above_model, &below_model, &above_face, &below_face);
+    if (above != 30000.0f) {
+        pos.v[1] = above;
+    } else if (below != -30000.0f) {
+        pos.v[1] = below;
+    }
+    BrMatrix34Identity(&actor->t.t.mat);
+    BrMatrix34PreRotateY(&actor->t.t.mat, BrDegreeToAngle(pS->other_yaw));
+    BrVector3Copy(&actor->t.t.translate.t, &pos);
+    BrMatrix34Copy(&o->transform_matrix, &actor->t.t.mat);
+    BrMatrix34Copy(&car->old_frame_mat, &actor->t.t.mat);
+    BrVector3Copy(&car->pos, &pos);
+    BrVector3Set(&forward, 0.0f, 0.0f, -pS->other_speed);
+    BrMatrix34ApplyV(&o->v, &forward, &actor->t.t.mat);
+    BrVector3Set(&o->omega, 0.0f, 0.0f, 0.0f);
+    BrVector3Copy(&o->velocity_car_space, &forward);
+    memset(&car->keys, 0, sizeof(car->keys));
+    car->acc_force = 0.0f;
+    car->brake_force = 0.0f;
+    car->torque = 0.0f;
+    car->curvature = 0.0f;
+    car->turn_speed = 0.0f;
+    car->revs = 0.0f;
+    car->gear = 0;
+    BrVector3Negate(&car->direction, (br_vector3*)o->transform_matrix.m[2]);
+    AlignChildren(o);
+    PositionChildren(o);
+    for (i = 0; i < 4; i++) {
+        car->oldd[i] = car->ride_height;
+    }
+    gPT_other = car;
+    if (gPT_log != NULL) {
+        fprintf(gPT_log, "  other: car %s at %.4f %.4f %.4f yaw %.2f, speed %.4f, M %.4f, softness %.4f, driver %d\n", car->name,
+            pos.v[0], pos.v[1], pos.v[2], pS->other_yaw, pS->other_speed, o->M, car->softness_factor, car->driver);
+        fflush(gPT_log);
+    }
+}
+
 static void PT_Finish(void) {
+    if (gPT_pair != NULL) {
+        fclose(gPT_pair);
+    }
     if (gPT_ticks != NULL) {
         fclose(gPT_ticks);
     }
@@ -744,6 +869,7 @@ void PhysTest_Frame(void) {
         gPT_pending = 0;
         gPT_scenario_start = gPT_now;
         PT_Place(car, PT_Current());
+        PT_PlaceOther(PT_Current());
     }
 }
 
@@ -813,6 +939,12 @@ void PhysTest_AfterPhysicsTick(tU32 pTick_time) {
         car->car_crush_spec != NULL ? car->car_crush_spec->field_0x270 : 0,
         car->car_crush_spec != NULL ? car->car_crush_spec->field_0x2b0 : 0,
         sum, max, moved, o->M);
+    if (gPT_other != NULL && gPT_pair != NULL) {
+        float t = (float)(int)(gPHIL_last_physics_tick + gRace_start - gPT_scenario_start) / 1000.0f;
+        PT_PairRow(0, car, &o->v, (br_vector3*)m->m[3], car->number_of_wheels_on_ground, t);
+        PT_PairRow(0, gPT_other, &gPT_other->collision_info->v, (br_vector3*)gPT_other->collision_info->transform_matrix.m[3],
+            gPT_other->number_of_wheels_on_ground, t);
+    }
     for (i = 0; i < 4; i++) {
         fprintf(gPT_ticks, ",%.4f", gCurrent_race.material_modifiers[car->material_index[i]].tyre_road_friction);
     }
@@ -825,6 +957,11 @@ void PhysTest_Crush(tCar_spec* pCar, br_vector3* pPosition, br_vector3* pForce_c
     br_vector3 centre;
     int i;
 
+    if (gPT_active == 2 && !gPT_pending && s != NULL && gPT_pair != NULL && gPT_other != NULL && pCar2 != NULL && pCar != NULL
+        && (pCar == gPT_other || pCar == &gProgram_state.current_car) && pPosition != NULL) {
+        PT_PairRow(1, pCar, pForce_car_space, pPosition, pCount_points,
+            (float)(int)(gPHIL_last_physics_tick + 40 + gRace_start - gPT_scenario_start) / 1000.0f);
+    }
     if (gPT_active != 2 || gPT_pending || s == NULL || gPT_crush == NULL || pCar != &gProgram_state.current_car) {
         return;
     }
