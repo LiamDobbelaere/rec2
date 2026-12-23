@@ -14,6 +14,7 @@
  *   race <race index>            index in RACES.TXT's list (0 = the first race)
  *   car <opponent index>         the player's car, as an index into OPPONENT.TXT's list
  *   frame_ms <ms>                frame length of the fixed clock (default 20)
+ *   drones <0|1>                 1: the track's drones (planes, trains, traffic) run; 0 (default): they're off the track
  *   settle <s>                   time after the race starts before the first scenario (default 2)
  *   scenario <name>
  *     pos <x> <y> <z>            world position, car units; y is where to look for the ground from
@@ -63,6 +64,7 @@
 #include "13-crush1.h"
 #include "29-raycast.h"
 #include "41-utility.h"
+#include "57-drone.h"
 #include "49-physics.h"
 #include "53-controls.h"
 #include "59-camera.h"
@@ -138,6 +140,7 @@ static int gPT_race;
 static int gPT_car;
 static tU32 gPT_frame_ms = 20;
 static float gPT_settle = 2.0f;
+static int gPT_drones;
 static tPT_scenario gPT_scenarios[PT_MAX_SCENARIOS];
 static int gPT_count;
 
@@ -305,6 +308,8 @@ static int PT_LoadScript(const char* pPath) {
             gPT_car = atoi(arg);
         } else if (strcmp(word, "frame_ms") == 0) {
             gPT_frame_ms = (tU32)atoi(arg);
+        } else if (strcmp(word, "drones") == 0) {
+            gPT_drones = atoi(arg);
         } else if (strcmp(word, "settle") == 0) {
             gPT_settle = (float)atof(arg);
         } else if (strcmp(word, "scenario") == 0) {
@@ -1195,6 +1200,15 @@ void PhysTest_Frame(void) {
         PT_PedFrame(first);
     }
 
+    /* airport1's 747 taxis past where its cars crash, and hits them. */
+    if (!gPT_drones && gDrones_unmodified) {
+        int i;
+        for (i = 0; i < gCount_drones; i++) {
+            StopProcessingThisDrone(&gDrone_specs[i], 1);
+        }
+        gDrones_unmodified = 0;
+    }
+
     if (gPT_current < 0) {
         /* The opponents and cops go off the track, as a network game takes out a car (DisableCar). */
         {
@@ -1269,6 +1283,43 @@ void PhysTest_OverrideKeys(tCar_spec* pCar) {
     pCar->joystick.dec = -1;
 }
 
+/* PHYSTEST_DRONES=<file>: how near each drone (a plane taxiing about airport1, say) comes to the cars and the ped, and
+ * any the physics is colliding with. */
+static void PT_DroneRow(void) {
+    static FILE* out;
+    const char* path = SDL_getenv("PHYSTEST_DRONES");
+    int i;
+
+    if (path == NULL) {
+        return;
+    }
+    if (out == NULL) {
+        out = fopen(path, "a");
+        if (out == NULL) {
+            return;
+        }
+    }
+    for (i = 0; i < gCount_drones; i++) {
+        tDrone_spec* d = &gDrone_specs[i];
+        br_vector3 v;
+        float near_car;
+        float near_other = 999.0f;
+        float near_ped = 999.0f;
+        BrVector3Sub(&v, &d->actor->t.t.translate.t, (br_vector3*)gProgram_state.current_car.collision_info->transform_matrix.m[3]);
+        near_car = BrVector3Length(&v);
+        if (gPT_other != NULL) {
+            BrVector3Sub(&v, &d->actor->t.t.translate.t, (br_vector3*)gPT_other->collision_info->transform_matrix.m[3]);
+            near_other = BrVector3Length(&v);
+        }
+        if (gPT_ped != NULL) {
+            BrVector3Sub(&v, &d->actor->t.t.translate.t, (br_vector3*)GetCharacterMatrixPtr(gPT_ped->character)->m[3]);
+            near_ped = BrVector3Length(&v);
+        }
+        fprintf(out, "%s,%.3f,%d,%d,%d,%d,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f\n", PT_Current()->name, PT_TickTime(), i, d->form->type, d->current_state, d->field_0x44,
+            near_car, near_other, near_ped, d->actor->t.t.translate.t.v[0], d->actor->t.t.translate.t.v[1], d->actor->t.t.translate.t.v[2]);
+    }
+}
+
 void PhysTest_AfterPhysicsTick(tU32 pTick_time) {
     tCar_spec* car = &gProgram_state.current_car;
     tPhysics_object* o;
@@ -1285,6 +1336,7 @@ void PhysTest_AfterPhysicsTick(tU32 pTick_time) {
         return;
     }
     gPT_tick_count++;
+    PT_DroneRow();
     gPT_in_after_tick = 1;
     o = car->collision_info;
     m = &o->transform_matrix;
