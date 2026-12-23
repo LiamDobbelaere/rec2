@@ -162,6 +162,10 @@ static FILE* gPT_log;
 static FILE* gPT_probe;
 static FILE* gPT_pair;
 static FILE* gPT_peds;
+static FILE* gPT_state;
+static FILE* gPT_contacts;
+static FILE* gPT_knocks;
+static int gPT_contact_pass;
 static tPedestrian* gPT_ped;
 static int gPT_ped_ready;
 static int gPT_ped_dropped;
@@ -499,7 +503,19 @@ int PhysTest_StartGame(void) {
     }
     gPT_log = PT_Open("log.txt");
     gPT_probe = PT_Open("probe.csv");
+    gPT_state = PT_Open("state.csv");
+    if (gPT_state != NULL) {
+        fputs("scenario,t,after,px,py,pz,rx,ry,rz,ux,uy,uz,fx,fy,fz,vx,vy,vz,vcx,vcy,vcz,wx,wy,wz,keys,gear,revs,target_revs,torque,acc_force,brake_force,curvature,turn_speed,oldd0,oldd1,oldd2,oldd3,traction,changed_gear,wheel_slip,bent,damage\n", gPT_state);
+    }
+    gPT_contacts = PT_Open("contacts.csv");
+    if (gPT_contacts != NULL) {
+        fputs("scenario,t,pass,car,other,px,py,pz,nx,ny,nz,push\n", gPT_contacts);
+    }
     if (gPT_scenarios[0].ped[0] != '\0') {
+        gPT_knocks = PT_Open("knocks.csv");
+        if (gPT_knocks != NULL) {
+            fputs("scenario,t,after,world,force,ny,vx,vy,vz,hp,move,frame,action,flags,severed\n", gPT_knocks);
+        }
         gPT_peds = PT_Open("peds.csv");
         if (gPT_peds != NULL) {
             fputs("scenario,t,thrown,px,py,pz,vx,vy,vz,w,up,hp,move,frame,action,severed\n", gPT_peds);
@@ -1116,6 +1132,15 @@ static void PT_Finish(void) {
     if (gPT_parts_file != NULL) {
         fclose(gPT_parts_file);
     }
+    if (gPT_state != NULL) {
+        fclose(gPT_state);
+    }
+    if (gPT_contacts != NULL) {
+        fclose(gPT_contacts);
+    }
+    if (gPT_knocks != NULL) {
+        fclose(gPT_knocks);
+    }
     if (gPT_probe != NULL) {
         fclose(gPT_probe);
     }
@@ -1338,6 +1363,93 @@ void PhysTest_Crush(tCar_spec* pCar, br_vector3* pPosition, br_vector3* pForce_c
     fprintf(gPT_crush, ",%.6f,%.6f,%.6f,%.6f,%.6f,%.6f", pCar->collision_info->bb1.min.v[0], pCar->collision_info->bb1.min.v[1],
         pCar->collision_info->bb1.min.v[2], pCar->collision_info->bb1.max.v[0], pCar->collision_info->bb1.max.v[1], pCar->collision_info->bb1.max.v[2]);
     fprintf(gPT_crush, "\n");
+}
+
+static int PT_Severed(tPedestrian* pPed) {
+    int severed = 0;
+    int i;
+
+    for (i = 0; i < 32; i++) {
+        severed += (pPed->character->field_0xc >> i) & 1;
+    }
+    return severed;
+}
+
+static int PT_Logging(void) {
+    return gPT_active == 2 && !gPT_pending && PT_Current() != NULL;
+}
+
+void PhysTest_State(tCar_spec* pCar, int pAfter) {
+    tPhysics_object* o = pCar->collision_info;
+    br_matrix34* m = &o->transform_matrix;
+    int i;
+
+    if (!PT_Logging() || gPT_state == NULL || pCar != &gProgram_state.current_car) {
+        return;
+    }
+    gPT_contact_pass = 0;
+    fprintf(gPT_state, "%s,%.3f,%d", PT_Current()->name, PT_TickTime(), pAfter);
+    fprintf(gPT_state, ",%.6f,%.6f,%.6f", m->m[3][0], m->m[3][1], m->m[3][2]);
+    fprintf(gPT_state, ",%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f", m->m[0][0], m->m[0][1], m->m[0][2], m->m[1][0], m->m[1][1], m->m[1][2], -m->m[2][0], -m->m[2][1], -m->m[2][2]);
+    fprintf(gPT_state, ",%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f", o->v.v[0], o->v.v[1], o->v.v[2],
+        o->velocity_car_space.v[0], o->velocity_car_space.v[1], o->velocity_car_space.v[2], o->omega.v[0], o->omega.v[1], o->omega.v[2]);
+    fprintf(gPT_state, ",%d,%d,%.4f,%.4f,%.6f,%.5f,%.5f,%.7f,%.7f", pCar->keys.acc | (pCar->keys.dec << 1) | (pCar->keys.left << 2) | (pCar->keys.right << 3) | (pCar->keys.brake << 4),
+        pCar->gear, pCar->revs, pCar->target_revs, pCar->torque, pCar->acc_force, pCar->brake_force, pCar->curvature, pCar->turn_speed);
+    fprintf(gPT_state, ",%.6f,%.6f,%.6f,%.6f,%d,%d,%d,%d,", pCar->oldd[0], pCar->oldd[1], pCar->oldd[2], pCar->oldd[3], pCar->traction_control, pCar->just_changed_gear, pCar->wheel_slip,
+        pCar->collision_info->child != NULL);
+    for (i = 0; i < 12; i++) {
+        fprintf(gPT_state, "%s%d", i == 0 ? "" : " ", pCar->damage_units[i].damage_level);
+    }
+    fputc(10, gPT_state);
+}
+
+/* The car's space for a contact with the player's car (where the other car or a ped is only a), its own otherwise. The
+ * normal points into the object, and the push is the change of speed it gives it, in car units a second. */
+void PhysTest_Contacts(tPhysics_joint_force* pForces, br_scalar* pImpulses, int pCount) {
+    tPhysics_object* mine = gProgram_state.current_car.collision_info;
+    int i;
+
+    if (!PT_Logging() || gPT_contacts == NULL) {
+        return;
+    }
+    gPT_contact_pass++;
+    for (i = 0; i < pCount; i++) {
+        tPhysics_joint_force* f = &pForces[i];
+        tPhysics_object* o = f->object_a;
+        tPhysics_object* with = f->object_b;
+        br_vector3* point = &f->point_a;
+        br_vector3* normal = &f->direction_a;
+        float sign = 1.0f;
+        int who;
+
+        if (pImpulses[i] <= 0.0f || o == NULL) {
+            continue;
+        }
+        if (with == mine) {
+            with = o;
+            o = mine;
+            point = &f->point_b;
+            normal = &f->direction_b;
+            sign = -1.0f;
+        }
+        who = o == mine ? 0 : gPT_other != NULL && o == gPT_other->collision_info ? 1 : o->flags_0x238 >= 2 && o->flags_0x238 <= 4 ? 2 : 3;
+        if (who == 3) {
+            continue;
+        }
+        fprintf(gPT_contacts, "%s,%.3f,%d,%d,%d,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f\n", PT_Current()->name, PT_TickTime(), gPT_contact_pass, who,
+            with == NULL ? 0 : with->flags_0x238 == 1 ? 1 : with->flags_0x238 >= 2 && with->flags_0x238 <= 4 ? 2 : 3,
+            o->cmpos.v[0] + point->v[0], o->cmpos.v[1] + point->v[1], o->cmpos.v[2] + point->v[2],
+            sign * normal->v[0], sign * normal->v[1], sign * normal->v[2], pImpulses[i] / o->M);
+    }
+}
+
+void PhysTest_PedKnock(tPhysics_object* pObject, tPhysics_object* pOther, tFace_ref* pFace, float pForce, int pAfter) {
+    if (!PT_Logging() || gPT_knocks == NULL || gPT_ped == NULL || ((tPed_character_instance*)pObject->owner)->ped != gPT_ped) {
+        return;
+    }
+    fprintf(gPT_knocks, "%s,%.3f,%d,%d,%.6f,%.4f,%.5f,%.5f,%.5f,%d,%d,%d,%d,%d,%d\n", PT_Current()->name, PT_TickTime(), pAfter, pOther == NULL, pForce,
+        pOther == NULL && pFace != NULL ? pFace->normal.v[1] : 0.0f, pObject->v.v[0], pObject->v.v[1], pObject->v.v[2],
+        gPT_ped->hit_points, gPT_ped->character->personality->form->moves[gPT_ped->character->field_0x7].id, gPT_ped->character->field_0x1c, gPT_ped->action, (int)gPT_ped->flags, PT_Severed(gPT_ped));
 }
 
 void PhysTest_Probe(tCar_spec* pCar, const float* pValues, int pCount) {

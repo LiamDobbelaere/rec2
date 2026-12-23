@@ -38,6 +38,12 @@ void PhysTest_UpdateModels(void);
 void PhysTest_Frame(void);
 void PhysTest_OverrideKeys(tCar_spec* pCar);
 void PhysTest_AfterPhysicsTick(tU32 pTick_time);
+/* The player's car as its engine and tyres are about to work out its tick, and as they've left it (before any contact). */
+void PhysTest_State(tCar_spec* pCar, int pAfter);
+/* The contacts a pass of the solve answered, with their impulses. */
+void PhysTest_Contacts(tPhysics_joint_force* pForces, br_scalar* pImpulses, int pCount);
+/* A thrown ped knocked, before the game deals with it and after. */
+void PhysTest_PedKnock(tPhysics_object* pObject, tPhysics_object* pOther, tFace_ref* pFace, float pForce, int pAfter);
 void PhysTest_Probe(tCar_spec* pCar, const float* pValues, int pCount);
 void PhysTest_Crush(tCar_spec* pCar, br_vector3* pPosition, br_vector3* pForce_car_space, tCar_spec* pCar2, int pCount_points, br_vector3* pPoints);
 

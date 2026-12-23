@@ -1662,10 +1662,16 @@ void C2_HOOK_FASTCALL MoveAndCollideCar(tCar_spec* pCar, br_scalar pDt) {
             if (gCar_flying && pCar->driver == eDriver_local_human) {
                 pCar->acc_force = 0.0f;
             } else {
+#ifdef REC2_PHYSTEST
+                PhysTest_State(pCar, 0);
+#endif
                 CalcEngineForce(pCar, pDt);
             }
             CalcForce(pCar, pDt);
             DoRevs(pCar, pDt);
+#ifdef REC2_PHYSTEST
+            PhysTest_State(pCar, 1);
+#endif
         }
     }
     BrVector3InvScale((br_vector3*)pCar->car_master_actor->t.t.mat.m[3], (br_vector3*)pCar->car_master_actor->t.t.mat.m[3], WORLD_SCALE);
@@ -3502,6 +3508,9 @@ int C2_HOOK_FASTCALL ProcessForcesCallback(tPhysics_joint_force* pForces, br_sca
     if (DoJointSnapping(pForces, pImpulses, pCount)) {
         return 0;
     }
+#ifdef REC2_PHYSTEST
+    PhysTest_Contacts(pForces, pImpulses, pCount);
+#endif
     for (i = 0; i < pCount; i++) {
         done[i] = 0;
     }
@@ -3648,11 +3657,23 @@ int C2_HOOK_FASTCALL ProcessForcesCallback(tPhysics_joint_force* pForces, br_sca
             if (object_a != NULL && object_a->owner != NULL && object_a->flags_0x238 >= 2 && object_a->flags_0x238 <= 4
                     && !(object_b != NULL && object_b->owner != NULL && object_b->flags_0x238 >= 2 && object_b->flags_0x238 <= 4)) {
                 BrMatrix34ApplyP(&world_pos, &pos_a, &object_a->transform_matrix);
+#ifdef REC2_PHYSTEST
+                PhysTest_PedKnock(object_a, object_b, force->field_0xc, pImpulses[i], 0);
+#endif
                 PedProcessForces(object_a, object_b, force->field_0xc, pImpulses[i], &world_pos);
+#ifdef REC2_PHYSTEST
+                PhysTest_PedKnock(object_a, object_b, force->field_0xc, pImpulses[i], 1);
+#endif
             } else if (object_b != NULL && object_b->owner != NULL && object_b->flags_0x238 >= 2 && object_b->flags_0x238 <= 4
                     && !(object_a != NULL && object_a->owner != NULL && object_a->flags_0x238 >= 2 && object_a->flags_0x238 <= 4)) {
                 BrMatrix34ApplyP(&world_pos, &pos_b, &object_b->transform_matrix);
+#ifdef REC2_PHYSTEST
+                PhysTest_PedKnock(object_b, object_a, force->field_0xc, pImpulses[i], 0);
+#endif
                 PedProcessForces(object_b, object_a, force->field_0xc, pImpulses[i], &world_pos);
+#ifdef REC2_PHYSTEST
+                PhysTest_PedKnock(object_b, object_a, force->field_0xc, pImpulses[i], 1);
+#endif
             }
         }
         if (total > 0.06f) {
