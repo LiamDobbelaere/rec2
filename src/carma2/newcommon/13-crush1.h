@@ -565,12 +565,10 @@ extern void C2_HOOK_FASTCALL CopySplitInMessage(tCar_spec* pCar);
 
 extern void C2_HOOK_FASTCALL SetAllShapeStatusFlags(tCar_crush_network_shapes* pShapes);
 
-#ifdef REC2_CHEAT
 extern void C2_HOOK_FASTCALL TestBendCar(void);
 
 extern void C2_HOOK_FASTCALL FireSomeBitsOffViewedCar(void);
 
 extern void C2_HOOK_FASTCALL RandomlyXZSplitViewedCar(void);
-#endif
 
 #endif // GUARD_13_CRUSH1_H
