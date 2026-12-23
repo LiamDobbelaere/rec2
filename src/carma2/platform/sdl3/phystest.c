@@ -32,6 +32,16 @@
  *     opos, oyaw, ospeed         where, which way and how fast, as pos, yaw and speed
  *     orepair <0|1>              0: the other car as the last scenario left it, but placed again
  *     oplayer <0|1>              1: hurt and crushed as a player's car (eDriver_net_human), not an opponent's
+ *     ped <name>                 a pedestrian: the race's first whose personality starts with this. The others are taken
+ *                                out. It heeds nothing coming (gBlind_pedestrians), and never turns by itself
+ *     ppos <x> <y> <z>           where its feet are; y is where to look for the ground from
+ *     pyaw <degrees>             which way it faces, as yaw
+ *     pmove <id>                 the move it plays (default 0, standing; 30 walks, 40 runs)
+ *     pvel <x> <y> <z>           thrown at this speed (world) as the scenario starts, instead of standing there
+ *     pspin <x> <y> <z>          and spinning like this (world, radians a second)
+ *     plift <h>                  from this much higher
+ *     pdead <0|1>                1: dead before it's thrown
+ *     plie <0|1>                 1: killed and dropped while the race settles (give it 6 s), so a corpse lies there
  *   end
  *
  * Output: <prefix>.ticks.csv (state after each physics tick), <prefix>.crush.csv (each CrushAndDamageCar on
@@ -63,6 +73,9 @@
 #include "72-interface.h"
 #include "21-mainloop.h"
 #include "30-opponent.h"
+#include "61-pedestrn.h"
+#include "61-pedestrn-phys.h"
+#include "27-powerup.h"
 
 #define PT_MAX_SCENARIOS 256
 #define PT_MAX_KEYS 32
@@ -96,6 +109,16 @@ typedef struct {
     float time;
     int repair;
     int seed;
+    char ped[32];
+    br_vector3 ped_pos;
+    float ped_yaw;
+    int ped_move;
+    int ped_thrown;
+    br_vector3 ped_vel;
+    br_vector3 ped_spin;
+    float ped_lift;
+    int ped_dead;
+    int ped_lie;
     int count_keys;
     tPT_key keys[PT_MAX_KEYS];
 } tPT_scenario;
@@ -138,6 +161,10 @@ static FILE* gPT_parts_file;
 static FILE* gPT_log;
 static FILE* gPT_probe;
 static FILE* gPT_pair;
+static FILE* gPT_peds;
+static tPedestrian* gPT_ped;
+static int gPT_ped_ready;
+static int gPT_ped_dropped;
 static tCar_spec* gPT_other;
 static br_vector3 gPT_original[PT_MAX_VERTS];
 static int gPT_count_original;
@@ -299,6 +326,25 @@ static int PT_LoadScript(const char* pPath) {
             s->time = (float)atof(arg);
         } else if (strcmp(word, "apo") == 0) {
             s->has_apo = sscanf(arg, "%d %d %d", &s->apo[0], &s->apo[1], &s->apo[2]) == 3;
+        } else if (strcmp(word, "ped") == 0) {
+            SDL_strlcpy(s->ped, arg, sizeof(s->ped));
+        } else if (strcmp(word, "ppos") == 0) {
+            sscanf(arg, "%f %f %f", &s->ped_pos.v[0], &s->ped_pos.v[1], &s->ped_pos.v[2]);
+        } else if (strcmp(word, "pyaw") == 0) {
+            s->ped_yaw = (float)atof(arg);
+        } else if (strcmp(word, "pmove") == 0) {
+            s->ped_move = atoi(arg);
+        } else if (strcmp(word, "pvel") == 0) {
+            s->ped_thrown = 1;
+            sscanf(arg, "%f %f %f", &s->ped_vel.v[0], &s->ped_vel.v[1], &s->ped_vel.v[2]);
+        } else if (strcmp(word, "pspin") == 0) {
+            sscanf(arg, "%f %f %f", &s->ped_spin.v[0], &s->ped_spin.v[1], &s->ped_spin.v[2]);
+        } else if (strcmp(word, "plift") == 0) {
+            s->ped_lift = (float)atof(arg);
+        } else if (strcmp(word, "pdead") == 0) {
+            s->ped_dead = atoi(arg);
+        } else if (strcmp(word, "plie") == 0) {
+            s->ped_lie = atoi(arg);
         } else if (strcmp(word, "seed") == 0) {
             s->seed = atoi(arg);
         } else if (strcmp(word, "repair") == 0) {
@@ -425,6 +471,12 @@ int PhysTest_StartGame(void) {
     }
     gPT_log = PT_Open("log.txt");
     gPT_probe = PT_Open("probe.csv");
+    if (gPT_scenarios[0].ped[0] != '\0') {
+        gPT_peds = PT_Open("peds.csv");
+        if (gPT_peds != NULL) {
+            fputs("scenario,t,thrown,px,py,pz,vx,vy,vz,w,up,hp,move,frame,action,severed\n", gPT_peds);
+        }
+    }
     gPT_pair = PT_Open("pair.csv");
     if (gPT_pair != NULL) {
         /* hit: 0 the state of both after a tick, 1 a CrushAndDamageCar of either from the other (f: PHIL's force, not yet scaled) */
@@ -779,6 +831,19 @@ static void PT_PairRow(int pHit, tCar_spec* pCar, const br_vector3* pV, const br
     fprintf(gPT_pair, ",%.4f %.4f %.4f %.4f %.4f %.4f\n", bb->min.v[0], bb->min.v[1], bb->min.v[2], bb->max.v[0], bb->max.v[1], bb->max.v[2]);
 }
 
+/* The AI turns a car's physics off when it's out of the way (TurnOpponentPhysicsOff), which it may have done while the
+ * race settled: the car would stand there with a speed and be driven through. Kept on while a scenario uses it. */
+static void PT_KeepOtherOn(int pIndex) {
+    tOpponent_spec* spec = &gProgram_state.AI_vehicles.opponents[pIndex];
+
+    spec->cheating = 0;
+    if (!spec->physics_me) {
+        spec->physics_me = 1;
+        SetHierarchyDoingNothingFlag(spec->car_spec->collision_info, 0);
+        ForceRebuildActiveCarList();
+    }
+}
+
 /* The other car: back on the track as EnableCar has it (it was taken off it as the race began), repaired and placed. */
 static void PT_PlaceOther(tPT_scenario* pS) {
     tCar_spec* car;
@@ -804,6 +869,7 @@ static void PT_PlaceOther(tPT_scenario* pS) {
     o = car->collision_info;
     actor = car->car_master_actor;
     EnableCar(car);
+    PT_KeepOtherOn(pS->other);
     if (!pS->other_keep) {
         TotallyRepairACar(car);
         car->knackered = 0;
@@ -850,7 +916,155 @@ static void PT_PlaceOther(tPT_scenario* pS) {
     }
 }
 
+static tPhysics_object* PT_PedObject(void) {
+    return gPT_ped->character->personality->form->simple_physicing[(tS8)gPT_ped->character->field_0x5].collision_info;
+}
+
+/* Finds the scenario's ped, and takes every other out of the race for good. */
+static void PT_FindPed(tPT_scenario* pS) {
+    size_t len = strlen(pS->ped);
+    int i;
+
+    for (i = 0; i < gPed_count; i++) {
+        tPedestrian* ped = &gPedestrian_array[i];
+        if (gPT_log != NULL && SDL_getenv("PHYSTEST_PEDS") != NULL) {
+            fprintf(gPT_log, "ped %d: %s\n", i, ped->character->personality->name);
+        }
+        if (gPT_ped == NULL && SDL_strncasecmp(ped->character->personality->name, pS->ped, len) == 0) {
+            gPT_ped = ped;
+        } else {
+            ped->flags |= 0x80;
+        }
+    }
+    if (gPT_ped == NULL && gPT_log != NULL) {
+        fprintf(gPT_log, "no ped called %s in this race\n", pS->ped);
+    }
+}
+
+static void PT_PedStand(tPT_scenario* pS) {
+    tU32 now = GetTotalTime();
+    br_vector3 pos = pS->ped_pos;
+    br_vector3 face_pos;
+    br_vector3 dir;
+    br_scalar above, below;
+    br_model* above_model;
+    br_model* below_model;
+    int above_face, below_face;
+    int on_face, face_changed;
+
+    FindBestY(&pos, gTrack_actor, 10.0f, &above, &below, &above_model, &below_model, &above_face, &below_face);
+    if (above != 30000.0f) {
+        pos.v[1] = above;
+    } else if (below != -30000.0f) {
+        pos.v[1] = below;
+    }
+    BrVector3Copy(&gPT_ped->pos, &pos);
+    SetCharacterPosition(gPT_ped->character, &pos, 1);
+    if (gPT_ped->field_0x0c == NULL) {
+        return;
+    }
+    BrVector3Copy(&gPT_ped->pos, (br_vector3*)GetCharacterMatrixPtr(gPT_ped->character)->m[3]);
+    RecacheAndSetFace(gPT_ped, &on_face, &face_changed, &face_pos, 1, now);
+    SetPedMove(gPT_ped, pS->ped_move, -1, 0, 0, now, pS->ped_move == 30 ? ePed_action_walking : pS->ped_move == 0 ? ePed_action_walking : ePed_action_running);
+    SetCharacterPosition(gPT_ped->character, &pos, 1);
+    BrVector3Set(&dir, -SDL_sinf(pS->ped_yaw * 0.017453293f), 0.0f, -SDL_cosf(pS->ped_yaw * 0.017453293f));
+    SetPedXZDirection(gPT_ped, &dir, 0.0f, now);
+    gPT_ped->field_0x0c->next_turn_time = 0;
+}
+
+static void PT_PedThrow(tPT_scenario* pS, const br_vector3* pV, const br_vector3* pSpin, float pLift) {
+    tPhysics_object* o;
+    br_matrix34* mat = GetCharacterMatrixPtr(gPT_ped->character);
+
+    if (pS->ped_dead || pS->ped_lie) {
+        gPT_ped->hit_points = 0;
+        SetPedMove(gPT_ped, 94, -1, 0, 0, GetTotalTime(), ePed_action_dead);
+    } else {
+        SetPedMove(gPT_ped, 91, -1, 0, 1, GetTotalTime(), ePed_action_impacting);
+    }
+    mat->m[3][1] += pLift;
+    o = PT_PedObject();
+    BrMatrix34Copy(&o->transform_matrix, mat);
+    SetThisPedPhysicing(gPT_ped);
+    BrVector3Copy(&o->v, pV);
+    BrMatrix34TApplyV(&o->omega, pSpin, mat);
+    o->disable_move_rotate = 0;
+}
+
+/* Every frame of a run with a ped in it. */
+static void PT_PedFrame(tPT_scenario* pS) {
+    gPed_overall_movement_disabled = 0;
+    gBlind_pedestrians = 1;
+    gPed_nearness = 1;
+    if (gPT_ped == NULL) {
+        return;
+    }
+    if (gPT_ped->field_0x0c != NULL) {
+        gPT_ped->field_0x0c->next_turn_time = 0;
+    }
+    if (gPT_current >= 0) {
+        return;
+    }
+    /* While the race settles it's kept where it'll be; or it's killed and left to come to rest. */
+    if (!pS->ped_lie) {
+        PT_PedStand(pS);
+    } else if (!(gPT_ped->flags & 0x40)) {
+        PT_PedStand(pS);
+    } else if (!gPT_ped_dropped && gPT_frame > 25) {
+        br_vector3 v;
+        br_vector3 spin;
+        BrVector3Set(&v, 0.0f, 0.0f, 0.0f);
+        BrVector3Set(&spin, 3.0f, 0.0f, 0.0f);
+        gPT_ped_dropped = 1;
+        PT_PedThrow(pS, &v, &spin, 0.05f);
+    }
+}
+
+static void PT_PlacePed(tPT_scenario* pS) {
+    br_matrix34* m;
+
+    if (gPT_ped == NULL) {
+        return;
+    }
+    if (!pS->ped_lie) {
+        PT_PedStand(pS);
+        if (pS->ped_thrown) {
+            PT_PedThrow(pS, &pS->ped_vel, &pS->ped_spin, pS->ped_lift);
+        }
+    }
+    if (gPT_log != NULL) {
+        m = GetCharacterMatrixPtr(gPT_ped->character);
+        fprintf(gPT_log, "  ped: %s feet %.5f %.5f %.5f yaw %.2f, move %d frame %d, hp %d, M %.5f, thrown %d, root %.5f %.5f %.5f axes %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f, severed %d\n",
+            gPT_ped->character->personality->name, pS->ped_pos.v[0], pS->ped_pos.v[1], pS->ped_pos.v[2], pS->ped_yaw,
+            gPT_ped->character->personality->form->moves[gPT_ped->character->field_0x7].id, gPT_ped->character->field_0x1c, gPT_ped->hit_points,
+            PT_PedObject()->M, !!(gPT_ped->character->field_0x14 & 0x4),
+            m->m[3][0], m->m[3][1], m->m[3][2], m->m[0][0], m->m[0][1], m->m[0][2], m->m[1][0], m->m[1][1], m->m[1][2], m->m[2][0], m->m[2][1], m->m[2][2],
+            gPT_ped->character->field_0xc);
+        fflush(gPT_log);
+    }
+}
+
+static void PT_PedRow(void) {
+    br_matrix34* m = GetCharacterMatrixPtr(gPT_ped->character);
+    tPhysics_object* o = PT_PedObject();
+    int thrown = !!(gPT_ped->character->field_0x14 & 0x4);
+    br_vector3* v = thrown ? &o->v : &gPT_ped->character->field_0xd8;
+    int severed = 0;
+    int i;
+
+    for (i = 0; i < 32; i++) {
+        severed += (gPT_ped->character->field_0xc >> i) & 1;
+    }
+    fprintf(gPT_peds, "%s,%.3f,%d,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%d,%d,%d,%d,%d\n", PT_Current()->name, PT_TickTime(), thrown,
+        m->m[3][0], m->m[3][1], m->m[3][2], v->v[0], v->v[1], v->v[2], thrown ? BrVector3Length(&o->omega) : 0.0f,
+        gPT_ped->character->field_0x8c.m[1][1], gPT_ped->hit_points,
+        gPT_ped->character->personality->form->moves[gPT_ped->character->field_0x7].id, gPT_ped->character->field_0x1c, gPT_ped->action, severed);
+}
+
 static void PT_Finish(void) {
+    if (gPT_peds != NULL) {
+        fclose(gPT_peds);
+    }
     if (gPT_pair != NULL) {
         fclose(gPT_pair);
     }
@@ -909,6 +1123,19 @@ void PhysTest_Frame(void) {
     gCountdown = 0;
     gStop_opponents_moving = 1;
     gPed_overall_movement_disabled = 1;
+    if (gPT_scenarios[0].ped[0] != '\0') {
+        tPT_scenario* first = &gPT_scenarios[gPT_current < 0 ? 0 : gPT_current];
+        if (gPT_frame == 1) {
+            /* The car goes where it'll start from, since the camera follows it and peds far from the camera don't run. */
+            tPT_scenario still = *first;
+            still.has_vel = 0;
+            still.speed = 0.0f;
+            BrVector3Set(&still.spin, 0.0f, 0.0f, 0.0f);
+            PT_FindPed(first);
+            PT_Place(car, &still);
+        }
+        PT_PedFrame(first);
+    }
 
     if (gPT_current < 0) {
         /* The opponents and cops go off the track, as a network game takes out a car (DisableCar). */
@@ -931,6 +1158,9 @@ void PhysTest_Frame(void) {
         gPT_pending = 1;
     }
     s = PT_Current();
+    if (!gPT_pending && gPT_other != NULL) {
+        PT_KeepOtherOn(s->other);
+    }
     if (!gPT_pending && PT_Time() >= s->time) {
         PT_DumpVerts();
         PT_DumpParts(car);
@@ -950,6 +1180,7 @@ void PhysTest_Frame(void) {
         srand(PT_Current()->seed * 7919);
         PT_Place(car, PT_Current());
         PT_PlaceOther(PT_Current());
+        PT_PlacePed(PT_Current());
     }
 }
 
@@ -1032,6 +1263,9 @@ void PhysTest_AfterPhysicsTick(tU32 pTick_time) {
     }
     fprintf(gPT_ticks, ",%.5f,%.5f,%.5f,%.5f,%.5f,%d\n", car->mu.v[0], car->mu.v[1], car->mu.v[2],
         car->max_force_front, car->max_force_rear, car->wheel_slip);
+    if (gPT_ped != NULL && gPT_peds != NULL) {
+        PT_PedRow();
+    }
     gPT_in_after_tick = 0;
 }
 
