@@ -726,6 +726,9 @@ static void PT_Place(tCar_spec* pCar, tPT_scenario* pS) {
     pCar->revs = 0.0f;
     pCar->gear = 0;
     pCar->collision_info->auto_special_volume = NULL;
+    /* As SetInitialPosition: look the ground up where the car is now. Without it the first tick went by the faces round
+     * where it was, and the car fell for that tick. */
+    pCar->collision_info->box_face_ref = gFace_num__car - 2;
     InitialiseExternalCamera();
     PositionExternalCamera(pCar, 100);
     /* The car as it was before any crash, once: TotallyRepairACar puts the vertices back a frame or two later, so a
@@ -838,6 +841,7 @@ static void PT_PlaceOther(tPT_scenario* pS) {
     for (i = 0; i < 4; i++) {
         car->oldd[i] = car->ride_height;
     }
+    o->box_face_ref = gFace_num__car - 2;
     gPT_other = car;
     if (gPT_log != NULL) {
         fprintf(gPT_log, "  other: car %s at %.4f %.4f %.4f yaw %.2f, speed %.4f, M %.4f, softness %.4f, driver %d\n", car->name,
