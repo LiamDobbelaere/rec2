@@ -229,6 +229,34 @@ int PhysTest_CrushSeed(void) {
     return (s != NULL ? s->seed : 0) * 7919 + (gPT_tick_count + 1) * 40;
 }
 
+/* Which of two touching objects goes first. The game compares their addresses, and those change with every launch
+ * (ASLR), so runs of two cars came out one of two ways. In the order the game loads them: the player's car, the other
+ * car, everything else. */
+static int PT_ObjectRank(tPhysics_object* pObject) {
+    while (pObject->parent != NULL) {
+        pObject = pObject->parent;
+    }
+    if (pObject == gProgram_state.current_car.collision_info) {
+        return 0;
+    }
+    if (gPT_other != NULL && pObject == gPT_other->collision_info) {
+        return 1;
+    }
+    return 2;
+}
+
+int PhysTest_ObjectBefore(tPhysics_object* pA, tPhysics_object* pB) {
+    int a;
+    int b;
+
+    if (!PhysTest_Active()) {
+        return pA < pB;
+    }
+    a = PT_ObjectRank(pA);
+    b = PT_ObjectRank(pB);
+    return a != b ? a < b : pA < pB;
+}
+
 static unsigned PT_ParseFlags(const char* s) {
     unsigned flags = 0;
     for (; *s; s++) {
@@ -928,7 +956,9 @@ static void PT_FindPed(tPT_scenario* pS) {
     for (i = 0; i < gPed_count; i++) {
         tPedestrian* ped = &gPedestrian_array[i];
         if (gPT_log != NULL && SDL_getenv("PHYSTEST_PEDS") != NULL) {
-            fprintf(gPT_log, "ped %d: %s\n", i, ped->character->personality->name);
+            tPhysics_object* o = ped->character->personality->form->simple_physicing[0].collision_info;
+            fprintf(gPT_log, "ped %d: %s form %s M %.4f box %.3f %.3f %.3f\n", i, ped->character->personality->name, ped->character->personality->form->name, ped->character->personality->M,
+                o->bb1.max.v[0] - o->bb1.min.v[0], o->bb1.max.v[1] - o->bb1.min.v[1], o->bb1.max.v[2] - o->bb1.min.v[2]);
         }
         if (gPT_ped == NULL && SDL_strncasecmp(ped->character->personality->name, pS->ped, len) == 0) {
             gPT_ped = ped;
@@ -996,6 +1026,9 @@ static void PT_PedFrame(tPT_scenario* pS) {
     gPed_overall_movement_disabled = 0;
     gBlind_pedestrians = 1;
     gPed_nearness = 1;
+    /* The camera follows the car: a ped thrown far from it would vanish in the air (PedFallingForever). */
+    gPed_process_distance = 1000.0f;
+    gPed_process_distance_inner = 1000.0f;
     if (gPT_ped == NULL) {
         return;
     }

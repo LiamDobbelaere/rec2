@@ -32,6 +32,13 @@
 #include "72-interface-startgame.h"
 #include "73-istring.h"
 
+#ifdef REC2_PHYSTEST
+#include "../platform/sdl3/phystest.h"
+#define REC2_OBJECT_BEFORE(A, B) PhysTest_ObjectBefore((A), (B))
+#else
+#define REC2_OBJECT_BEFORE(A, B) ((A) < (B))
+#endif
+
 /* FIXME: name is a guess; nothing in the exe writes it. */
 // GLOBAL: CARMA2_HW 0x006923d8
 // GLOBAL: CARMA2_SW 0x0068c430
@@ -4045,7 +4052,7 @@ inline int C2_HOOK_FASTCALL CollideObjectWithReducedObjectList(tPhysics_object* 
 
     for (; pList != NULL; pList = pList->field_0x234) {
         if (pList != pObject
-            && (pObject->field_0x1dc == 0 || pList->field_0x1dc != pObject->field_0x1dc || pObject < pList)
+            && (pObject->field_0x1dc == 0 || pList->field_0x1dc != pObject->field_0x1dc || REC2_OBJECT_BEFORE(pObject, pList))
             && pObject->parent != pList && pList->parent != pObject
             && FlagsAreGo(pObject, pList)) {
             count = GetObjectObjectForceInfo(pObject, pList, pForces, pCount);

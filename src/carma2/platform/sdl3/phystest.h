@@ -27,6 +27,7 @@ int PhysTest_Clock(tU32* pNow);
 /* The seed of the crush being queued: the game takes the race's time, so the same hit later in a script buckled and
  * bent another way. Here it's the scenario's own time and seed. */
 int PhysTest_CrushSeed(void);
+int PhysTest_ObjectBefore(tPhysics_object* pA, tPhysics_object* pB);
 
 /* Hooks the game calls (guarded by REC2_PHYSTEST). */
 int PhysTest_StartGame(void);
