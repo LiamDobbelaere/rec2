@@ -89,7 +89,9 @@ int main(int argc, char *argv[]) {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 
-    g_SDL_Window = SDL_CreateWindow("Carmageddon II", 640, 480, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
+    g_SDL_Window = SDL_CreateWindow("Carmageddon II", 640, 480, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE
+        /* The physics tests run out of sight. */
+        | (PhysTest_Active() ? SDL_WINDOW_HIDDEN : 0));
     if (g_SDL_Window == NULL) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_CreateWindow failed (%s)", SDL_GetError());
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "SDL_CreateWindow failed", SDL_GetError(), NULL);

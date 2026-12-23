@@ -24,8 +24,16 @@ int PhysTest_Active(void);
 /* Clock: non-zero while the test steps time itself; then *pNow is the time in ms. */
 int PhysTest_Clock(tU32* pNow);
 
+/* The seed of the crush being queued: the game takes the race's time, so the same hit later in a script buckled and
+ * bent another way. Here it's the scenario's own time and seed. */
+int PhysTest_CrushSeed(void);
+
 /* Hooks the game calls (guarded by REC2_PHYSTEST). */
 int PhysTest_StartGame(void);
+/* Whether this frame is drawn: not with -PHYSBLIND, which is faster. */
+int PhysTest_Renders(void);
+/* What drawing would change that the physics goes by: the bounds of the crushed models. */
+void PhysTest_UpdateModels(void);
 void PhysTest_Frame(void);
 void PhysTest_OverrideKeys(tCar_spec* pCar);
 void PhysTest_AfterPhysicsTick(tU32 pTick_time);

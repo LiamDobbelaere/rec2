@@ -3248,7 +3248,11 @@ void C2_HOOK_FASTCALL CrushAndDamageCar(tCar_spec* pCar, br_vector3* pPosition, 
     if (gNet_mode != eNet_mode_client || pCar2 == NULL) {
         DamageSystems(pCar, pPosition, &force, pCar2 != NULL);
     }
+#ifdef REC2_PHYSTEST
+    QueueCarCrush(pCar, pCount_points, pPoints, &force_for_bodywork, PhysTest_Active() ? PhysTest_CrushSeed() : (int)gPHIL_last_physics_tick);
+#else
     QueueCarCrush(pCar, pCount_points, pPoints, &force_for_bodywork, gPHIL_last_physics_tick);
+#endif
     if (pCar2 != NULL && pCar2->driver == eDriver_local_human && ts > 0.003) {
         PipeSingleCarIncident(pCar, pPosition, ts);
     }

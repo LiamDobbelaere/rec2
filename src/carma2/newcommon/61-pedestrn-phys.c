@@ -51,6 +51,13 @@
 #include <string.h>
 #include "37-brucetrk.h"
 
+#ifdef REC2_PHYSTEST
+/* The game seeds by the ped's address, which changes from run to run. */
+#define PED_SEED(P) ((unsigned int)((P) - gPedestrian_array) * 84u)
+#else
+#define PED_SEED(P) ((unsigned int)(P))
+#endif
+
 /* FIXME: name is a guess: MakePedNoise only interrupts a playing noise whose entry is set with one whose entry is not */
 // GLOBAL: CARMA2_HW 0x0065d758
 // GLOBAL: CARMA2_SW 0x00658090
@@ -2780,7 +2787,7 @@ inline int C2_HOOK_FASTCALL PedHeadingTowardsCollisionObject(tPedestrian* pPed, 
     br_vector3 relative_velocity;
 
     ped_velocity = &pPed->character->field_0xd8;
-    srand((unsigned int)pPed);
+    srand(PED_SEED(pPed));
     max_t = (float)(SRandomBetween(0.8f, 1.2f) * 7.0);
     object = PHILGetFirstObject();
     *pDistance_squared = BR_SCALAR_MAX;
@@ -2837,7 +2844,7 @@ inline int C2_HOOK_FASTCALL PedHeadingTowardsCollisionObject(tPedestrian* pPed, 
                                 if (object != NULL && object->flags_0x238 == 0x10) {
                                     DroneLookWhereYoureGoingYouBlindCunt();
                                 }
-                                srand((unsigned int)pPed ^ pTime);
+                                srand(PED_SEED(pPed) ^ pTime);
                                 return 1;
                             }
                         }
@@ -2846,7 +2853,7 @@ inline int C2_HOOK_FASTCALL PedHeadingTowardsCollisionObject(tPedestrian* pPed, 
             }
         }
     }
-    srand((unsigned int)pPed ^ pTime);
+    srand(PED_SEED(pPed) ^ pTime);
     if (!gPeds_suicidal || *pDistance_squared == BR_SCALAR_MAX) {
         return 0;
     } else {

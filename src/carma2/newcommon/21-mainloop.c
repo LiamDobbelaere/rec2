@@ -869,6 +869,11 @@ tRace_result C2_HOOK_FASTCALL MainGameLoop(void) {
         }
         if (gWait_for_it == 0) {
             Timers_Force(TIMER_RQQ);
+#ifdef REC2_PHYSTEST
+            if (!PhysTest_Renders()) {
+                PhysTest_UpdateModels();
+            } else
+#endif
             RenderAFrame(1);
             Timers_Force(TIMER_OQQ);
         }

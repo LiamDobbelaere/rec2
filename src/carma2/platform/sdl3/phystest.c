@@ -26,6 +26,7 @@
  *     vel <x> <y> <z>            or a world velocity, car units a second
  *     time <s>                   how long it runs
  *     keys <t> <flags>           from t seconds: a accelerate, d decelerate, l left, r right, b handbrake, - nothing
+ *     seed <n>                   the scenario's random numbers (default 1)
  *     repair <0|1>               1 (default): TotallyRepairACar before placing it
  *     other <index>              an opponent's car (by its place in the race) put on the track too, nobody driving it
  *     opos, oyaw, ospeed         where, which way and how fast, as pos, yaw and speed
@@ -51,11 +52,13 @@
 #include "04-netgame.h"
 #include "13-crush1.h"
 #include "29-raycast.h"
+#include "41-utility.h"
 #include "49-physics.h"
 #include "53-controls.h"
 #include "59-camera.h"
 #include "60-phil.h"
 #include "10-loading2.h"
+#include "18-graphics2.h"
 #include "19-font.h"
 #include "72-interface.h"
 #include "21-mainloop.h"
@@ -92,6 +95,7 @@ typedef struct {
     br_vector3 vel;
     float time;
     int repair;
+    int seed;
     int count_keys;
     tPT_key keys[PT_MAX_KEYS];
 } tPT_scenario;
@@ -115,6 +119,11 @@ static tPT_scenario gPT_scenarios[PT_MAX_SCENARIOS];
 static int gPT_count;
 
 static int gPT_stepping;
+static int gPT_blind;
+static int gPT_clock_calls;
+static int gPT_tick_count;
+static int gPT_in_after_tick;
+static int gPT_build_seed = 1;
 static tU32 gPT_now;
 static tU32 gPT_race_start;
 static int gPT_current = -1;
@@ -138,12 +147,59 @@ int PhysTest_Active(void) {
     return gPT_active;
 }
 
+static tPT_scenario* PT_Current(void) {
+    return gPT_current >= 0 && gPT_current < gPT_count ? &gPT_scenarios[gPT_current] : NULL;
+}
+
+/* From the moment the test starts the game's clock is its own: while the race loads it goes up a millisecond every 20
+ * times it's asked (some of the loading waits on it), and once the race runs a frame at a time (PhysTest_Frame). So
+ * two runs of a script see the same times throughout. */
 int PhysTest_Clock(tU32* pNow) {
-    if (!gPT_stepping) {
+    if (gPT_active != 2) {
         return 0;
+    }
+    if (!gPT_stepping && ++gPT_clock_calls % 20 == 0) {
+        gPT_now++;
     }
     *pNow = gPT_now;
     return 1;
+}
+
+/* Seconds of physics since the scenario's car was placed, as of the end of the tick being run or, between ticks, of
+ * the last one: 0.04 after the first. */
+static float PT_TickTime(void) {
+    return (float)(gPT_tick_count + (gPT_in_after_tick ? 0 : gPHIL_doing_physics ? 1 : 0)) * 0.04f;
+}
+
+int PhysTest_Renders(void) {
+    return gPT_active != 2 || !gPT_blind || gPT_frame < 5;
+}
+
+/* A crushed model's bounds are remade as it's drawn (JitModelUpdate), and TooFarToCrush goes by them. */
+static intptr_t C2_HOOK_CDECL PT_UpdateModel(br_actor* pActor, void* pData) {
+    br_model* model = pActor->model;
+
+    (void)pData;
+    if (pActor->type == BR_ACTOR_MODEL && model != NULL && (model->flags & BR_MODF_CUSTOM) && (void*)model->custom == (void*)JitModelUpdate) {
+        BrModelUpdate(model, BR_MODU_VERTEX_POSITIONS);
+        model->flags &= ~BR_MODF_CUSTOM;
+    }
+    return 0;
+}
+
+void PhysTest_UpdateModels(void) {
+    if (gProgram_state.current_car.car_master_actor != NULL) {
+        DRActorEnumRecurse(gProgram_state.current_car.car_master_actor, PT_UpdateModel, NULL);
+    }
+    if (gPT_other != NULL && gPT_other->car_master_actor != NULL) {
+        DRActorEnumRecurse(gPT_other->car_master_actor, PT_UpdateModel, NULL);
+    }
+}
+
+int PhysTest_CrushSeed(void) {
+    tPT_scenario* s = PT_Current();
+
+    return (s != NULL ? s->seed : 0) * 7919 + (gPT_tick_count + 1) * 40;
 }
 
 static unsigned PT_ParseFlags(const char* s) {
@@ -202,6 +258,7 @@ static int PT_LoadScript(const char* pPath) {
             s->ground = 1;
             s->repair = 1;
             s->time = 5.0f;
+            s->seed = 1;
             s->other = -1;
         } else if (s == NULL) {
             SDL_Log("PHYSTEST: '%s' outside a scenario", word);
@@ -242,6 +299,8 @@ static int PT_LoadScript(const char* pPath) {
             s->time = (float)atof(arg);
         } else if (strcmp(word, "apo") == 0) {
             s->has_apo = sscanf(arg, "%d %d %d", &s->apo[0], &s->apo[1], &s->apo[2]) == 3;
+        } else if (strcmp(word, "seed") == 0) {
+            s->seed = atoi(arg);
         } else if (strcmp(word, "repair") == 0) {
             s->repair = atoi(arg);
         } else if (strcmp(word, "keys") == 0) {
@@ -304,10 +363,16 @@ int PhysTest_ParseArgs(int* pIndex, int argc, char* argv[]) {
     if (SDL_strcasecmp(argv[i], "-PHYSTEST") == 0 && i + 1 < argc) {
         SDL_strlcpy(gPT_script, argv[i + 1], sizeof(gPT_script));
         gPT_active = PT_LoadScript(gPT_script);
+        /* No sound (InitSound). */
+        gSound_override = 1;
 #ifdef _WIN32
         SetUnhandledExceptionFilter(PT_CrashFilter);
 #endif
         *pIndex = i + 1;
+        return 1;
+    }
+    if (SDL_strcasecmp(argv[i], "-PHYSBLIND") == 0) {
+        gPT_blind = 1;
         return 1;
     }
     if (SDL_strcasecmp(argv[i], "-PHYSOUT") == 0 && i + 1 < argc) {
@@ -335,6 +400,8 @@ int PhysTest_StartGame(void) {
         return 0;
     }
     gPT_active = 2;
+    gPT_now = 100000;
+    srand(gPT_build_seed);
     /* What FRONTEND_Setup loads the first time the menus open; the race's headups need it (car icons). */
     if (gFrontend_stuff_not_loaded) {
         LoadInterfaceStuff(0);
@@ -378,10 +445,6 @@ int PhysTest_StartGame(void) {
         fprintf(gPT_verts, "scenario,index,ox,oy,oz,dx,dy,dz\n");
     }
     return 1;
-}
-
-static tPT_scenario* PT_Current(void) {
-    return gPT_current >= 0 && gPT_current < gPT_count ? &gPT_scenarios[gPT_current] : NULL;
 }
 
 static float PT_Time(void) {
@@ -818,9 +881,20 @@ void PhysTest_Frame(void) {
         return;
     }
     if (!gPT_stepping) {
-        gPT_now = PDGetTotalTime();
+        /* The race's clock from a round number, every timer the main loop took before now with it, and the frame
+         * smoothing (UpdateFramePeriod, from 2 s in) already settled on our frame length. */
+        gPT_now = (gPT_now / 200000 + 1) * 200000;
         gPT_stepping = 1;
         gPT_race_start = gPT_now;
+        gRace_start = gPT_now;
+        gLast_tick_count = gPT_now;
+        gActual_last_tick_count = gPT_now;
+        gFrame_period = gPT_frame_ms;
+        gAverage_frame_period = 10 * gPT_frame_ms;
+        gPHIL_last_physics_tick = 0;
+        if (gPT_settle < 2.5f) {
+            gPT_settle = 2.5f;
+        }
     }
     gPT_now += gPT_frame_ms;
     gPT_frame++;
@@ -868,6 +942,8 @@ void PhysTest_Frame(void) {
     if (gPT_pending && gPT_last_tick_frame == gPT_frame - 1) {
         gPT_pending = 0;
         gPT_scenario_start = gPT_now;
+        gPT_tick_count = 0;
+        srand(PT_Current()->seed * 7919);
         PT_Place(car, PT_Current());
         PT_PlaceOther(PT_Current());
     }
@@ -915,6 +991,8 @@ void PhysTest_AfterPhysicsTick(tU32 pTick_time) {
     if (gPT_active != 2 || gPT_pending || s == NULL || gPT_ticks == NULL || car->collision_info == NULL) {
         return;
     }
+    gPT_tick_count++;
+    gPT_in_after_tick = 1;
     o = car->collision_info;
     m = &o->transform_matrix;
     PT_CrushStats(&sum, &max, &moved);
@@ -924,7 +1002,7 @@ void PhysTest_AfterPhysicsTick(tU32 pTick_time) {
                        "%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,"
                        "%.6f,%.6f,%.6f,%u,%.6f,%d,%.2f,%.4f,%.4f,%d,"
                        "%.6f,%.6f,%.6f,%.6f",
-        s->name, (float)(int)(gPHIL_last_physics_tick + gRace_start - gPT_scenario_start) / 1000.0f,
+        s->name, PT_TickTime(),
         m->m[3][0], m->m[3][1], m->m[3][2], o->v.v[0], o->v.v[1], o->v.v[2], o->omega.v[0], o->omega.v[1], o->omega.v[2],
         m->m[0][0], m->m[0][1], m->m[0][2], m->m[1][0], m->m[1][1], m->m[1][2], -m->m[2][0], -m->m[2][1], -m->m[2][2],
         o->velocity_car_space.v[0], o->velocity_car_space.v[1], o->velocity_car_space.v[2],
@@ -940,7 +1018,7 @@ void PhysTest_AfterPhysicsTick(tU32 pTick_time) {
         car->car_crush_spec != NULL ? car->car_crush_spec->field_0x2b0 : 0,
         sum, max, moved, o->M);
     if (gPT_other != NULL && gPT_pair != NULL) {
-        float t = (float)(int)(gPHIL_last_physics_tick + gRace_start - gPT_scenario_start) / 1000.0f;
+        float t = PT_TickTime();
         PT_PairRow(0, car, &o->v, (br_vector3*)m->m[3], car->number_of_wheels_on_ground, t);
         PT_PairRow(0, gPT_other, &gPT_other->collision_info->v, (br_vector3*)gPT_other->collision_info->transform_matrix.m[3],
             gPT_other->number_of_wheels_on_ground, t);
@@ -950,6 +1028,7 @@ void PhysTest_AfterPhysicsTick(tU32 pTick_time) {
     }
     fprintf(gPT_ticks, ",%.5f,%.5f,%.5f,%.5f,%.5f,%d\n", car->mu.v[0], car->mu.v[1], car->mu.v[2],
         car->max_force_front, car->max_force_rear, car->wheel_slip);
+    gPT_in_after_tick = 0;
 }
 
 void PhysTest_Crush(tCar_spec* pCar, br_vector3* pPosition, br_vector3* pForce_car_space, tCar_spec* pCar2, int pCount_points, br_vector3* pPoints) {
@@ -960,7 +1039,7 @@ void PhysTest_Crush(tCar_spec* pCar, br_vector3* pPosition, br_vector3* pForce_c
     if (gPT_active == 2 && !gPT_pending && s != NULL && gPT_pair != NULL && gPT_other != NULL && pCar2 != NULL && pCar != NULL
         && (pCar == gPT_other || pCar == &gProgram_state.current_car) && pPosition != NULL) {
         PT_PairRow(1, pCar, pForce_car_space, pPosition, pCount_points,
-            (float)(int)(gPHIL_last_physics_tick + 40 + gRace_start - gPT_scenario_start) / 1000.0f);
+            PT_TickTime());
     }
     if (gPT_active != 2 || gPT_pending || s == NULL || gPT_crush == NULL || pCar != &gProgram_state.current_car) {
         return;
@@ -972,7 +1051,7 @@ void PhysTest_Crush(tCar_spec* pCar, br_vector3* pPosition, br_vector3* pForce_c
     if (pCount_points > 0) {
         BrVector3InvScale(&centre, &centre, (br_scalar)pCount_points);
     }
-    fprintf(gPT_crush, "%s,%.3f,%d,%d,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f", s->name, PT_Time(),
+    fprintf(gPT_crush, "%s,%.3f,%d,%d,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f", s->name, PT_TickTime(),
         pCar2 != NULL, pCount_points,
         pPosition != NULL ? pPosition->v[0] : 0.0f, pPosition != NULL ? pPosition->v[1] : 0.0f, pPosition != NULL ? pPosition->v[2] : 0.0f,
         pForce_car_space->v[0], pForce_car_space->v[1], pForce_car_space->v[2],
@@ -997,7 +1076,7 @@ void PhysTest_Probe(tCar_spec* pCar, const float* pValues, int pCount) {
     if (gPT_active != 2 || gPT_pending || s == NULL || gPT_probe == NULL || pCar != &gProgram_state.current_car) {
         return;
     }
-    fprintf(gPT_probe, "%s,%.3f", s->name, (float)(int)(gPHIL_last_physics_tick + 40 + gRace_start - gPT_scenario_start) / 1000.0f);
+    fprintf(gPT_probe, "%s,%.3f", s->name, PT_TickTime());
     for (i = 0; i < pCount; i++) {
         fprintf(gPT_probe, ",%.6f", pValues[i]);
     }
