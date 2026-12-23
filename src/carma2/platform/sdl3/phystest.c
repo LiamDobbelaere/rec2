@@ -566,7 +566,7 @@ int PhysTest_StartGame(void) {
     gPT_pair = PT_Open("pair.csv");
     if (gPT_pair != NULL) {
         /* hit: 0 the state of both after a tick, 1 a CrushAndDamageCar of either from the other (f: PHIL's force, not yet scaled) */
-        fputs("scenario,t,hit,car,vx,vy,vz,px,py,pz,points,damage,wrecked,units,box,w,up,bent,split\n", gPT_pair);
+        fputs("scenario,t,hit,car,vx,vy,vz,px,py,pz,points,damage,wrecked,units,box,w,up,bent,split,wx,wy,wz\n", gPT_pair);
     }
     if (gPT_ticks != NULL) {
         fprintf(gPT_ticks, "scenario,t,px,py,pz,vx,vy,vz,wx,wy,wz,rx,ry,rz,ux,uy,uz,fx,fy,fz,"
@@ -933,9 +933,10 @@ static void PT_PairRow(int pHit, tCar_spec* pCar, const br_vector3* pV, const br
     for (i = 0; i < 12; i++) {
         fprintf(gPT_pair, "%s%d", i == 0 ? "" : " ", pCar->damage_units[i].damage_level);
     }
-    fprintf(gPT_pair, ",%.4f %.4f %.4f %.4f %.4f %.4f,%.5f,%.5f,%d,%d\n", bb->min.v[0], bb->min.v[1], bb->min.v[2], bb->max.v[0], bb->max.v[1], bb->max.v[2],
+    fprintf(gPT_pair, ",%.4f %.4f %.4f %.4f %.4f %.4f,%.5f,%.5f,%d,%d,%.5f,%.5f,%.5f\n", bb->min.v[0], bb->min.v[1], bb->min.v[2], bb->max.v[0], bb->max.v[1], bb->max.v[2],
         BrVector3Length(&pCar->collision_info->omega), pCar->collision_info->transform_matrix.m[1][1],
-        pCar->car_crush_spec != NULL ? pCar->car_crush_spec->field_0x144 : 0, pCar->car_crush_spec != NULL ? pCar->car_crush_spec->field_0x4b8 : 0);
+        pCar->car_crush_spec != NULL ? pCar->car_crush_spec->field_0x144 : 0, pCar->car_crush_spec != NULL ? pCar->car_crush_spec->field_0x4b8 : 0,
+        pCar->collision_info->omega.v[0], pCar->collision_info->omega.v[1], pCar->collision_info->omega.v[2]);
 }
 
 /* The AI turns a car's physics off when it's out of the way (TurnOpponentPhysicsOff), which it may have done while the
@@ -1242,10 +1243,13 @@ static void PT_GivePowers(tCar_spec* pCar, tPT_scenario* pS) {
     for (i = 0; i < pS->count_powers; i++) {
         int index = pS->powers[i].index;
         int got;
+        br_vector3 spin[2];
         if ((gPT_powers_given & (1 << i)) || PT_Time() + 0.0005f < pS->powers[i].t || index < 0 || index >= gNumber_of_powerups) {
             continue;
         }
         gPT_powers_given |= 1 << i;
+        spin[0] = pCar->collision_info->omega;
+        spin[1] = gPT_other != NULL ? gPT_other->collision_info->omega : spin[0];
         if (!pS->powers[i].other) {
             got = GotPowerupX(pCar, index, 0, 0, 0);
         } else if (gPT_other != NULL && gPowerup_array[index].got_proc != NULL) {
@@ -1256,6 +1260,14 @@ static void PT_GivePowers(tCar_spec* pCar, tPT_scenario* pS) {
         }
         if (gPT_log != NULL) {
             fprintf(gPT_log, "  power %d for the %s at %.3f: got %d (%s)\n", index, pS->powers[i].other ? "other" : "player", PT_Time(), got, gPowerup_array[index].message);
+            /* What it drew: the mount is given the same. */
+            fprintf(gPT_log, "  spun at %.3f: player %.6f %.6f %.6f", PT_Time(), pCar->collision_info->omega.v[0] - spin[0].v[0],
+                pCar->collision_info->omega.v[1] - spin[0].v[1], pCar->collision_info->omega.v[2] - spin[0].v[2]);
+            if (gPT_other != NULL) {
+                fprintf(gPT_log, " other %.6f %.6f %.6f", gPT_other->collision_info->omega.v[0] - spin[1].v[0],
+                    gPT_other->collision_info->omega.v[1] - spin[1].v[1], gPT_other->collision_info->omega.v[2] - spin[1].v[2]);
+            }
+            fputc(10, gPT_log);
             fflush(gPT_log);
         }
     }
