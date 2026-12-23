@@ -33,6 +33,13 @@
  *     opos, oyaw, ospeed         where, which way and how fast, as pos, yaw and speed
  *     orepair <0|1>              0: the other car as the last scenario left it, but placed again
  *     oplayer <0|1>              1: hurt and crushed as a player's car (eDriver_net_human), not an opponent's
+ *     skill <0..2>               the game's difficulty (default 1), whatever the player's own options say
+ *     rank <n>                   the race's place in the game's list, which how easily an opponent's hurt and bent goes
+ *                                by (default: the race's own)
+ *     power <t> <index>          at t seconds the player's car gets this power-up (POWERUP.TXT's order), as if picked up;
+ *                                one worked by a key is used at once
+ *     opower <t> <index>         the same for the other car: only what the power-up does as it's got
+ *     again <s>                  every s seconds both cars go back to where they started, with the damage they have
  *     ped <name>                 a pedestrian: the race's first whose personality starts with this. The others are taken
  *                                out. It heeds nothing coming (gBlind_pedestrians), and never turns by itself
  *     ppos <x> <y> <z>           where its feet are; y is where to look for the ground from
@@ -79,8 +86,12 @@
 #include "61-pedestrn-phys.h"
 #include "27-powerup.h"
 
+extern int gNumber_of_powerups;
+extern tPowerup* gPowerup_array;
+
 #define PT_MAX_SCENARIOS 256
 #define PT_MAX_KEYS 32
+#define PT_MAX_POWERS 8
 #define PT_MAX_VERTS 4096
 
 typedef struct {
@@ -121,6 +132,15 @@ typedef struct {
     float ped_lift;
     int ped_dead;
     int ped_lie;
+    int skill;
+    int rank;
+    float again;
+    int count_powers;
+    struct {
+        float t;
+        int index;
+        int other;
+    } powers[PT_MAX_POWERS];
     int count_keys;
     tPT_key keys[PT_MAX_KEYS];
 } tPT_scenario;
@@ -173,6 +193,8 @@ static tPedestrian* gPT_ped;
 static int gPT_ped_ready;
 static int gPT_ped_dropped;
 static tCar_spec* gPT_other;
+static int gPT_powers_given;
+static int gPT_times_placed;
 static br_vector3 gPT_original[PT_MAX_VERTS];
 static int gPT_count_original;
 static br_model* gPT_model;
@@ -324,6 +346,8 @@ static int PT_LoadScript(const char* pPath) {
             s->time = 5.0f;
             s->seed = 1;
             s->other = -1;
+            s->skill = 1;
+            s->rank = -1;
         } else if (s == NULL) {
             SDL_Log("PHYSTEST: '%s' outside a scenario", word);
         } else if (strcmp(word, "pos") == 0) {
@@ -382,6 +406,18 @@ static int PT_LoadScript(const char* pPath) {
             s->ped_dead = atoi(arg);
         } else if (strcmp(word, "plie") == 0) {
             s->ped_lie = atoi(arg);
+        } else if (strcmp(word, "skill") == 0) {
+            s->skill = atoi(arg);
+        } else if (strcmp(word, "rank") == 0) {
+            s->rank = atoi(arg);
+        } else if (strcmp(word, "again") == 0) {
+            s->again = (float)atof(arg);
+        } else if (strcmp(word, "power") == 0 || strcmp(word, "opower") == 0) {
+            if (s->count_powers < PT_MAX_POWERS
+                && sscanf(arg, "%f %d", &s->powers[s->count_powers].t, &s->powers[s->count_powers].index) == 2) {
+                s->powers[s->count_powers].other = word[0] == 'o';
+                s->count_powers++;
+            }
         } else if (strcmp(word, "seed") == 0) {
             s->seed = atoi(arg);
         } else if (strcmp(word, "repair") == 0) {
@@ -495,6 +531,7 @@ int PhysTest_StartGame(void) {
         LoadMenuModels();
         gFrontend_stuff_not_loaded = 0;
     }
+    gProgram_state.skill_level = gPT_scenarios[0].skill;
     gProgram_state.current_race_index = gPT_race;
     gProgram_state.current_car_index = gPT_car;
     gProgram_state.prog_status = eProg_game_starting;
@@ -503,7 +540,7 @@ int PhysTest_StartGame(void) {
     gPT_verts = PT_Open("verts.csv");
     gPT_parts_file = PT_Open("parts.csv");
     if (gPT_parts_file != NULL) {
-        fputs("scenario,actor,verts,moved,max,mean,state,bent", gPT_parts_file);
+        fputs("scenario,actor,verts,moved,max,mean,state,bent,car", gPT_parts_file);
         fputc(10, gPT_parts_file);
     }
     gPT_log = PT_Open("log.txt");
@@ -529,7 +566,7 @@ int PhysTest_StartGame(void) {
     gPT_pair = PT_Open("pair.csv");
     if (gPT_pair != NULL) {
         /* hit: 0 the state of both after a tick, 1 a CrushAndDamageCar of either from the other (f: PHIL's force, not yet scaled) */
-        fputs("scenario,t,hit,car,vx,vy,vz,px,py,pz,points,damage,wrecked,units,box\n", gPT_pair);
+        fputs("scenario,t,hit,car,vx,vy,vz,px,py,pz,points,damage,wrecked,units,box,w,up,bent,split\n", gPT_pair);
     }
     if (gPT_ticks != NULL) {
         fprintf(gPT_ticks, "scenario,t,px,py,pz,vx,vy,vz,wx,wy,wz,rx,ry,rz,ux,uy,uz,fx,fy,fz,"
@@ -614,8 +651,8 @@ static void PT_CrushStats(float* pSum, float* pMax, int* pMoved) {
 
 /* Every actor of the car's model tree with a model: its vertices as placed, to tell at the end of a scenario how far
  * each part was crushed and whether it hangs or came off. */
-#define PT_MAX_PARTS 128
-#define PT_MAX_PART_VERTS 65536
+#define PT_MAX_PARTS 256
+#define PT_MAX_PART_VERTS 131072
 
 typedef struct {
     br_actor* actor;
@@ -624,6 +661,7 @@ typedef struct {
     int count;
     br_bounds bounds;
     char name[40];
+    int car;
 } tPT_part;
 
 static tPT_part gPT_parts[PT_MAX_PARTS];
@@ -631,7 +669,7 @@ static int gPT_count_parts;
 static br_vector3 gPT_part_verts[PT_MAX_PART_VERTS];
 static int gPT_count_part_verts;
 
-static void PT_SnapshotPart(br_actor* pActor) {
+static void PT_SnapshotPart(br_actor* pActor, int pCar) {
     tPT_part* part;
     br_actor* child;
     int i;
@@ -642,6 +680,7 @@ static void PT_SnapshotPart(br_actor* pActor) {
         && gPT_count_part_verts + model->nvertices <= PT_MAX_PART_VERTS) {
         part = &gPT_parts[gPT_count_parts++];
         part->actor = pActor;
+        part->car = pCar;
         part->model = model;
         part->first = gPT_count_part_verts;
         part->count = model->nvertices;
@@ -657,16 +696,26 @@ static void PT_SnapshotPart(br_actor* pActor) {
         }
     }
     for (child = pActor->children; child != NULL; child = child->next) {
-        PT_SnapshotPart(child);
+        PT_SnapshotPart(child, pCar);
     }
 }
 
-static void PT_SnapshotParts(tCar_spec* pCar) {
-    gPT_count_parts = 0;
-    gPT_count_part_verts = 0;
+/* pIndex: 0 the player's car, 1 the other. */
+static void PT_SnapshotParts(tCar_spec* pCar, int pIndex) {
     if (pCar->car_model_actor != NULL) {
-        PT_SnapshotPart(pCar->car_model_actor);
+        PT_SnapshotPart(pCar->car_model_actor, pIndex);
     }
+}
+
+static int PT_HasParts(int pIndex) {
+    int i;
+
+    for (i = 0; i < gPT_count_parts; i++) {
+        if (gPT_parts[i].car == pIndex) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static const char* PT_PartState(tCar_spec* pCar, br_actor* pActor) {
@@ -695,7 +744,7 @@ static const char* PT_PartState(tCar_spec* pCar, br_actor* pActor) {
     return "on";
 }
 
-static void PT_DumpParts(tCar_spec* pCar) {
+static void PT_DumpParts(tCar_spec* pCar, int pIndex) {
     tPT_part* part;
     br_vector3 d;
     float len, sum, max;
@@ -706,6 +755,9 @@ static void PT_DumpParts(tCar_spec* pCar) {
     }
     for (i = 0; i < gPT_count_parts; i++) {
         part = &gPT_parts[i];
+        if (part->car != pIndex) {
+            continue;
+        }
         sum = 0.0f;
         max = 0.0f;
         moved = 0;
@@ -721,9 +773,9 @@ static void PT_DumpParts(tCar_spec* pCar) {
                 moved++;
             }
         }
-        fprintf(gPT_parts_file, "%s,%s,%d,%d,%.6f,%.6f,%s,%d\n", PT_Current()->name, part->name, count, moved, max,
+        fprintf(gPT_parts_file, "%s,%s,%d,%d,%.6f,%.6f,%s,%d,%d\n", PT_Current()->name, part->name, count, moved, max,
             count > 0 ? sum / count : 0.0f, PT_PartState(pCar, part->actor),
-            pCar->car_crush_spec != NULL ? pCar->car_crush_spec->field_0x144 : 0);
+            pCar->car_crush_spec != NULL ? pCar->car_crush_spec->field_0x144 : 0, pIndex);
     }
     fflush(gPT_parts_file);
 }
@@ -762,7 +814,9 @@ static void PT_Place(tCar_spec* pCar, tPT_scenario* pS) {
          * remade as it's drawn): TooFarToCrush, going by them, would then pass over a part's crushed end, as it does
          * in the game after a repair. Each scenario is a car fresh from the start of a race. */
         for (i = 0; i < gPT_count_parts; i++) {
-            gPT_parts[i].model->bounds = gPT_parts[i].bounds;
+            if (gPT_parts[i].car == 0) {
+                gPT_parts[i].model->bounds = gPT_parts[i].bounds;
+            }
         }
         /* Nor the time the last part was set to let go, which the next waits a second after (SetBitForDetachment). */
         gUINT_0067be84 = 0;
@@ -837,10 +891,10 @@ static void PT_Place(tCar_spec* pCar, tPT_scenario* pS) {
     if (gPT_count_original == 0) {
         PT_Snapshot(pCar);
     }
-    if (gPT_count_parts == 0) {
-        PT_SnapshotParts(pCar);
+    if (!PT_HasParts(0)) {
+        PT_SnapshotParts(pCar, 0);
     }
-    if (gPT_log != NULL) {
+    if (gPT_log != NULL && gPT_times_placed <= 1) {
         fprintf(gPT_log, "scenario %s: car %s at %.4f %.4f %.4f yaw %.2f, v %.4f %.4f %.4f, M %.4f, %d body vertices, race %d (%s)\n",
             pS->name, pCar->name, pos.v[0], pos.v[1], pos.v[2], pS->yaw,
             pCar->collision_info->v.v[0], pCar->collision_info->v.v[1], pCar->collision_info->v.v[2],
@@ -854,6 +908,8 @@ static void PT_Place(tCar_spec* pCar, tPT_scenario* pS) {
             pCar->mu.v[0], pCar->mu.v[1], pCar->mu.v[2]);
         fprintf(gPT_log, "  apo %d %d %d, skill %d, softness %.4f\n", pCar->power_up_levels[0], pCar->power_up_levels[1],
             pCar->power_up_levels[2], gProgram_state.skill_level, pCar->softness_factor);
+        fprintf(gPT_log, "  rules: skill %d, race %d of %d, softness %.4f, car to car %.4f\n", gProgram_state.skill_level, gCurrent_race.index, gNumber_of_races,
+            gCar_softness.initial[gProgram_state.skill_level], gCar_car_damage_multiplier.initial[gProgram_state.skill_level]);
         fflush(gPT_log);
     }
 }
@@ -877,7 +933,9 @@ static void PT_PairRow(int pHit, tCar_spec* pCar, const br_vector3* pV, const br
     for (i = 0; i < 12; i++) {
         fprintf(gPT_pair, "%s%d", i == 0 ? "" : " ", pCar->damage_units[i].damage_level);
     }
-    fprintf(gPT_pair, ",%.4f %.4f %.4f %.4f %.4f %.4f\n", bb->min.v[0], bb->min.v[1], bb->min.v[2], bb->max.v[0], bb->max.v[1], bb->max.v[2]);
+    fprintf(gPT_pair, ",%.4f %.4f %.4f %.4f %.4f %.4f,%.5f,%.5f,%d,%d\n", bb->min.v[0], bb->min.v[1], bb->min.v[2], bb->max.v[0], bb->max.v[1], bb->max.v[2],
+        BrVector3Length(&pCar->collision_info->omega), pCar->collision_info->transform_matrix.m[1][1],
+        pCar->car_crush_spec != NULL ? pCar->car_crush_spec->field_0x144 : 0, pCar->car_crush_spec != NULL ? pCar->car_crush_spec->field_0x4b8 : 0);
 }
 
 /* The AI turns a car's physics off when it's out of the way (TurnOpponentPhysicsOff), which it may have done while the
@@ -958,7 +1016,10 @@ static void PT_PlaceOther(tPT_scenario* pS) {
     }
     o->box_face_ref = gFace_num__car - 2;
     gPT_other = car;
-    if (gPT_log != NULL) {
+    if (!PT_HasParts(1)) {
+        PT_SnapshotParts(car, 1);
+    }
+    if (gPT_log != NULL && gPT_times_placed <= 1) {
         fprintf(gPT_log, "  other: car %s at %.4f %.4f %.4f yaw %.2f, speed %.4f, M %.4f, softness %.4f, driver %d\n", car->name,
             pos.v[0], pos.v[1], pos.v[2], pS->other_yaw, pS->other_speed, o->M, car->softness_factor, car->driver);
         fflush(gPT_log);
@@ -1154,6 +1215,52 @@ static void PT_Finish(void) {
     exit(0);
 }
 
+/* PHYSTEST_POWERS set: what POWERUP.TXT has, in the log. */
+static void PT_DumpPowers(void) {
+    int i, j;
+
+    if (gPT_log == NULL || SDL_getenv("PHYSTEST_POWERS") == NULL) {
+        return;
+    }
+    for (i = 0; i < gNumber_of_powerups; i++) {
+        tPowerup* p = &gPowerup_array[i];
+        fprintf(gPT_log, "power %d type %d for %d uses %d net %02x '%s'", i, p->type, p->duration, p->initial_value, p->net_type, p->message);
+        for (j = 0; j < p->number_of_float_params; j++) {
+            fprintf(gPT_log, " %g", p->float_params[j]);
+        }
+        for (j = 0; j < p->number_of_integer_params; j++) {
+            fprintf(gPT_log, " i%d", p->integer_params[j]);
+        }
+        fputc(10, gPT_log);
+    }
+    fflush(gPT_log);
+}
+
+static void PT_GivePowers(tCar_spec* pCar, tPT_scenario* pS) {
+    int i;
+
+    for (i = 0; i < pS->count_powers; i++) {
+        int index = pS->powers[i].index;
+        int got;
+        if ((gPT_powers_given & (1 << i)) || PT_Time() + 0.0005f < pS->powers[i].t || index < 0 || index >= gNumber_of_powerups) {
+            continue;
+        }
+        gPT_powers_given |= 1 << i;
+        if (!pS->powers[i].other) {
+            got = GotPowerupX(pCar, index, 0, 0, 0);
+        } else if (gPT_other != NULL && gPowerup_array[index].got_proc != NULL) {
+            gPowerup_array[index].car = gPT_other;
+            got = gPowerup_array[index].got_proc(&gPowerup_array[index], gPT_other);
+        } else {
+            got = -1;
+        }
+        if (gPT_log != NULL) {
+            fprintf(gPT_log, "  power %d for the %s at %.3f: got %d (%s)\n", index, pS->powers[i].other ? "other" : "player", PT_Time(), got, gPowerup_array[index].message);
+            fflush(gPT_log);
+        }
+    }
+}
+
 void PhysTest_Frame(void) {
     tCar_spec* car = &gProgram_state.current_car;
     tPT_scenario* s;
@@ -1235,7 +1342,10 @@ void PhysTest_Frame(void) {
     }
     if (!gPT_pending && PT_Time() >= s->time) {
         PT_DumpVerts();
-        PT_DumpParts(car);
+        PT_DumpParts(car, 0);
+        if (gPT_other != NULL) {
+            PT_DumpParts(gPT_other, 1);
+        }
         gPT_current++;
         if (PT_Current() == NULL) {
             PT_Finish();
@@ -1249,10 +1359,29 @@ void PhysTest_Frame(void) {
         gPT_pending = 0;
         gPT_scenario_start = gPT_now;
         gPT_tick_count = 0;
+        gPT_powers_given = 0;
+        gPT_times_placed = 1;
         srand(PT_Current()->seed * 7919);
+        gProgram_state.skill_level = PT_Current()->skill;
+        if (PT_Current()->rank >= 0) {
+            gCurrent_race.index = PT_Current()->rank;
+        }
         PT_Place(car, PT_Current());
         PT_PlaceOther(PT_Current());
         PT_PlacePed(PT_Current());
+        PT_DumpPowers();
+    } else if (!gPT_pending && s->again > 0.0f && gPT_last_tick_frame == gPT_frame - 1 && PT_Time() + 0.0005f >= s->again * gPT_times_placed) {
+        /* The same hit once more, on what the last ones left. */
+        tPT_scenario more = *s;
+        more.repair = 0;
+        more.has_apo = 0;
+        more.other_keep = 1;
+        gPT_times_placed++;
+        PT_Place(car, &more);
+        PT_PlaceOther(&more);
+    }
+    if (!gPT_pending) {
+        PT_GivePowers(car, PT_Current());
     }
 }
 
@@ -1276,7 +1405,12 @@ void PhysTest_OverrideKeys(tCar_spec* pCar) {
     pCar->keys.dec = !!(flags & kPT_dec);
     pCar->keys.left = !!(flags & kPT_left);
     pCar->keys.right = !!(flags & kPT_right);
-    pCar->keys.brake = !!(flags & kPT_brake);
+    if ((flags & kPT_brake) && gInstant_handbrake) {
+        /* PollCarControls, which this stands in for, stops the car itself. */
+        BrakeInstantly();
+    } else {
+        pCar->keys.brake = !!(flags & kPT_brake);
+    }
     pCar->joystick.left = -1;
     pCar->joystick.right = -1;
     pCar->joystick.acc = -1;
