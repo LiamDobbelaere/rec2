@@ -46,6 +46,9 @@
 #include "joystick.h"
 #include "platform.h"
 #include "rec2_macros.h"
+#ifdef REC2_PHYSTEST
+#include "../platform/sdl3/phystest.h"
+#endif
 
 #include "c2_math.h"
 #include "c2_stdio.h"
@@ -3097,11 +3100,21 @@ void C2_HOOK_FASTCALL MungeShatMines(tU32 pTime) {
             }
             if (car_vulnerable && (gNet_mode == eNet_mode_none || gNet_mode == eNet_mode_host)) {
                 object = car->collision_info;
+#ifdef REC2_PHYSTEST
+                {
+                    br_scalar pt_up = object->v.v[1];
+                    br_scalar pt_roll = object->omega.v[2];
+                    br_scalar pt_pitch = object->omega.v[0];
+#endif
                 object->v.v[1] = (br_scalar)(FRandomBetween(mine->field3_0xc, mine->initial_y_speed_factor) / (object->M * WORLD_SCALE_D) + object->v.v[1]);
                 object = car->collision_info;
                 object->omega.v[2] = (br_scalar)((FRandomPosNeg(mine->initial_z_omega_factor) * TAU) / object->M + object->omega.v[2]);
                 object = car->collision_info;
                 object->omega.v[0] = (br_scalar)((FRandomPosNeg(mine->initial_x_omega_factor) * TAU) / object->M + object->omega.v[0]);
+#ifdef REC2_PHYSTEST
+                    PhysTest_Mined(car, object->v.v[1] - pt_up, object->omega.v[2] - pt_roll, object->omega.v[0] - pt_pitch);
+                }
+#endif
                 car->collision_info->disable_move_rotate = 0;
                 car->collision_info->field_0x49c = gPHIL_last_physics_tick + 40;
                 if (!car->invulnerable_no_damage) {
@@ -3607,9 +3620,19 @@ int C2_HOOK_FASTCALL HitMine(tPowerup* pPowerup, tCar_spec* pCar) {
 
     if (pCar->field_0x4c8 <= 1.0) {
         if (gNet_mode == eNet_mode_none || NetPlayerFromCar(pCar) == NULL || NetPlayerFromCar(pCar)->field_0x80 == 0) {
+#ifdef REC2_PHYSTEST
+            {
+                br_scalar pt_up = pCar->collision_info->v.v[1];
+                br_scalar pt_roll = pCar->collision_info->omega.v[2];
+                br_scalar pt_pitch = pCar->collision_info->omega.v[0];
+#endif
             pCar->collision_info->v.v[1] = (br_scalar)(pCar->collision_info->v.v[1] + FRandomBetween(pPowerup->float_params[0], pPowerup->float_params[1]) / (pCar->collision_info->M * WORLD_SCALE_D));
             pCar->collision_info->omega.v[2] = (br_scalar)(pCar->collision_info->omega.v[2] + (FRandomPosNeg(pPowerup->float_params[2]) * TAU) / pCar->collision_info->M);
             pCar->collision_info->omega.v[0] = (br_scalar)(pCar->collision_info->omega.v[0] + (FRandomPosNeg(pPowerup->float_params[3]) * TAU) / pCar->collision_info->M);
+#ifdef REC2_PHYSTEST
+                PhysTest_Mined(pCar, pCar->collision_info->v.v[1] - pt_up, pCar->collision_info->omega.v[2] - pt_roll, pCar->collision_info->omega.v[0] - pt_pitch);
+            }
+#endif
             if (pCar != NULL && pCar->driver > eDriver_5) {
 #if defined(_MSC_VER) && _MSC_VER >= 1400
 #pragma warning(push)

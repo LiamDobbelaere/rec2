@@ -1525,6 +1525,17 @@ void PhysTest_AfterPhysicsTick(tU32 pTick_time) {
     gPT_in_after_tick = 0;
 }
 
+/* What a mine drew for the car it went off on (MungeShatMines): how fast it throws it up (car units a second) and
+ * spins it about its length and across it (radians a second). The mount is given the same, or how high a mined car
+ * goes compares two throws of the dice: the height goes by the square of the first, which is drawn from 1 to 5. */
+void PhysTest_Mined(tCar_spec* pCar, float pUp, float pRoll, float pPitch) {
+    if (gPT_log == NULL || PT_Current() == NULL) {
+        return;
+    }
+    fprintf(gPT_log, "  mined at %.3f: %s up %.6f roll %.6f pitch %.6f\n", PT_Time(), pCar == &gProgram_state.current_car ? "player" : "other", pUp, pRoll, pPitch);
+    fflush(gPT_log);
+}
+
 void PhysTest_Crush(tCar_spec* pCar, br_vector3* pPosition, br_vector3* pForce_car_space, tCar_spec* pCar2, int pCount_points, br_vector3* pPoints) {
     tPT_scenario* s = PT_Current();
     br_vector3 centre;

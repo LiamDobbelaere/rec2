@@ -46,5 +46,7 @@ void PhysTest_Contacts(tPhysics_joint_force* pForces, br_scalar* pImpulses, int 
 void PhysTest_PedKnock(tPhysics_object* pObject, tPhysics_object* pOther, tFace_ref* pFace, float pForce, int pAfter);
 void PhysTest_Probe(tCar_spec* pCar, const float* pValues, int pCount);
 void PhysTest_Crush(tCar_spec* pCar, br_vector3* pPosition, br_vector3* pForce_car_space, tCar_spec* pCar2, int pCount_points, br_vector3* pPoints);
+/* What a mine drew for the car it went off on (its speed up, and its spin about its length and across it). */
+void PhysTest_Mined(tCar_spec* pCar, float pUp, float pRoll, float pPitch);
 
 #endif
