@@ -1294,6 +1294,9 @@ int C2_HOOK_FASTCALL GetObjectWallForceInfo(tPhysics_object* pObject, tPhysics_j
             break;
         }
     }
+#ifdef REC2_PHYSTEST
+    PhysTest_Walls(pObject, &pForces[pCount], count, i);
+#endif
     BrVector3Copy(&pObject->omega, &pObject->rotate_omega);
     return i;
 }
@@ -5467,7 +5470,13 @@ inline void PostAddFriction(tWorld_callbacks* pCallbacks) {
     int i;
 
     for (i = 0; i < gCount_friction_forces; i++) {
+#ifdef REC2_PHYSTEST
+        PhysTest_Friction(&gFriction_forces[i], 0);
+#endif
         NewAddFriction(&gFriction_forces[i], pCallbacks);
+#ifdef REC2_PHYSTEST
+        PhysTest_Friction(&gFriction_forces[i], 1);
+#endif
     }
 }
 

@@ -27,6 +27,7 @@ int PhysTest_Clock(tU32* pNow);
 /* The seed of the crush being queued: the game takes the race's time, so the same hit later in a script buckled and
  * bent another way. Here it's the scenario's own time and seed. */
 int PhysTest_CrushSeed(void);
+int PhysTest_DiceSeed(void);
 int PhysTest_ObjectBefore(tPhysics_object* pA, tPhysics_object* pB);
 
 /* Hooks the game calls (guarded by REC2_PHYSTEST). */
@@ -42,6 +43,10 @@ void PhysTest_AfterPhysicsTick(tU32 pTick_time);
 void PhysTest_State(tCar_spec* pCar, int pAfter);
 /* The contacts a pass of the solve answered, with their impulses. */
 void PhysTest_Contacts(tPhysics_joint_force* pForces, br_scalar* pImpulses, int pCount);
+
+/* With PHYSTEST_TRACE set: each push that rubs, before and after, with how both objects are and move (trace.csv). */
+void PhysTest_Friction(tPhysics_joint_force* pForce, int pAfter);
+void PhysTest_Walls(tPhysics_object* pObject, tPhysics_joint_force* pForces, int pCount, int pUsed);
 /* A thrown ped knocked, before the game deals with it and after. */
 void PhysTest_PedKnock(tPhysics_object* pObject, tPhysics_object* pOther, tFace_ref* pFace, float pForce, int pAfter);
 void PhysTest_Probe(tCar_spec* pCar, const float* pValues, int pCount);

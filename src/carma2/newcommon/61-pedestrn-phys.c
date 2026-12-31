@@ -52,10 +52,19 @@
 #include "37-brucetrk.h"
 
 #ifdef REC2_PHYSTEST
+#include "../platform/sdl3/phystest.h"
+
 /* The game seeds by the ped's address, which changes from run to run. */
 #define PED_SEED(P) ((unsigned int)((P) - gPedestrian_array) * 84u)
 #else
 #define PED_SEED(P) ((unsigned int)(P))
+#endif
+
+/* The test's clock is the same in every run, so what a ped rolls after this was too: each run gets its own. */
+#ifdef REC2_PHYSTEST
+#define PED_DICE(S) ((S) + (unsigned int)PhysTest_DiceSeed())
+#else
+#define PED_DICE(S) (S)
 #endif
 
 /* FIXME: name is a guess: MakePedNoise only interrupts a playing noise whose entry is set with one whose entry is not */
@@ -2844,7 +2853,7 @@ inline int C2_HOOK_FASTCALL PedHeadingTowardsCollisionObject(tPedestrian* pPed, 
                                 if (object != NULL && object->flags_0x238 == 0x10) {
                                     DroneLookWhereYoureGoingYouBlindCunt();
                                 }
-                                srand(PED_SEED(pPed) ^ pTime);
+                                srand(PED_DICE(PED_SEED(pPed) ^ pTime));
                                 return 1;
                             }
                         }
@@ -2853,7 +2862,7 @@ inline int C2_HOOK_FASTCALL PedHeadingTowardsCollisionObject(tPedestrian* pPed, 
             }
         }
     }
-    srand(PED_SEED(pPed) ^ pTime);
+    srand(PED_DICE(PED_SEED(pPed) ^ pTime));
     if (!gPeds_suicidal || *pDistance_squared == BR_SCALAR_MAX) {
         return 0;
     } else {

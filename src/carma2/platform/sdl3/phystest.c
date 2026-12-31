@@ -258,6 +258,13 @@ int PhysTest_CrushSeed(void) {
     return (s != NULL ? s->seed : 0) * 7919 + (gPT_tick_count + 1) * 40;
 }
 
+/* Added to what the game seeds its dice with from the clock, which in a race can be anything and here starts the same. */
+int PhysTest_DiceSeed(void) {
+    tPT_scenario* s = PT_Current();
+
+    return gPT_active == 2 && s != NULL ? s->seed * 7919 : 0;
+}
+
 /* Which of two touching objects goes first. The game compares their addresses, and those change with every launch
  * (ASLR), so runs of two cars came out one of two ways. In the order the game loads them: the player's car, the other
  * car, everything else. */
@@ -1689,6 +1696,67 @@ void PhysTest_Contacts(tPhysics_joint_force* pForces, br_scalar* pImpulses, int 
             with == NULL ? 0 : with->flags_0x238 == 1 ? 1 : with->flags_0x238 >= 2 && with->flags_0x238 <= 4 ? 2 : 3,
             o->cmpos.v[0] + point->v[0], o->cmpos.v[1] + point->v[1], o->cmpos.v[2] + point->v[2],
             sign * normal->v[0], sign * normal->v[1], sign * normal->v[2], pImpulses[i] / o->M);
+    }
+}
+
+static void PT_TraceObject(FILE* pF, tPhysics_object* pObject, br_vector3* pPoint) {
+    br_vector3 w;
+
+    BrMatrix34ApplyV(&w, &pObject->omega, &pObject->actor->t.t.mat);
+    fprintf(pF, ",%d,%.6f,%.7f,%.7f,%.7f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.4f,%.4f,%x", (int)pObject->flags_0x238, pObject->M, pObject->I.v[0], pObject->I.v[1], pObject->I.v[2],
+        pObject->cmpos.v[0], pObject->cmpos.v[1], pObject->cmpos.v[2], pPoint->v[0], pPoint->v[1], pPoint->v[2],
+        pObject->v.v[0], pObject->v.v[1], pObject->v.v[2], w.v[0], w.v[1], w.v[2], pObject->velocity_car_space.v[0], pObject->velocity_car_space.v[1], pObject->velocity_car_space.v[2],
+        pObject->object_friction, pObject->world_friction, (unsigned)pObject->flags);
+}
+
+void PhysTest_Friction(tPhysics_joint_force* pForce, int pAfter) {
+    static FILE* f;
+    tPhysics_object* mine = gProgram_state.current_car.collision_info;
+    br_vector3 n;
+
+    if (!PT_Logging() || SDL_getenv("PHYSTEST_TRACE") == NULL || (SDL_getenv("PHYSTEST_TRACE")[0] != '2' && pForce->object_a != mine && pForce->object_b != mine)) {
+        return;
+    }
+    if (f == NULL) {
+        f = PT_Open("trace.csv");
+        fprintf(f, "scenario,t,after,push,nx,ny,nz,type,fx,fy,fz,a...,b...\n");
+    }
+    BrMatrix34ApplyV(&n, &pForce->direction_a, &pForce->object_a->transform_matrix);
+    fprintf(f, "%s,%.3f,%d,%.7f,%.6f,%.6f,%.6f,%d,%.7f,%.7f,%.7f", PT_Current()->name, PT_TickTime(), pAfter, pForce->field_0x0, n.v[0], n.v[1], n.v[2], (int)pForce->type,
+        pForce->field_0x44.v[0], pForce->field_0x44.v[1], pForce->field_0x44.v[2]);
+    PT_TraceObject(f, pForce->object_a, &pForce->point_a);
+    if (pForce->object_b != NULL) {
+        PT_TraceObject(f, pForce->object_b, &pForce->point_b);
+    }
+    fputc(10, f);
+}
+
+/* What of the world a loose object's tick goes through: every contact, and how many of them are used. */
+void PhysTest_Walls(tPhysics_object* pObject, tPhysics_joint_force* pForces, int pCount, int pUsed) {
+    static FILE* f;
+    br_vector3 n, at;
+    int i;
+
+    if (!PT_Logging() || SDL_getenv("PHYSTEST_TRACE") == NULL || SDL_getenv("PHYSTEST_TRACE")[0] != '2' || pObject == gProgram_state.current_car.collision_info) {
+        return;
+    }
+    if (f == NULL) {
+        f = PT_Open("walls.csv");
+        fprintf(f, "scenario,t,object,i,used,wanted,type,nx,ny,nz,ax,ay,az,x,y,z,vx,vy,vz,wx,wy,wz\n");
+    }
+    for (i = pObject->box_face_start; i < pObject->box_face_end; i++) {
+        tFace_ref* face = &gFace_list__car[i];
+        fprintf(f, "%s,%.3f,face,%s,flags %x,%.4f %.4f %.4f,%.4f %.4f %.4f,%.4f %.4f %.4f,n %.4f %.4f %.4f\n", PT_Current()->name, PT_TickTime(), pObject->actor->identifier, (int)face->flags,
+            face->v[0].v[0], face->v[0].v[1], face->v[0].v[2], face->v[1].v[0], face->v[1].v[1], face->v[1].v[2], face->v[2].v[0], face->v[2].v[1], face->v[2].v[2],
+            face->normal.v[0], face->normal.v[1], face->normal.v[2]);
+    }
+    for (i = 0; i < pCount; i++) {
+        BrMatrix34ApplyV(&n, &pForces[i].direction_a, &pObject->transform_matrix);
+        BrMatrix34ApplyV(&at, &pForces[i].point_a, &pObject->transform_matrix);
+        fprintf(f, "%s,%.3f,%s,%d,%d,%.4f,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n", PT_Current()->name, PT_TickTime(), pObject->actor->identifier, i, i < pUsed,
+            pForces[i].field_0x0, (int)pForces[i].type, n.v[0], n.v[1], n.v[2], at.v[0], at.v[1], at.v[2],
+            pObject->transform_matrix.m[3][0], pObject->transform_matrix.m[3][1], pObject->transform_matrix.m[3][2],
+            pObject->v.v[0], pObject->v.v[1], pObject->v.v[2], pObject->omega.v[0], pObject->omega.v[1], pObject->omega.v[2]);
     }
 }
 
