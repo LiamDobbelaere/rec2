@@ -454,6 +454,8 @@ static LONG WINAPI PT_CrashFilter(EXCEPTION_POINTERS* pInfo) {
     int i;
     int found = 0;
 
+    /* What was logged up to here says when. */
+    fflush(NULL);
     SDL_snprintf(path, sizeof(path), "%s.crash.txt", gPT_out);
     f = fopen(path, "w");
     if (f != NULL) {
@@ -718,8 +720,24 @@ static int PT_HasParts(int pIndex) {
     return 0;
 }
 
+static tUser_crush_data* PT_Crushable(br_actor* pActor) {
+    tUser_crush_data* user_crush = pActor->user;
+
+    return pActor->type == BR_ACTOR_MODEL && user_crush != NULL && user_crush->crush_data != NULL && user_crush->models[0] != NULL ? user_crush : NULL;
+}
+
+static int PT_StillOnCar(tCar_spec* pCar, br_actor* pActor) {
+    for (; pActor != NULL; pActor = pActor->parent) {
+        if (pActor == pCar->car_model_actor || pActor == pCar->car_master_actor) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static const char* PT_PartState(tCar_spec* pCar, br_actor* pActor) {
     tCar_crush_spec* crush = pCar->car_crush_spec;
+    tUser_crush_data* user_crush;
     int i;
 
     if (crush == NULL) {
@@ -734,6 +752,17 @@ static const char* PT_PartState(tCar_spec* pCar, br_actor* pActor) {
         if (crush->field_0x2b4[i].field_0x0 == pActor) {
             return "off";
         }
+    }
+    /* Gone from the car when it split: with the other half, or cut by the plane and removed (SplitCar). */
+    if (crush->field_0x4b8 && !PT_StillOnCar(pCar, pActor)) {
+        return "away";
+    }
+    /* A flap that has buckled and swings on its hinge, still on the car (BuckleTheBugger's SetFlappage). Doors
+     * (kev-o-flaps) hang instead. */
+    user_crush = PT_Crushable(pActor);
+    if (user_crush != NULL && user_crush->crush_data->flap_data != NULL && !user_crush->crush_data->flap_data->kev_o_flap
+        && user_crush->crush_data->flap_data->field_0x0) {
+        return "open";
     }
     /* Knocked loose and queued to let go, a second after the last (SetBitForDetachment). */
     for (i = 0; i < gCount_crush_detach_list; i++) {
@@ -1305,6 +1334,11 @@ void PhysTest_Frame(void) {
     gCountdown = 0;
     gStop_opponents_moving = 1;
     gPed_overall_movement_disabled = 1;
+    /* A wrecked player's race is over 10 s later (KnackerThisCar), and the next would start in the middle of the run.
+     * It stays finished, only never done with. */
+    if (gRace_finished != 0 && gRace_finished < 5000) {
+        gRace_finished = 5000;
+    }
     if (gPT_scenarios[0].ped[0] != '\0') {
         tPT_scenario* first = &gPT_scenarios[gPT_current < 0 ? 0 : gPT_current];
         if (gPT_frame == 1) {
@@ -1317,6 +1351,12 @@ void PhysTest_Frame(void) {
             PT_Place(car, &still);
         }
         PT_PedFrame(first);
+    } else if (gPT_frame == 1 && SDL_getenv("PHYSTEST_TRACKPEDS") == NULL) {
+        /* Nor do the track's own peds wander into the cars: they did, in 20 of the score's cases (tools/physscore). */
+        int i;
+        for (i = 0; i < gPed_count; i++) {
+            gPedestrian_array[i].flags |= 0x80;
+        }
     }
 
     /* airport1's 747 taxis past where its cars crash, and hits them. */
