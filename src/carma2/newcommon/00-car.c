@@ -3410,6 +3410,9 @@ inline int C2_HOOK_FASTCALL DoEnvironmentSmashes(tPhysics_joint_force* pForces, 
             BrMatrix34ApplyV(&world_vel, &vel, &force->object_a->transform_matrix);
             BrMatrix34ApplyV(&world_force, &force_v, &force->object_a->transform_matrix);
             result = SmashEnvironment(force->object_a, face, pImpulses[i], &world_pos, &world_vel, &world_force, 1, 0);
+#ifdef REC2_PHYSTEST
+            PhysTest_Smash(force->object_a, face, pImpulses[i], &world_pos, result);
+#endif
             if (result != -1.0f && threshold == -1.0f) {
                 threshold = result;
             }

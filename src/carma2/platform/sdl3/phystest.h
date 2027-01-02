@@ -44,6 +44,9 @@ void PhysTest_State(tCar_spec* pCar, int pAfter);
 /* The contacts a pass of the solve answered, with their impulses. */
 void PhysTest_Contacts(tPhysics_joint_force* pForces, br_scalar* pImpulses, int pCount);
 
+/* A push on a face that can be smashed, and what it came to. */
+void PhysTest_Smash(tPhysics_object* pObject, tFace_ref* pFace, float pPush, br_vector3* pPosition, float pResult);
+
 /* With PHYSTEST_TRACE set: each push that rubs, before and after, with how both objects are and move (trace.csv). */
 void PhysTest_Friction(tPhysics_joint_force* pForce, int pAfter);
 void PhysTest_Walls(tPhysics_object* pObject, tPhysics_joint_force* pForces, int pCount, int pUsed);

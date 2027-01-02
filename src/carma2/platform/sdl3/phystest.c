@@ -52,6 +52,9 @@
  *     plie <0|1>                 1: killed and dropped while the race settles (give it 6 s), so a corpse lies there
  *   end
  *
+ * Also <prefix>.smash.csv (what a hit broke: the smash spec, by its place in the track's list, the push that hit it, and
+ * what it takes to break it) and <prefix>.objects.csv (every loose object of the track that moves, after each tick).
+ *
  * Output: <prefix>.ticks.csv (state after each physics tick), <prefix>.crush.csv (each CrushAndDamageCar on
  * the player's car), <prefix>.verts.csv (body model vertices that moved, per scenario).
  */
@@ -86,6 +89,7 @@
 #include "61-pedestrn-phys.h"
 #include "27-powerup.h"
 
+extern tPhysics_object* gPHIL_list_collision_infos;
 extern int gNumber_of_powerups;
 extern tPowerup* gPowerup_array;
 
@@ -188,8 +192,11 @@ static FILE* gPT_peds;
 static FILE* gPT_state;
 static FILE* gPT_contacts;
 static FILE* gPT_knocks;
+static FILE* gPT_smash;
+static FILE* gPT_objects;
 static int gPT_contact_pass;
 static tPedestrian* gPT_ped;
+static int PT_Logging(void);
 static int gPT_ped_ready;
 static int gPT_ped_dropped;
 static tCar_spec* gPT_other;
@@ -561,6 +568,14 @@ int PhysTest_StartGame(void) {
     gPT_contacts = PT_Open("contacts.csv");
     if (gPT_contacts != NULL) {
         fputs("scenario,t,pass,car,other,px,py,pz,nx,ny,nz,push\n", gPT_contacts);
+    }
+    gPT_smash = PT_Open("smash.csv");
+    if (gPT_smash != NULL) {
+        fputs("scenario,t,spec,name,push,threshold,px,py,pz\n", gPT_smash);
+    }
+    gPT_objects = PT_Open("objects.csv");
+    if (gPT_objects != NULL) {
+        fputs("scenario,t,name,px,py,pz,vx,vy,vz,w,up,M\n", gPT_objects);
     }
     if (gPT_scenarios[0].ped[0] != '\0') {
         gPT_knocks = PT_Open("knocks.csv");
@@ -1513,6 +1528,42 @@ static void PT_DroneRow(void) {
     }
 }
 
+/* A push on a face that can be smashed: what it came to (-1: it held). */
+void PhysTest_Smash(tPhysics_object* pObject, tFace_ref* pFace, float pPush, br_vector3* pPosition, float pResult) {
+    const char* name = NULL;
+    int spec = -1;
+
+    if (!PT_Logging() || gPT_smash == NULL || pObject != gProgram_state.current_car.collision_info) {
+        return;
+    }
+    if (pFace->material != NULL && pFace->material->identifier != NULL && strlen(pFace->material->identifier) == 11 && pFace->material->identifier[5] == '|') {
+        name = pFace->material->identifier;
+    } else if (pFace->a != NULL && pFace->a->identifier != NULL && strlen(pFace->a->identifier) == 11 && pFace->a->identifier[5] == '|') {
+        name = pFace->a->identifier;
+    }
+    if (name != NULL) {
+        spec = (tU8)name[6] - 1;
+    }
+    fprintf(gPT_smash, "%s,%.3f,%d,%.5s,%.6f,%.5f,%.5f,%.5f,%.5f\n", PT_Current()->name, PT_TickTime(), spec, name != NULL ? name : "-", pPush, pResult,
+        pPosition->v[0], pPosition->v[1], pPosition->v[2]);
+}
+
+static void PT_ObjectRows(void) {
+    tPhysics_object* o;
+
+    if (gPT_objects == NULL) {
+        return;
+    }
+    for (o = gPHIL_list_collision_infos; o != NULL; o = o->next) {
+        if (o->actor == NULL || o->actor->identifier == NULL || o->actor->identifier[0] != '&' || o->actor->identifier[1] < '0' || o->actor->identifier[1] > '9') {
+            continue;
+        }
+        fprintf(gPT_objects, "%s,%.3f,%s,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.4f\n", PT_Current()->name, PT_TickTime(), o->actor->identifier,
+            o->transform_matrix.m[3][0], o->transform_matrix.m[3][1], o->transform_matrix.m[3][2], o->v.v[0], o->v.v[1], o->v.v[2],
+            BrVector3Length(&o->omega), o->transform_matrix.m[1][1], o->M);
+    }
+}
+
 void PhysTest_AfterPhysicsTick(tU32 pTick_time) {
     tCar_spec* car = &gProgram_state.current_car;
     tPhysics_object* o;
@@ -1530,6 +1581,7 @@ void PhysTest_AfterPhysicsTick(tU32 pTick_time) {
     }
     gPT_tick_count++;
     PT_DroneRow();
+    PT_ObjectRows();
     gPT_in_after_tick = 1;
     o = car->collision_info;
     m = &o->transform_matrix;
